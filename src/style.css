@@ -1,0 +1,36 @@
+* {
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  overflow: hidden;
+  color: white;
+}
+
+.webgl {
+  position: fixed;
+  inset: 0;
+  outline: none;
+}
+
+/* Couche UI par-dessus le canvas : laisse passer la souris (OrbitControls),
+   sauf sur les boutons des ecrans visibles */
+.ui {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+.screen {
+  display: none;
+}
+
+.screen.is-visible {
+  display: block;
+}
+
+.screen.is-visible button {
+  pointer-events: auto;
+}
