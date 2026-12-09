@@ -2,13 +2,12 @@ import * as THREE from "three/webgpu";
 import { uniform } from "three/tsl";
 import gsap from "gsap";
 import Experience from "../Experience.js";
+import { OBSTACLE_DEFAULTS } from "../Game/config.js";
 
 /**
  * Plaque qui bouche le conduit, percee d'un trou a la forme du personnage.
  * Elle apparait au fond (-Z), avance vers le personnage (z = 0) a la vitesse du jeu,
  * puis reapparait au fond une fois passee.
- *
- * Evenements : "pass" (reussi) / "fail" (rate), emis par World via checkFit().
  */
 export default class Obstacle {
   constructor(silhouette, radius) {
@@ -20,16 +19,7 @@ export default class Obstacle {
     this.silhouette = silhouette; // Vector2[] a l'echelle 1
     this.radius = radius; // rayon de la plaque (un peu moins que le conduit)
 
-    this.config = {
-      spawnZ: -60,
-      despawnZ: 5, // juste avant la camera (z = 5.5) : laisse le temps de voir le flash vert/rouge
-      minHoleScale: 0.7,
-      maxHoleScale: 1.3,
-      spinSpeed: 0, // rad/s, rotation pendant l'approche (0 = fixe)
-      angleTolerance: 20, // degres
-      scaleTolerance: 0.15,
-      thickness: 0.15,
-    };
+    this.config = { ...OBSTACLE_DEFAULTS };
 
     this.holeScale = 1;
     this.checked = false;
@@ -95,13 +85,8 @@ export default class Obstacle {
     this.uniforms.color.value.copy(this.baseColor);
   }
 
-  /** Le personnage passe-t-il dans le trou ? */
-  fits(rotation, scale) {
-    const difference = rotation - this.mesh.rotation.z;
-    const angle = Math.abs(Math.atan2(Math.sin(difference), Math.cos(difference)));
-    const angleOk = angle <= THREE.MathUtils.degToRad(this.config.angleTolerance);
-    const scaleOk = Math.abs(scale - this.holeScale) <= this.config.scaleTolerance;
-    return angleOk && scaleOk;
+  get rotation() {
+    return this.mesh.rotation.z;
   }
 
   flash(hex) {

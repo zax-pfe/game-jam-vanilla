@@ -6,10 +6,16 @@ export default class Sizes extends EventEmitter {
 
     this.setSizes();
 
-    window.addEventListener("resize", () => {
+    this.onResize = () => {
       this.setSizes();
       this.trigger("resize");
-    });
+    };
+    window.addEventListener("resize", this.onResize);
+  }
+
+  destroy() {
+    window.removeEventListener("resize", this.onResize);
+    this.off("resize");
   }
 
   setSizes() {

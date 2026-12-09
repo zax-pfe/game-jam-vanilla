@@ -1,5 +1,5 @@
 import * as THREE from "three/webgpu";
-import Experience from "./Experience.js";
+import Experience from "../Experience.js";
 
 /**
  * WebGPURenderer (fallback WebGL2 automatique). Rendu direct, sans post-process.

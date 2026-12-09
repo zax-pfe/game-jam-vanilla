@@ -1,13 +1,14 @@
 import * as THREE from "three/webgpu";
 import Experience from "../Experience.js";
 import { STATES } from "../Game/StateMachine.js";
+import { fitsOpening } from "../Game/passage.js";
 import Environment from "./Environment.js";
 import Chimney from "./Chimney.js";
-import Character from "./Character.js";
+import Character from "./Character/Character.js";
 import Obstacle from "./Obstacle.js";
 
 /**
- * Conteneur de tous les elements 3D + regles du passage dans les trous.
+ * Crée et met à jour les éléments 3D et transmet les résultats du passage.
  * Les elements sont crees une fois les resources chargees (`resources.items` dispo).
  */
 export default class World {
@@ -55,7 +56,7 @@ export default class World {
 
     // L'obstacle atteint le personnage : on teste le passage
     if (this.obstacle.update(speed)) {
-      if (this.obstacle.fits(this.character.rotation, this.character.scale)) {
+      if (fitsOpening(this.character, this.obstacle, this.obstacle.config)) {
         this.obstacle.flash("#4cd964");
         this.gameManager.addScore(1);
       } else {

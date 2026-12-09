@@ -1,11 +1,12 @@
 import * as THREE from "three/webgpu";
-import Experience from "../Experience.js";
-import { computeSilhouette } from "../Utils/Silhouette.js";
+import Experience from "../../Experience.js";
+import { computeSilhouette } from "./Silhouette.js";
+import { CHARACTER_DEFAULTS } from "../../Game/config.js";
 
 /**
  * Le Pere Noel, charge depuis static/models/character.glb (source "character").
  * Il reste a l'origine : il peut seulement tourner sur Z et changer d'echelle,
- * pilote par le Controller (clic gauche/droit + molette).
+ * pilote par le contrôleur (clic gauche/droit + molette).
  */
 export default class Character {
   constructor() {
@@ -19,13 +20,7 @@ export default class Character {
     this.resource = this.resources.items.character;
     this.targetHeight = 1.8; // hauteur du personnage a l'echelle 1, en unites de la scene
 
-    this.config = {
-      rotationSpeed: 2.5, // radians / seconde quand un bouton est maintenu
-      scaleStep: 0.05, // variation d'echelle par cran de molette
-      minScale: 0.6,
-      maxScale: 1.5,
-      scaleSmoothing: 12,
-    };
+    this.config = { ...CHARACTER_DEFAULTS };
     this.targetScale = 1;
 
     this.setModel();

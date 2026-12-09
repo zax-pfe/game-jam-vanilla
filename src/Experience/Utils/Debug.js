@@ -19,9 +19,10 @@ export default class Debug {
     }
 
     // Ajouter / retirer #debug dans l'URL recharge la page (le debug est lu au demarrage)
-    window.addEventListener("hashchange", () => {
+    this.onHashChange = () => {
       if ((window.location.hash === "#debug") !== this.active) window.location.reload();
-    });
+    };
+    window.addEventListener("hashchange", this.onHashChange);
   }
 
   addFolder(name, { open = false } = {}) {
@@ -32,6 +33,7 @@ export default class Debug {
   }
 
   destroy() {
+    window.removeEventListener("hashchange", this.onHashChange);
     this.inspector?.dispose?.();
   }
 }

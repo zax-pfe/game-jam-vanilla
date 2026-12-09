@@ -32,16 +32,14 @@ export default class StateMachine extends EventEmitter {
 
     this.experience = new Experience();
     this.resources = this.experience.resources;
-    this.inputs = this.experience.inputs;
+    this.keyboard = this.experience.keyboard;
     this.debug = this.experience.debug;
 
     this.current = STATES.LOADING;
     this.previous = null;
 
     this.resources.on("ready", () => this.goTo(STATES.MENU));
-    this.inputs.on("actionDown", (action) => {
-      if (action === "pause") this.togglePause();
-    });
+    this.keyboard.on("pause", () => this.togglePause());
 
     this.setDebug();
   }

@@ -8,14 +8,14 @@ Le Père Noël tombe dans une cheminée infinie et doit passer dans des trous en
 
 État actuel (V1 de GAME.md) :
 - **Axes** : le conduit est aligné sur Z et la chute va vers -Z. Le personnage reste à l'origine ; les obstacles et les anneaux du conduit avancent vers +Z à la vitesse `gameManager.speed`.
-- `Game/Controller.js` : contrôleur « babyfoot » simulé à la souris (clic gauche/droit maintenu pour tourner, molette pour l'échelle). Il expose `rotation` (-1, 0 ou 1) et `consumePush()`. C'est **le seul** endroit à changer pour brancher le vrai contrôleur.
-- `World/Character.js` : le Père Noël (`static/models/character.glb`, vu de dos grâce à `model.rotation.y = π`). Il tourne seulement sur Z (`mesh.rotation.z`) et change d'échelle (0,6 à 1,5). `setPose()` est vide en V1 (pose de référence du modèle). Après une pose, il appelle `setSilhouette()`.
-- `Utils/Silhouette.js` : `computeSilhouette(object)` calcule le contour 2D (plan XY) du personnage posé : rastérisation des triangles, dilatation, contour de Moore, puis Douglas-Peucker. C'est la forme du trou.
-- `World/Obstacle.js` : une plaque (`ExtrudeGeometry` d'un disque percé du contour × `holeScale`) avec un rebord en tore. Elle a une rotation aléatoire, une échelle de trou aléatoire et une rotation pendant l'approche optionnelle (`spinSpeed`). `update()` renvoie `true` quand elle atteint z = 0, et `fits(rotation, scale)` teste le passage avec les tolérances de `config`.
-- `World/World.js` : il applique la règle. Un passage réussi donne `addScore(1)` et un flash vert ; un passage raté donne `damage(1)` et un flash rouge.
+- `Input/MouseController.js` : contrôleur « babyfoot » simulé à la souris (clic gauche/droit maintenu pour tourner, molette pour l'échelle). Il expose `rotation` (-1, 0 ou 1) et `consumePush()`. Le contrôleur physique pourra exposer cette interface dans `Input/`.
+- `World/Character/Character.js` : le Père Noël (`static/models/character.glb`, vu de dos grâce à `model.rotation.y = π`). Il tourne seulement sur Z (`mesh.rotation.z`) et change d'échelle (0,6 à 1,5). `setPose()` est vide en V1 (pose de référence du modèle). Après une pose, il appelle `setSilhouette()`.
+- `World/Character/Silhouette.js` : `computeSilhouette(object)` calcule le contour 2D (plan XY) du personnage posé : rastérisation des triangles, dilatation, contour de Moore, puis Douglas-Peucker. C'est la forme du trou.
+- `World/Obstacle.js` : une plaque (`ExtrudeGeometry` d'un disque percé du contour × `holeScale`) avec un rebord en tore. Elle a une rotation aléatoire, une échelle de trou aléatoire et une rotation pendant l'approche optionnelle (`spinSpeed`). `update()` renvoie `true` quand elle atteint z = 0, et expose sa rotation et son échelle de trou.
+- `World/World.js` : il appelle `fitsOpening` dans `Game/passage.js` et applique le résultat. Un passage réussi donne `addScore(1)` et un flash vert ; un passage raté donne `damage(1)` et un flash rouge.
 - `World/Chimney.js` : un tube rendu en `BackSide`, avec des anneaux TSL qui défilent (`uniforms.offset`).
-- `Camera.js` : une vue de jeu fixe (`view.position` / `view.target`). Les `OrbitControls` ne sont actifs **qu'en `#debug` et hors partie**, puisque la souris sert au contrôleur pendant la partie.
-- `Renderer.js` : rendu direct (`renderer.render`), sans `RenderPipeline`.
+- `Rendering/Camera.js` : une vue de jeu fixe (`view.position` / `view.target`). Les `OrbitControls` ne sont actifs **qu'en `#debug` et hors partie**, puisque la souris sert au contrôleur pendant la partie.
+- `Rendering/Renderer.js` : rendu direct (`renderer.render`), sans `RenderPipeline`.
 - UI volontairement minimale, en HTML brut sans style : `MenuScreen` (un bouton Start) et `HUD` (vie et temps). En `gameover`, c'est le menu qui revient.
 
 ## Commandes
@@ -33,9 +33,9 @@ Le mode debug s'active avec `#debug` dans l'URL : il ouvre l'Inspector de Three.
 `src/script.js` → `new Experience(canvas)` : c'est le singleton qui instancie tout, dans cet ordre :
 
 ```
-Debug → Sizes → Time → Inputs → Scene → Resources
+Debug → Sizes → Time → KeyboardInput → Scene → Resources
 → Camera → Renderer
-→ StateMachine → Controller → GameManager → SoundManager
+→ StateMachine → MouseController → GameManager → SoundManager
 → World → UI
 ```
 
@@ -49,12 +49,13 @@ Debug → Sizes → Time → Inputs → Scene → Resources
 | Fichier | Rôle |
 |---|---|
 | `Utils/EventEmitter.js` | Classe de base pub/sub (`on`, `off`, `trigger(name, [args])`) |
-| `Utils/Inputs.js` | Traduit le clavier en actions (`forward`, `left`, `jump`, `pause`…) à partir de `event.code`, donc indépendant de la disposition AZERTY/QWERTY. `getAxis()` renvoie `{x, z}` normalisé. |
-| `Utils/Resources.js` | Charge les assets de `sources.js` (types `gltfModel`, `texture`, `cubeTexture`, `hdrTexture`) et émet `progress` puis `ready`. Avec une liste vide, `ready` part quand même (microtask). |
+| `Input/KeyboardInput.js` | Émet `pause` avec Échap ou P. |
+| `Game/config.js` | Réglages du prototype pour la partie, le personnage et les obstacles. Les instances en prennent une copie pour le mode debug. |
+| `Assets/Resources.js` | Charge les assets de `Assets/sources.js` (types `gltfModel`, `texture`, `cubeTexture`, `hdrTexture`) et émet `progress` puis `ready`. Avec une liste vide, `ready` part quand même (microtask). |
 | `Game/StateMachine.js` | États `loading → menu → playing ⇄ paused → gameover`. Les transitions autorisées sont dans `TRANSITIONS`, et `goTo()` refuse les autres. Émet `change(next, previous)`. |
 | `Game/GameManager.js` | **Seule source de vérité** pour score, vie, vitesse, chrono et meilleur score (en localStorage). Émet `scoreChange`, `healthChange(health, max, delta)`, `speedChange`, `timeChange`, `reset`. Remet la partie à zéro en entrant dans `playing` depuis `menu` ou `gameover`. Passe en `gameover` quand la vie tombe à 0. |
 | `World/World.js` | Crée les éléments 3D, les met à jour et gère les collisions simples entre éléments ; appelle le GameManager. |
-| `Renderer.js` | `WebGPURenderer`, rendu direct pour l'instant. Le commentaire en tête du fichier explique comment ajouter un `RenderPipeline` (post-process TSL). |
+| `Rendering/Renderer.js` | `WebGPURenderer`, rendu direct pour l'instant. Le commentaire en tête du fichier explique comment ajouter un `RenderPipeline` (post-process TSL). |
 | `UI/UI.js` | Associe chaque état à la liste des écrans visibles (`layout`). |
 | `UI/Screens/*` | Un écran = une classe qui étend `Screen` (DOM injecté dans `#ui`). |
 | `Audio/SoundManager.js` | Bibliothèque Howler (`library`) ; `sound.play(name)`, mute mémorisé dans localStorage. |
@@ -62,7 +63,7 @@ Debug → Sizes → Time → Inputs → Scene → Resources
 ### Flux de données
 
 ```
-Controller ─▶ Character (World) ─▶ World teste le passage ─▶ GameManager.addScore()/damage() ─▶ events ─▶ HUD
+MouseController ─▶ Character ─▶ World appelle fitsOpening ─▶ GameManager.addScore()/damage() ─▶ events ─▶ HUD
                                        │
                                        └─▶ StateMachine.gameOver() ─▶ "change" ─▶ UI, SoundManager, GameManager
 ```
@@ -90,7 +91,7 @@ Les éléments du monde **n'écrivent jamais** directement dans le score ou la v
 
 **Charger un asset**
 1. Mettre le fichier dans `static/`.
-2. Ajouter `{ name, type, path }` dans `src/Experience/sources.js`.
+2. Ajouter `{ name, type, path }` dans `src/Experience/Assets/sources.js`.
 3. Le récupérer dans la classe avec `this.resources.items[name]` (disponible dans tout constructeur appelé après `ready`).
 
 **Ajouter un état de jeu**
@@ -104,13 +105,13 @@ Les éléments du monde **n'écrivent jamais** directement dans le score ou la v
 3. Le styler dans `style.css` avec `.screen--{name}`. La visibilité passe par la classe `is-visible` ; seuls les écrans visibles reçoivent les clics (`pointer-events`).
 
 **Ajouter un effet de post-process**
-Créer un `RenderPipeline` dans `Renderer.js` (voir le commentaire en tête du fichier), transformer `pass(scene, camera)` avec des nodes TSL, et exposer les paramètres sous forme de `uniform()`.
+Créer un `RenderPipeline` dans `Rendering/Renderer.js` (voir le commentaire en tête du fichier), transformer `pass(scene, camera)` avec des nodes TSL, et exposer les paramètres sous forme de `uniform()`.
 
 **Ajouter un son**
 Mettre le fichier dans `static/sounds/`, ajouter une entrée dans `SoundManager.library`, puis appeler `this.experience.sound.play("name")`.
 
 ## Pièges connus
 
-- `Resources` est asynchrone, même sans asset : ne jamais lire `resources.items` ni `world.player` avant `ready` (World expose `isReady`).
+- `Resources` est asynchrone, même sans asset : ne jamais lire `resources.items` ni `world.character` avant `ready` (World expose `isReady`).
 - Construction circulaire : `new Experience()` dans une classe construite pendant le constructeur d'Experience renvoie l'instance en cours de construction, sur laquelle seules les propriétés déjà assignées existent.
 - Sur WebGPU, `smoothstep(a, b, x)` avec `a > b` donne un résultat indéfini : écrire `1 - smoothstep(b, a, x)` à la place.

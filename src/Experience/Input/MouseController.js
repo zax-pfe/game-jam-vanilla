@@ -1,4 +1,3 @@
-import EventEmitter from "../Utils/EventEmitter.js";
 import Experience from "../Experience.js";
 
 /**
@@ -7,13 +6,11 @@ import Experience from "../Experience.js";
  * - clic droit maintenu   -> tourner a droite  (rotation = -1, horaire)
  * - molette avant/arriere -> pousser / tirer   (consommer avec consumePush())
  *
- * Le jour ou le vrai controleur arrive, seule cette classe change :
+ * Le futur contrôleur physique pourra exposer la même interface :
  * le reste du jeu ne lit que `rotation` et `consumePush()`.
  */
-export default class Controller extends EventEmitter {
+export default class MouseController {
   constructor() {
-    super();
-
     this.experience = new Experience();
     this.canvas = this.experience.canvas;
 
@@ -60,6 +57,7 @@ export default class Controller extends EventEmitter {
   release() {
     this.buttons.left = false;
     this.buttons.right = false;
+    this.push = 0;
     this.updateRotation();
   }
 

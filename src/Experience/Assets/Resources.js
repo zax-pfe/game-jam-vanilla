@@ -2,7 +2,7 @@ import * as THREE from "three/webgpu";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
-import EventEmitter from "./EventEmitter.js";
+import EventEmitter from "../Utils/EventEmitter.js";
 
 /**
  * Charge tous les assets de `sources.js`.

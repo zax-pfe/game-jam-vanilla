@@ -3,16 +3,16 @@ import * as THREE from "three/webgpu";
 import Debug from "./Utils/Debug.js";
 import Sizes from "./Utils/Sizes.js";
 import Time from "./Utils/Time.js";
-import Inputs from "./Utils/Inputs.js";
-import Resources from "./Utils/Resources.js";
-import sources from "./sources.js";
+import KeyboardInput from "./Input/KeyboardInput.js";
+import Resources from "./Assets/Resources.js";
+import sources from "./Assets/sources.js";
 
-import Camera from "./Camera.js";
-import Renderer from "./Renderer.js";
+import Camera from "./Rendering/Camera.js";
+import Renderer from "./Rendering/Renderer.js";
 import World from "./World/World.js";
 import StateMachine from "./Game/StateMachine.js";
 import GameManager from "./Game/GameManager.js";
-import Controller from "./Game/Controller.js";
+import MouseController from "./Input/MouseController.js";
 import SoundManager from "./Audio/SoundManager.js";
 import UI from "./UI/UI.js";
 
@@ -37,7 +37,7 @@ export default class Experience {
     this.debug = new Debug();
     this.sizes = new Sizes();
     this.time = new Time();
-    this.inputs = new Inputs();
+    this.keyboard = new KeyboardInput();
     this.scene = new THREE.Scene();
     this.resources = new Resources(sources);
 
@@ -47,7 +47,7 @@ export default class Experience {
 
     // Logique de jeu
     this.stateMachine = new StateMachine();
-    this.controller = new Controller();
+    this.controller = new MouseController();
     this.gameManager = new GameManager();
     this.sound = new SoundManager();
 
@@ -77,9 +77,9 @@ export default class Experience {
 
   destroy() {
     this.renderer.instance.setAnimationLoop(null);
-    this.sizes.off("resize");
+    this.sizes.destroy();
     this.time.off("tick");
-    this.inputs.destroy();
+    this.keyboard.destroy();
     this.controller.destroy();
 
     this.scene.traverse((child) => {

@@ -1,6 +1,7 @@
 import EventEmitter from "../Utils/EventEmitter.js";
 import Experience from "../Experience.js";
 import { STATES } from "./StateMachine.js";
+import { RUN_DEFAULTS } from "./config.js";
 
 /**
  * Donnees de la partie : score, vie, vitesse, chrono, meilleur score.
@@ -24,13 +25,7 @@ export default class GameManager extends EventEmitter {
     this.debug = this.experience.debug;
 
     // Reglages de base (a adapter a chaque jeu)
-    this.config = {
-      maxHealth: 3,
-      baseSpeed: 12, // vitesse de chute (unites / seconde)
-      speedIncrement: 0.15, // vitesse gagnee par seconde de jeu
-      maxSpeed: 30,
-      invincibilityDuration: 0.5, // secondes apres un degat
-    };
+    this.config = { ...RUN_DEFAULTS };
 
     this.bestScore = Number(localStorage.getItem("bestScore")) || 0;
 

@@ -1,7 +1,7 @@
 import * as THREE from "three/webgpu";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import Experience from "./Experience.js";
-import { STATES } from "./Game/StateMachine.js";
+import Experience from "../Experience.js";
+import { STATES } from "../Game/StateMachine.js";
 
 /**
  * Camera de jeu fixe : derriere le personnage (+Z), un peu au-dessus,
