@@ -1,65 +1,71 @@
-import * as THREE from "three/webgpu";
-import { uniform, positionWorld, fract, step, mix } from "three/tsl";
-import Experience from "../Experience.js";
+import { Group, Mesh, PlaneGeometry } from "three/webgpu";
+import { uniform } from "three/tsl";
+import createChimneyBrickMaterial from "./Materials/ChimneyBrickMaterial.js";
+import createTexturedChimneyBrickMaterial from "./Materials/TexturedChimneyBrickMaterial.js";
 
-/**
- * La cheminee : un long tube aligne sur Z (on "tombe" vers -Z).
- * Des anneaux de couleur defilent vers la camera pour donner la sensation de chute.
- * Rendu en BackSide : on voit l'interieur des parois.
- */
+const WIDTH = 8;
+const HEIGHT = WIDTH * 9 / 16;
+const LENGTH = 76;
+const ENTRANCE_Z = 9;
+
 export default class Chimney {
-  constructor() {
-    this.experience = new Experience();
-    this.scene = this.experience.scene;
-    this.time = this.experience.time;
-    this.debug = this.experience.debug;
+  constructor(parent) {
+    this.root = new Group();
+    this.root.name = "Chimney";
+    this.root.position.z = ENTRANCE_Z - LENGTH / 2;
 
-    this.radius = 2;
-    this.length = 160;
-    this.front = 10; // le tube va de z = +front a z = front - length
+    this.speed = 4;
+    this.scroll = uniform(0);
+    this.material = createChimneyBrickMaterial(this.scroll);
+    this.horizontal = new PlaneGeometry(WIDTH, LENGTH);
+    this.vertical = new PlaneGeometry(HEIGHT, LENGTH);
 
-    this.uniforms = {
-      colorA: uniform(new THREE.Color("#8a4b3a")),
-      colorB: uniform(new THREE.Color("#6e3a2d")),
-      ringSize: uniform(2), // longueur d'un anneau (unites)
-      offset: uniform(0), // defilement, avance avec la vitesse de chute
-    };
+    // X local suit le périmètre, Y local pointe dans le sens de la chute (-Z).
+    const floor = new Mesh(this.horizontal, this.material);
+    floor.name = "Chimney Floor";
+    floor.position.y = -HEIGHT / 2;
+    floor.rotation.x = -Math.PI / 2;
 
-    this.setGeometry();
-    this.setMaterial();
-    this.setMesh();
-    this.setDebug();
+    const ceiling = new Mesh(this.horizontal, this.material);
+    ceiling.name = "Chimney Ceiling";
+    ceiling.position.y = HEIGHT / 2;
+    ceiling.rotation.set(Math.PI / 2, 0, Math.PI);
+
+    const left = new Mesh(this.vertical, this.material);
+    left.name = "Chimney Left";
+    left.position.x = -WIDTH / 2;
+    left.rotation.set(0, Math.PI / 2, -Math.PI / 2);
+
+    const right = new Mesh(this.vertical, this.material);
+    right.name = "Chimney Right";
+    right.position.x = WIDTH / 2;
+    right.rotation.set(0, -Math.PI / 2, Math.PI / 2);
+
+    this.root.add(floor, ceiling, left, right);
+    parent.add(this.root);
   }
 
-  setGeometry() {
-    this.geometry = new THREE.CylinderGeometry(this.radius, this.radius, this.length, 48, 1, true);
-    this.geometry.rotateX(Math.PI * 0.5);
-    this.geometry.translate(0, 0, this.front - this.length / 2);
+  async loadMaterial() {
+    try {
+      const material = await createTexturedChimneyBrickMaterial(this.scroll);
+      this.horizontal.computeTangents();
+      this.vertical.computeTangents();
+      this.material.dispose();
+      this.material = material;
+      for (const wall of this.root.children) wall.material = material;
+    } catch (error) {
+      console.warn("Impossible de charger les textures de la cheminée.", error);
+    }
   }
 
-  setMaterial() {
-    const { colorA, colorB, ringSize, offset } = this.uniforms;
-
-    this.material = new THREE.MeshStandardNodeMaterial({ side: THREE.BackSide, roughness: 0.9 });
-    const ring = step(0.5, fract(positionWorld.z.sub(offset).div(ringSize.mul(2))));
-    this.material.colorNode = mix(colorA, colorB, ring);
+  update(delta) {
+    this.scroll.value += this.speed * delta;
   }
 
-  setMesh() {
-    this.mesh = new THREE.Mesh(this.geometry, this.material);
-    this.scene.add(this.mesh);
-  }
-
-  setDebug() {
-    if (!this.debug.active) return;
-    const folder = this.debug.addFolder("Chimney");
-    folder.addColor(this.uniforms.colorA, "value").name("color A");
-    folder.addColor(this.uniforms.colorB, "value").name("color B");
-    folder.add(this.uniforms.ringSize, "value", 0.2, 10, 0.1).name("ring size");
-  }
-
-  update(speed) {
-    // Les anneaux avancent vers +Z, comme les obstacles
-    this.uniforms.offset.value = (this.uniforms.offset.value + speed * this.time.delta) % 1000;
+  destroy() {
+    this.root.removeFromParent();
+    this.horizontal.dispose();
+    this.vertical.dispose();
+    this.material.dispose();
   }
 }

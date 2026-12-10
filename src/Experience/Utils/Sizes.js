@@ -1,26 +1,13 @@
-import EventEmitter from "./EventEmitter.js";
+export default class Sizes {
+  constructor(canvas) {
+    this.canvas = canvas;
+  }
 
-export default class Sizes extends EventEmitter {
-  constructor() {
-    super();
-
-    this.setSizes();
-
-    this.onResize = () => {
-      this.setSizes();
-      this.trigger("resize");
+  read() {
+    return {
+      width: Math.max(1, this.canvas.clientWidth),
+      height: Math.max(1, this.canvas.clientHeight),
+      pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
     };
-    window.addEventListener("resize", this.onResize);
-  }
-
-  destroy() {
-    window.removeEventListener("resize", this.onResize);
-    this.off("resize");
-  }
-
-  setSizes() {
-    this.width = window.innerWidth;
-    this.height = window.innerHeight;
-    this.pixelRatio = Math.min(window.devicePixelRatio, 2);
   }
 }

@@ -1,25 +1,15 @@
 # Chute de Noël
 
-Jeu web 3D dans lequel le Père Noël tombe dans une cheminée et doit ajuster sa rotation et sa taille pour traverser des ouvertures en forme de silhouette.
+Structure de départ du jeu web 3D. Le point d’entrée lance une scène Three.js avec une cheminée composée de quatre plans et un matériau de briques procédural en TSL. Le chargement de modèles glTF et Draco est prêt à partir du manifeste. Les fichiers de jeu servent de base pour les prochaines étapes.
 
-## Stack
+Les quatre parois partagent les cartes de couleur, de normales OpenGL et de hauteur dans `static/textures/chimney/`. Le matériau `TexturedChimneyBrickMaterial.js` ajoute des taches de suie procédurales et atténue le parallax occlusion mapping entre 5 et 12 unités de la caméra. Le bouton gauche fait tourner la caméra, le bouton droit la déplace et la molette contrôle le zoom.
 
-- **Vanilla JavaScript** (ES modules, pas de framework)
-- **Vite** : serveur de dev et build
-- **Three.js** (`three/webgpu`) : rendu WebGPU, avec repli WebGL2 automatique
-- **TSL** (`three/tsl`) : matériaux et post-process écrits en JavaScript
-- **GSAP** pour les animations, **Howler** pour le son
+## Commandes
 
-## Installation
-
-```bash
-npm install      # une seule fois
-npm run dev      # serveur local
-npm run build    # build de production dans dist/
-npm run preview  # tester le build
-```
-
-Ajoute `#debug` à l'URL (`http://localhost:5173/#debug`) pour ouvrir l'Inspector de Three.js : performances et réglages en direct.
+    npm install
+    npm run dev
+    npm run build
+    npm run preview
 
 ## Structure
 
@@ -27,7 +17,7 @@ Ajoute `#debug` à l'URL (`http://localhost:5173/#debug`) pour ouvrir l'Inspecto
 src/
   script.js                 Démarrage du jeu dans le navigateur
   Experience/
-    Experience.js           Initialise les modules et pilote la boucle
+    Experience.js           Point d’assemblage des modules
     Assets/                 Chargement et manifeste des modèles, textures et sons
     Game/                   États, score, vies, vitesse, réglages et règle de passage
     Input/                  Contrôleur souris et raccourci de pause
@@ -40,7 +30,7 @@ src/
 static/                     models/, textures/, sounds/, draco/
 ```
 
-Les conventions et les procédures pas à pas (ajouter un élément, un état, un écran) sont décrites dans [CLAUDE.md](CLAUDE.md).
+Les conventions de développement sont décrites dans [CLAUDE.md](CLAUDE.md).
 
 ## Où ajouter les éléments du concept
 
@@ -51,6 +41,6 @@ Les conventions et les procédures pas à pas (ajouter un élément, un état, u
 | Poses automatiques et ouvertures | Poses et silhouettes dans `World/Character/`, ouverture dans `World/Obstacle.js`, règle de réussite dans `Game/passage.js`. |
 | Biscuits, charbon et autres objets | Apparition et représentation dans `World/`, effets sur les vies, la vitesse ou le score dans `Game/`. |
 | Combos et classement | Calcul du score dans `Game/`, affichage du classement dans `UI/Screens/`. |
-| Briques, conduites et éléments de décor de Blender | Modèles exportés dans `static/models/chimney/`, textures dans `static/textures/chimney/`, intégration dans `World/`. |
+| Conduites et éléments de décor de Blender | Modèles exportés dans `static/models/chimney/`, textures dans `static/textures/chimney/`, intégration dans `World/`. Les murs utilisent `World/Materials/ChimneyBrickMaterial.js`. |
 
-Cette répartition décrit la suite du projet. Les règles du prototype en cours sont dans [GAME.md](GAME.md).
+Les règles et le périmètre du jeu sont décrits dans [GAME.md](GAME.md).

@@ -1,36 +1,22 @@
-* {
-  margin: 0;
-  padding: 0;
-}
-
-html,
 body {
-  overflow: hidden;
-  color: white;
+  margin: 0;
+  background: #15181d;
 }
 
 .webgl {
-  position: fixed;
-  inset: 0;
-  outline: none;
+  display: block;
+  width: 100%;
+  height: 100dvh;
 }
 
-/* Couche UI par-dessus le canvas : laisse passer la souris (OrbitControls),
-   sauf sur les boutons des ecrans visibles */
 .ui {
   position: fixed;
   inset: 0;
   pointer-events: none;
 }
 
-.screen {
-  display: none;
-}
-
-.screen.is-visible {
-  display: block;
-}
-
-.screen.is-visible button {
-  pointer-events: auto;
+.ui__error {
+  margin: 1rem;
+  color: #fff;
+  font: 1rem system-ui, sans-serif;
 }
