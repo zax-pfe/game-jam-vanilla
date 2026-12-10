@@ -16,6 +16,7 @@ export default class Chimney {
 
     this.speed = 4;
     this.scroll = uniform(0);
+    this.parallax = uniform(false);
     this.material = createChimneyBrickMaterial(this.scroll);
     this.horizontal = new PlaneGeometry(WIDTH, LENGTH);
     this.vertical = new PlaneGeometry(HEIGHT, LENGTH);
@@ -47,7 +48,7 @@ export default class Chimney {
 
   async loadMaterial() {
     try {
-      const material = await createTexturedChimneyBrickMaterial(this.scroll);
+      const material = await createTexturedChimneyBrickMaterial(this.scroll, this.parallax);
       this.horizontal.computeTangents();
       this.vertical.computeTangents();
       this.material.dispose();

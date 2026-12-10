@@ -4,10 +4,9 @@ export default class Sizes {
   }
 
   read() {
-    return {
-      width: Math.max(1, this.canvas.clientWidth),
-      height: Math.max(1, this.canvas.clientHeight),
-      pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
-    };
+    const width = Math.max(1, this.canvas.clientWidth);
+    const height = Math.max(1, this.canvas.clientHeight);
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, 1280 / width, 720 / height);
+    return { width, height, pixelRatio };
   }
 }

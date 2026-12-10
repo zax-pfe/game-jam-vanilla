@@ -2,7 +2,7 @@
 
 Structure de départ du jeu web 3D. Le point d’entrée lance une scène Three.js avec une cheminée composée de quatre plans et un matériau de briques procédural en TSL. Le chargement de modèles glTF et Draco est prêt à partir du manifeste. Les fichiers de jeu servent de base pour les prochaines étapes.
 
-Les quatre parois partagent les cartes de couleur, de normales OpenGL et de hauteur dans `static/textures/chimney/`. Le matériau `TexturedChimneyBrickMaterial.js` ajoute des taches de suie procédurales et atténue le parallax occlusion mapping entre 5 et 12 unités de la caméra. Le bouton gauche fait tourner la caméra, le bouton droit la déplace et la molette contrôle le zoom.
+Les quatre parois partagent les cartes de couleur, de normales OpenGL et de hauteur dans `static/textures/chimney/`. Le matériau `TexturedChimneyBrickMaterial.js` ajoute des taches de suie procédurales. Ajoutez `#debug` à l’URL pour afficher le moniteur FPS, l’Inspector Three.js et les réglages du conduit, de la caméra, du rendu et de l’éclairage. Le bouton gauche fait tourner la caméra, le bouton droit la déplace et la molette contrôle le zoom.
 
 ## Commandes
 

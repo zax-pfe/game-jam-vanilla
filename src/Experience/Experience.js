@@ -4,7 +4,7 @@ import sources from "./Assets/sources.js";
 import Camera from "./Rendering/Camera.js";
 import Renderer from "./Rendering/Renderer.js";
 import UI from "./UI/UI.js";
-import createDebugGui from "./Utils/Debug.js";
+import Debug from "./Utils/Debug.js";
 import Sizes from "./Utils/Sizes.js";
 import Time from "./Utils/Time.js";
 import World from "./World/World.js";
@@ -14,17 +14,18 @@ export default class Experience {
     this.scene = new Scene();
     this.sizes = new Sizes(canvas);
     this.time = new Time();
-    this.camera = new Camera(canvas);
+    this.debug = new Debug();
+    this.camera = new Camera(canvas, this.debug.active);
     this.renderer = new Renderer(canvas);
     this.world = new World(this.scene);
     this.resources = new Resources(import.meta.env.BASE_URL);
     this.ui = new UI(uiRoot);
-    this.debugGui = createDebugGui(this.world.chimney);
 
     this.resize = this.resize.bind(this);
   }
 
   async start() {
+    await this.debug.start(this);
     await Promise.all([this.resources.load(sources), this.world.chimney.loadMaterial()]);
     await this.renderer.start((timestamp) => this.update(timestamp));
 
@@ -39,14 +40,16 @@ export default class Experience {
   }
 
   update(timestamp) {
+    this.debug.stats?.begin();
     this.time.tick(timestamp);
     this.world.chimney.update(this.time.delta);
     this.renderer.render(this.scene, this.camera.instance);
+    this.debug.stats?.end();
   }
 
   destroy() {
     window.removeEventListener("resize", this.resize);
-    this.debugGui.destroy();
+    this.debug.destroy();
     this.resources.destroy();
     this.world.destroy();
     this.camera.destroy();

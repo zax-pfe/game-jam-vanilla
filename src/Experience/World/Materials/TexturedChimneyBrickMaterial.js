@@ -1,5 +1,6 @@
 import {
   MeshStandardNodeMaterial,
+  MirroredRepeatWrapping,
   NoColorSpace,
   RepeatWrapping,
   SRGBColorSpace,
@@ -24,6 +25,7 @@ import {
   tangentView,
   texture,
   vec2,
+  vec3,
 } from "three/tsl";
 
 const TILE_WIDTH = 3.8;
@@ -31,7 +33,7 @@ const TILE_HEIGHT = 3.72;
 const PARALLAX_DEPTH = 0.052;
 const PARALLAX_STEPS = 20;
 
-export default async function createTexturedChimneyBrickMaterial(scroll) {
+export default async function createTexturedChimneyBrickMaterial(scroll, parallax) {
   const loader = new TextureLoader().setPath(import.meta.env.BASE_URL + "textures/chimney/");
   const maps = await Promise.allSettled([
     loader.loadAsync("brick-base-color.png"),
@@ -49,7 +51,8 @@ export default async function createTexturedChimneyBrickMaterial(scroll) {
 
   const [baseColor, normals, height] = maps.map((map) => map.value);
   for (const map of [baseColor, normals, height]) {
-    map.wrapS = map.wrapT = RepeatWrapping;
+    map.wrapS = RepeatWrapping;
+    map.wrapT = MirroredRepeatWrapping;
     map.colorSpace = NoColorSpace;
     map.anisotropy = map === height ? 1 : 8;
   }
@@ -61,7 +64,7 @@ export default async function createTexturedChimneyBrickMaterial(scroll) {
   const baseUv = point.div(tileSize).add(vec2(0.25, 0.125));
   const dx = baseUv.dFdx();
   const dy = baseUv.dFdy();
-  const displacedUv = parallaxOcclusion(height, baseUv, tileSize, dx, dy);
+  const displacedUv = parallaxOcclusion(height, baseUv, tileSize, dx, dy, parallax);
 
   const material = new MeshStandardNodeMaterial({ roughness: 0.88 });
   material.name = "Chimney | Textured Brick POM";
@@ -70,7 +73,13 @@ export default async function createTexturedChimneyBrickMaterial(scroll) {
   const sootPosition = point.add(vec2(wallOffset, 0)).mul(vec2(0.62, 0.88));
   const soot = smoothstep(-0.15, 0.24, mx_noise_float(sootPosition));
   material.colorNode = texture(baseColor, displacedUv).grad(dx, dy).rgb.mul(soot.mul(0.38).oneMinus());
-  material.normalNode = normalMap(texture(normals, displacedUv).grad(dx, dy).rgb, vec2(0.8));
+  // Le miroir garde la hauteur continue. Inverser le canal vert sur les tuiles retournées.
+  const mappedNormal = texture(normals, displacedUv).grad(dx, dy).rgb;
+  const tileV = displacedUv.y.fract();
+  const direction = displacedUv.y.floor().mod(2).mul(-2).add(1);
+  const seamFade = smoothstep(0, 0.008, tileV.min(tileV.oneMinus()));
+  const normalY = mappedNormal.g.sub(0.5).mul(direction).mul(seamFade).add(0.5);
+  material.normalNode = normalMap(vec3(mappedNormal.r, normalY, mappedNormal.b), vec2(0.8));
   material.addEventListener("dispose", () => {
     baseColor.dispose();
     normals.dispose();
@@ -79,7 +88,7 @@ export default async function createTexturedChimneyBrickMaterial(scroll) {
   return material;
 }
 
-function parallaxOcclusion(heightMap, baseUv, tileSize, dx, dy) {
+function parallaxOcclusion(heightMap, baseUv, tileSize, dx, dy, enabled) {
   return Fn(() => {
     const uv = baseUv.toVar();
     const normal = normalViewGeometry;
@@ -98,7 +107,7 @@ function parallaxOcclusion(heightMap, baseUv, tileSize, dx, dy) {
       return smoothstep(0.10, 0.84, relief).oneMinus();
     };
 
-    If(strength.greaterThan(0.001), () => {
+    If(enabled.and(strength.greaterThan(0.001)), () => {
       const view = vec2(positionViewDirection.dot(tangent), positionViewDirection.dot(bitangent));
       const layerStep = 1 / PARALLAX_STEPS;
       const uvStep = view.mul(PARALLAX_DEPTH * layerStep).mul(strength)

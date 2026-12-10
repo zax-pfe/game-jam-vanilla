@@ -2,7 +2,7 @@ import { ACESFilmicToneMapping, WebGPURenderer } from "three/webgpu";
 
 export default class Renderer {
   constructor(canvas) {
-    this.instance = new WebGPURenderer({ canvas, antialias: true });
+    this.instance = new WebGPURenderer({ canvas, antialias: false });
     this.instance.toneMapping = ACESFilmicToneMapping;
   }
 
