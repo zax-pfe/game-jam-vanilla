@@ -1,5 +1,7 @@
 import BaseScene from "./BaseScene.js";
 import Chimney from "../World/Chimney.js";
+import ChimneySmoke from "../World/ChimneySmoke.js";
+import Decorations from "../World/Decorations.js";
 import Environment from "../World/Environment.js";
 import Santa from "../World/Santa.js";
 import { applyCurve } from "../Rendering/WorldCurve.js";
@@ -10,16 +12,25 @@ export default class GameScene extends BaseScene {
     super("game");
     this.environment = new Environment(this.instance);
     this.chimney = new Chimney(this.instance);
+    this.smoke = new ChimneySmoke(this.instance, this.chimney);
+    this.elapsed = 0; // temps passé dans la scène (animation de la fumée)
   }
 
   async load(items) {
     await this.chimney.loadMaterial();
+    this.decorations = new Decorations(this.instance, this.chimney, items.get("chimneyDecor")?.scene);
     this.santa = new Santa(this.instance, items.get("santa"));
     applyCurve(this.instance);
+    // Les décors sont clonés au fil du défilement : on courbe aussi les modèles sources.
+    for (const model of Object.values(this.decorations.models).flat()) applyCurve(model);
   }
 
   update(delta) {
+    this.elapsed += delta;
     this.chimney.update(delta);
+    const distance = this.chimney.scroll.value;
+    this.decorations.update(distance);
+    this.smoke.update(distance, this.elapsed);
     this.santa.update(delta);
   }
 
@@ -42,6 +53,8 @@ export default class GameScene extends BaseScene {
 
   destroy(debug) {
     this.santa?.destroy();
+    this.decorations?.destroy();
+    this.smoke.destroy();
     this.chimney.destroy();
     super.destroy(debug);
   }

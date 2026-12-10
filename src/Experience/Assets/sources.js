@@ -1,8 +1,12 @@
-// Modèles glTF chargés par scène, sous la forme { name, path }, par exemple
+// Modèles glTF chargés par scène, sous la forme { name, path, optional? }, par exemple
 // { name: "character", path: "models/character.glb" }.
+// `optional: true` : si le fichier manque, la scène reçoit null au lieu d'échouer.
 // Ils sont reçus dans load(items) de la scène, puis libérés quand on la quitte.
 export default {
   intro: [],
-  game: [{ name: "santa", path: "models/Santa Animated 2.glb" }],
+  game: [
+    { name: "chimneyDecor", path: "models/chimney/decor.glb", optional: true },
+    { name: "santa", path: "models/chimney/Santa Animated.glb" },
+  ],
   outro: [],
 };
