@@ -1,7 +1,12 @@
 import { AxesHelper, setConsoleFunction } from "three/webgpu";
 import Stats from "three/addons/libs/stats.module.js";
 import { curve } from "../Rendering/WorldCurve.js";
+import { SCENES } from "../Scenes/SceneManager.js";
 
+/**
+ * Debug actif avec `#debug` dans l'URL. Ici, seulement les réglages globaux :
+ * chaque scène ajoute les siens dans setDebug(), retirés quand on la quitte.
+ */
 export default class Debug {
   constructor() {
     this.active = window.location.hash === "#debug";
@@ -11,21 +16,27 @@ export default class Debug {
     window.addEventListener("hashchange", this.onHashChange);
   }
 
-  async start({ scene, camera, renderer, world }) {
+  async start({ camera, renderer, scenes }) {
     if (!this.active) return;
 
-    const { chimney, environment } = world;
     const { Inspector } = await import("three/addons/inspector/Inspector.js");
     this.inspector = new Inspector();
     renderer.instance.inspector = this.inspector;
-    this.axes = new AxesHelper(3);
-    scene.add(this.axes);
+    this.axes = new AxesHelper(3); // SceneManager le place dans la scène courante
     this.stats = new Stats();
     document.body.append(this.stats.dom);
 
-    const walls = this.addFolder("Chimney");
-    walls.add(chimney, "speed", 0, 16, 0.1).name("Fall speed");
-    walls.add(chimney.parallax, "value").name("Parallax");
+    // Sélecteur de scène : lire / écrire `scene` passe par le SceneManager.
+    const sceneSelect = {
+      get scene() {
+        return scenes.name ?? "";
+      },
+      set scene(name) {
+        scenes.goTo(name).catch((error) => console.error(`Impossible de charger la scène ${name}.`, error));
+      },
+    };
+    const sceneFolder = this.inspector.createParameters("Scenes"); // ouvert
+    sceneFolder.add(sceneSelect, "scene", Object.keys(SCENES)).name("Scene").listen();
 
     const bend = this.addFolder("World curve");
     bend.add(curve.bend.value, "x", -0.01, 0.01, 0.0001).name("Bend X");
@@ -48,17 +59,18 @@ export default class Debug {
     const render = this.addFolder("Renderer");
     render.add(renderer.instance, "toneMappingExposure", 0, 3, 0.01).name("Exposure");
     render.add(renderer.uniforms.pixelSize, "value", 1, 16, 0.1).name("Pixel size");
-
-    const lights = this.addFolder("Environment");
-    lights.add(environment.ambient, "intensity", 0, 5, 0.01).name("Ambient");
-    lights.add(environment.nearGlow, "intensity", 0, 120, 1).name("Near glow");
-    lights.add(environment.deepGlow, "intensity", 0, 120, 1).name("Deep glow");
-    lights.add(environment.coolFill, "intensity", 0, 120, 1).name("Cool fill");
-    lights.add(scene.fog, "density", 0, 0.15, 0.001).name("Fog density");
   }
 
   addFolder(name) {
     return this.inspector.createParameters(name).close();
+  }
+
+  /** Retire un dossier (l'Inspector n'a pas de méthode pour ça). */
+  removeFolder(folder) {
+    if (!this.inspector) return;
+    folder.paramList.domElement.remove();
+    const groups = this.inspector.parameters.groups;
+    groups.splice(groups.indexOf(folder), 1);
   }
 
   destroy() {

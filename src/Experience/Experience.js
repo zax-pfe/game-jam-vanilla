@@ -1,26 +1,25 @@
-import { Scene } from "three/webgpu";
 import Resources from "./Assets/Resources.js";
-import sources from "./Assets/sources.js";
 import Camera from "./Rendering/Camera.js";
 import Renderer from "./Rendering/Renderer.js";
+import SceneManager from "./Scenes/SceneManager.js";
 import UI from "./UI/UI.js";
 import Debug from "./Utils/Debug.js";
 import Sizes from "./Utils/Sizes.js";
 import Time from "./Utils/Time.js";
-import World from "./World/World.js";
-import { applyCurve } from "./Rendering/WorldCurve.js";
+
+// Scène affichée au lancement : "intro", "game" ou "outro".
+const START_SCENE = "intro";
 
 export default class Experience {
   constructor(canvas, uiRoot) {
-    this.scene = new Scene();
     this.sizes = new Sizes(canvas);
     this.time = new Time();
     this.debug = new Debug();
     this.camera = new Camera(canvas, this.debug.active);
     this.renderer = new Renderer(canvas);
-    this.renderer.setPostProcessing(this.scene, this.camera.instance);
-    this.world = new World(this.scene);
+    this.renderer.setPostProcessing(this.camera.instance);
     this.resources = new Resources(import.meta.env.BASE_URL);
+    this.scenes = new SceneManager(this);
     this.ui = new UI(uiRoot);
 
     this.resize = this.resize.bind(this);
@@ -28,8 +27,7 @@ export default class Experience {
 
   async start() {
     await this.debug.start(this);
-    await Promise.all([this.resources.load(sources), this.world.chimney.loadMaterial()]);
-    applyCurve(this.world.root);
+    await this.scenes.goTo(START_SCENE);
     await this.renderer.start((timestamp) => this.update(timestamp));
 
     this.resize();
@@ -45,16 +43,16 @@ export default class Experience {
   update(timestamp) {
     this.debug.stats?.begin();
     this.time.tick(timestamp);
-    this.world.chimney.update(this.time.delta);
-    this.renderer.render(this.scene, this.camera.instance);
+    this.scenes.update(this.time.delta);
+    if (this.scenes.current) this.renderer.render(this.scenes.current.instance, this.camera.instance);
     this.debug.stats?.end();
   }
 
   destroy() {
     window.removeEventListener("resize", this.resize);
+    this.scenes.destroy();
     this.debug.destroy();
     this.resources.destroy();
-    this.world.destroy();
     this.camera.destroy();
     this.renderer.destroy();
   }

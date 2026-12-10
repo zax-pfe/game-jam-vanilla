@@ -12,10 +12,12 @@ export default class Renderer {
   }
 
   /** Post-process TSL : la scène est rendue dans une texture, puis pixelisée. */
-  setPostProcessing(scene, camera) {
+  setPostProcessing(camera) {
     this.pipeline = new RenderPipeline(this.instance);
 
-    const sceneColor = pass(scene, camera).getTextureNode();
+    // Pas de scène au départ : SceneManager la fournit via setScene().
+    this.scenePass = pass(null, camera);
+    const sceneColor = this.scenePass.getTextureNode();
 
     // Pixelisation : chaque cellule prend la couleur de son centre.
     const cellSize = this.uniforms.pixelSize.max(1);
@@ -25,6 +27,12 @@ export default class Renderer {
       .div(screenSize);
 
     this.pipeline.outputNode = sceneColor.sample(cellUv);
+  }
+
+  /** Change la scène rendue par le post-process (appelé par SceneManager). */
+  setScene(scene, camera) {
+    this.scenePass.scene = scene;
+    this.scenePass.camera = camera;
   }
 
   start(update) {
