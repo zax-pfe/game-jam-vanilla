@@ -26,17 +26,15 @@ export default class Debug {
     this.stats = new Stats();
     document.body.append(this.stats.dom);
 
-    // Sélecteur de scène : lire / écrire `scene` passe par le SceneManager.
-    const sceneSelect = {
-      get scene() {
-        return scenes.name ?? "";
-      },
-      set scene(name) {
-        scenes.goTo(name).catch((error) => console.error(`Impossible de charger la scène ${name}.`, error));
-      },
-    };
+    // Un bouton par scène.
     const sceneFolder = this.inspector.createParameters("Scenes"); // ouvert
-    sceneFolder.add(sceneSelect, "scene", Object.keys(SCENES)).name("Scene").listen();
+    for (const name of Object.keys(SCENES)) {
+      const actions = {
+        [name]: () => scenes.goTo(name)
+          .catch((error) => console.error(`Impossible de charger la scène ${name}.`, error)),
+      };
+      sceneFolder.add(actions, name).name(name[0].toUpperCase() + name.slice(1));
+    }
 
     const bend = this.addFolder("World curve");
     bend.add(curve.bend.value, "x", -0.01, 0.01, 0.0001).name("Bend X");

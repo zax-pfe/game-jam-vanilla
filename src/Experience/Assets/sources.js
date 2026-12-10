@@ -3,6 +3,6 @@
 // Ils sont reçus dans load(items) de la scène, puis libérés quand on la quitte.
 export default {
   intro: [],
-  game: [],
+  game: [{ name: "santa", path: "models/Santa Animated 2.glb" }],
   outro: [],
 };
