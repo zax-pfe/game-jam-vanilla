@@ -24,7 +24,8 @@ export default class SoundManager {
     };
 
     this.sounds = {};
-    for (const name in this.library) this.sounds[name] = new Howl(this.library[name]);
+    for (const name in this.library)
+      this.sounds[name] = new Howl(this.library[name]);
 
     this.setStateReactions();
     this.setDebug();
@@ -34,7 +35,11 @@ export default class SoundManager {
     this.stateMachine.on("change", (next) => {
       // Exemple : musique uniquement pendant la partie
       if (next === STATES.PLAYING) this.play("music", { restart: false });
-      if (next === STATES.PAUSED || next === STATES.MENU || next === STATES.GAMEOVER)
+      if (
+        next === STATES.PAUSED ||
+        next === STATES.MENU ||
+        next === STATES.GAMEOVER
+      )
         this.stop("music");
     });
   }
