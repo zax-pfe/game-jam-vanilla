@@ -18,7 +18,11 @@ export default class GameScene extends BaseScene {
 
   async load(items) {
     await this.chimney.loadMaterial();
-    this.decorations = new Decorations(this.instance, this.chimney, items.get("chimneyDecor")?.scene);
+    this.decorations = new Decorations(
+      this.instance,
+      this.chimney,
+      items.get("chimneyDecor")?.scene,
+    );
     this.santa = new Santa(this.instance, items.get("santa"));
     applyCurve(this.instance);
     // Les décors sont clonés au fil du défilement : on courbe aussi les modèles sources.
@@ -48,7 +52,7 @@ export default class GameScene extends BaseScene {
     lights.add(environment.nearGlow, "intensity", 0, 120, 1).name("Near glow");
     lights.add(environment.deepGlow, "intensity", 0, 120, 1).name("Deep glow");
     lights.add(environment.coolFill, "intensity", 0, 120, 1).name("Cool fill");
-    lights.add(this.instance.fog, "density", 0, 0.15, 0.001).name("Fog density");
+    // lights.add(this.instance.fog, "density", 0, 0.15, 0.001).name("Fog density");
   }
 
   destroy(debug) {

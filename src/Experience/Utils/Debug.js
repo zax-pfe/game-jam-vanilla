@@ -30,25 +30,33 @@ export default class Debug {
     const sceneFolder = this.inspector.createParameters("Scenes"); // ouvert
     for (const name of Object.keys(SCENES)) {
       const actions = {
-        [name]: () => scenes.goTo(name)
-          .catch((error) => console.error(`Impossible de charger la scène ${name}.`, error)),
+        [name]: () =>
+          scenes
+            .goTo(name)
+            .catch((error) => console.error(`Impossible de charger la scène ${name}.`, error)),
       };
       sceneFolder.add(actions, name).name(name[0].toUpperCase() + name.slice(1));
     }
 
     const bend = this.addFolder("World curve");
-    bend.add(curve.bend.value, "x", -0.01, 0.01, 0.0001).name("Bend X");
-    bend.add(curve.bend.value, "y", -0.01, 0.01, 0.0001).name("Bend Y");
+    bend.add(curve.bend.value, "x", -0.02, 0.02, 0.0001).name("Bend X");
+    bend.add(curve.bend.value, "y", -0.02, 0.02, 0.0001).name("Bend Y");
     bend.add(curve.start, "value", 0, 30, 0.1).name("Start distance");
 
     const view = this.addFolder("Camera");
-    view.add(camera.instance, "fov", 10, 120, 1)
+    view
+      .add(camera.instance, "fov", 10, 120, 1)
       .name("FOV")
       .onChange(() => camera.instance.updateProjectionMatrix());
     const cameraActions = {
       reset: () => camera.controls.reset(),
       logPosition() {
-        console.log("Camera", camera.instance.position.toArray(), "Target", camera.controls.target.toArray());
+        console.log(
+          "Camera",
+          camera.instance.position.toArray(),
+          "Target",
+          camera.controls.target.toArray(),
+        );
       },
     };
     view.add(cameraActions, "reset").name("Reset view");
