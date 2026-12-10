@@ -7,6 +7,8 @@ const WIDTH = 8;
 const HEIGHT = WIDTH * 9 / 16;
 const LENGTH = 76;
 const ENTRANCE_Z = 9;
+// Subdivisions dans la longueur : la courbure (WorldCurve) déplace les sommets, il en faut assez.
+const LENGTH_SEGMENTS = 152;
 
 export default class Chimney {
   constructor(parent) {
@@ -18,8 +20,8 @@ export default class Chimney {
     this.scroll = uniform(0);
     this.parallax = uniform(false);
     this.material = createChimneyBrickMaterial(this.scroll);
-    this.horizontal = new PlaneGeometry(WIDTH, LENGTH);
-    this.vertical = new PlaneGeometry(HEIGHT, LENGTH);
+    this.horizontal = new PlaneGeometry(WIDTH, LENGTH, 1, LENGTH_SEGMENTS);
+    this.vertical = new PlaneGeometry(HEIGHT, LENGTH, 1, LENGTH_SEGMENTS);
 
     // X local suit le périmètre, Y local pointe dans le sens de la chute (-Z).
     const floor = new Mesh(this.horizontal, this.material);

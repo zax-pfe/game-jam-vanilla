@@ -8,6 +8,7 @@ import Debug from "./Utils/Debug.js";
 import Sizes from "./Utils/Sizes.js";
 import Time from "./Utils/Time.js";
 import World from "./World/World.js";
+import { applyCurve } from "./Rendering/WorldCurve.js";
 
 export default class Experience {
   constructor(canvas, uiRoot) {
@@ -17,6 +18,7 @@ export default class Experience {
     this.debug = new Debug();
     this.camera = new Camera(canvas, this.debug.active);
     this.renderer = new Renderer(canvas);
+    this.renderer.setPostProcessing(this.scene, this.camera.instance);
     this.world = new World(this.scene);
     this.resources = new Resources(import.meta.env.BASE_URL);
     this.ui = new UI(uiRoot);
@@ -27,6 +29,7 @@ export default class Experience {
   async start() {
     await this.debug.start(this);
     await Promise.all([this.resources.load(sources), this.world.chimney.loadMaterial()]);
+    applyCurve(this.world.root);
     await this.renderer.start((timestamp) => this.update(timestamp));
 
     this.resize();

@@ -6,7 +6,7 @@ import {
   mx_noise_float,
   normalWorldGeometry,
   normalViewGeometry,
-  positionLocal,
+  positionGeometry,
   positionView,
   smoothstep,
   vec2,
@@ -23,7 +23,8 @@ export default function createChimneyBrickMaterial(scroll) {
 
   // Le plan local conserve la même taille de brique sur les quatre faces.
   const wallOffset = normalWorldGeometry.x.mul(4.7).add(normalWorldGeometry.y.mul(2.8));
-  const point = positionLocal.xy.add(vec2(wallOffset, scroll));
+  // positionGeometry (sommets non courbés) : le motif reste collé au mur malgré la courbure.
+  const point = positionGeometry.xy.add(vec2(wallOffset, scroll));
   const brickSize = vec2(BRICK_WIDTH, BRICK_HEIGHT);
   const wear = mx_noise_float(point.mul(8));
   const course = point.y.add(wear.mul(0.026)).div(BRICK_HEIGHT);

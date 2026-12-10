@@ -17,7 +17,7 @@ import {
   normalMap,
   normalViewGeometry,
   normalWorldGeometry,
-  positionLocal,
+  positionGeometry,
   positionView,
   positionViewDirection,
   smoothstep,
@@ -60,7 +60,8 @@ export default async function createTexturedChimneyBrickMaterial(scroll, paralla
 
   // La tuile contient cinq briques par rangée et douze rangées.
   const tileSize = vec2(TILE_WIDTH, TILE_HEIGHT);
-  const point = positionLocal.xy.add(vec2(0, scroll));
+  // positionGeometry (sommets non courbés) : le motif reste collé au mur malgré la courbure.
+  const point = positionGeometry.xy.add(vec2(0, scroll));
   const baseUv = point.div(tileSize).add(vec2(0.25, 0.125));
   const dx = baseUv.dFdx();
   const dy = baseUv.dFdy();

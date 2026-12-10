@@ -1,5 +1,6 @@
 import { AxesHelper, setConsoleFunction } from "three/webgpu";
 import Stats from "three/addons/libs/stats.module.js";
+import { curve } from "../Rendering/WorldCurve.js";
 
 export default class Debug {
   constructor() {
@@ -26,6 +27,11 @@ export default class Debug {
     walls.add(chimney, "speed", 0, 16, 0.1).name("Fall speed");
     walls.add(chimney.parallax, "value").name("Parallax");
 
+    const bend = this.addFolder("World curve");
+    bend.add(curve.bend.value, "x", -0.01, 0.01, 0.0001).name("Bend X");
+    bend.add(curve.bend.value, "y", -0.01, 0.01, 0.0001).name("Bend Y");
+    bend.add(curve.start, "value", 0, 30, 0.1).name("Start distance");
+
     const view = this.addFolder("Camera");
     view.add(camera.instance, "fov", 10, 120, 1)
       .name("FOV")
@@ -41,6 +47,7 @@ export default class Debug {
 
     const render = this.addFolder("Renderer");
     render.add(renderer.instance, "toneMappingExposure", 0, 3, 0.01).name("Exposure");
+    render.add(renderer.uniforms.pixelSize, "value", 1, 16, 0.1).name("Pixel size");
 
     const lights = this.addFolder("Environment");
     lights.add(environment.ambient, "intensity", 0, 5, 0.01).name("Ambient");
