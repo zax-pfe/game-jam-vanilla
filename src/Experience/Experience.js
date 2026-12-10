@@ -27,6 +27,7 @@ export default class Experience {
   async start() {
     await this.debug.start(this);
     await Promise.all([this.resources.load(sources), this.world.chimney.loadMaterial()]);
+    this.world.setDecorations(this.resources.items.get("chimneyDecor")?.scene);
     await this.renderer.start((timestamp) => this.update(timestamp));
 
     this.resize();
@@ -42,7 +43,7 @@ export default class Experience {
   update(timestamp) {
     this.debug.stats?.begin();
     this.time.tick(timestamp);
-    this.world.chimney.update(this.time.delta);
+    this.world.update(this.time.delta, this.time.elapsed);
     this.renderer.render(this.scene, this.camera.instance);
     this.debug.stats?.end();
   }

@@ -1,12 +1,12 @@
-import { Group, Mesh, PlaneGeometry } from "three/webgpu";
+import { Group, Mesh, MeshStandardNodeMaterial, PlaneGeometry } from "three/webgpu";
 import { uniform } from "three/tsl";
-import createChimneyBrickMaterial from "./Materials/ChimneyBrickMaterial.js";
-import createTexturedChimneyBrickMaterial from "./Materials/TexturedChimneyBrickMaterial.js";
+import loadChimneyBrickTextures from "./Materials/ChimneyBrickMaterial.js";
 
 const WIDTH = 8;
 const HEIGHT = WIDTH * 9 / 16;
 const LENGTH = 76;
 const ENTRANCE_Z = 9;
+const DEFAULT_FALL_SPEED = 4;
 
 export default class Chimney {
   constructor(parent) {
@@ -14,10 +14,14 @@ export default class Chimney {
     this.root.name = "Chimney";
     this.root.position.z = ENTRANCE_Z - LENGTH / 2;
 
-    this.speed = 4;
+    this.width = WIDTH;
+    this.height = HEIGHT;
+    this.entranceZ = ENTRANCE_Z;
+    this.speed = DEFAULT_FALL_SPEED;
     this.scroll = uniform(0);
     this.parallax = uniform(false);
-    this.material = createChimneyBrickMaterial(this.scroll);
+    this.material = new MeshStandardNodeMaterial({ color: 0x51332e, roughness: 0.88 });
+    this.material.name = "Chimney Brick";
     this.horizontal = new PlaneGeometry(WIDTH, LENGTH);
     this.vertical = new PlaneGeometry(HEIGHT, LENGTH);
 
@@ -48,12 +52,9 @@ export default class Chimney {
 
   async loadMaterial() {
     try {
-      const material = await createTexturedChimneyBrickMaterial(this.scroll, this.parallax);
       this.horizontal.computeTangents();
       this.vertical.computeTangents();
-      this.material.dispose();
-      this.material = material;
-      for (const wall of this.root.children) wall.material = material;
+      await loadChimneyBrickTextures(this.material, this.scroll, this.parallax);
     } catch (error) {
       console.warn("Impossible de charger les textures de la cheminée.", error);
     }

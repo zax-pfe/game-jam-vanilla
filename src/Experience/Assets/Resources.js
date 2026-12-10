@@ -9,9 +9,14 @@ export default class Resources {
   }
 
   async load(sources) {
-    const entries = await Promise.all(sources.map(async ({ name, path }) => {
-      const model = await this.gltf.loadAsync(path);
-      return [name, model];
+    const entries = await Promise.all(sources.map(async ({ name, path, optional }) => {
+      try {
+        return [name, await this.gltf.loadAsync(path)];
+      } catch (error) {
+        if (!optional) throw error;
+        console.warn("Ressource optionnelle indisponible :", path, error);
+        return [name, null];
+      }
     }));
 
     this.items = new Map(entries);

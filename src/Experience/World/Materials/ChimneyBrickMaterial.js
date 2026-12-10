@@ -1,72 +1,135 @@
-import { MeshStandardNodeMaterial } from "three/webgpu";
 import {
-  color,
-  hash,
+  MirroredRepeatWrapping,
+  NoColorSpace,
+  RepeatWrapping,
+  SRGBColorSpace,
+  TextureLoader,
+} from "three/webgpu";
+import {
+  Break,
+  Fn,
+  If,
+  Loop,
+  float,
   mix,
   mx_noise_float,
-  normalWorldGeometry,
+  normalMap,
   normalViewGeometry,
+  normalWorldGeometry,
   positionLocal,
   positionView,
+  positionViewDirection,
   smoothstep,
+  tangentGeometry,
+  tangentView,
+  texture,
   vec2,
+  vec3,
 } from "three/tsl";
 
-const BRICK_WIDTH = 0.76;
-const BRICK_HEIGHT = 0.31;
-const JOINT = 0.019;
-const RELIEF = 0.028;
+const BRICK_SCALE = 1.8;
+const TILE_WIDTH = 3.8 * BRICK_SCALE;
+const TILE_HEIGHT = 3.72 * BRICK_SCALE;
+const PARALLAX_DEPTH = 0.052;
+const PARALLAX_STEPS = 20;
 
-export default function createChimneyBrickMaterial(scroll) {
-  const material = new MeshStandardNodeMaterial();
-  material.name = "Chimney | Sooty Brick";
+export default async function loadChimneyBrickTextures(material, scroll, parallax) {
+  const loader = new TextureLoader().setPath(import.meta.env.BASE_URL + "textures/chimney/");
+  const maps = await Promise.allSettled([
+    loader.loadAsync("brick-base-color.webp"),
+    loader.loadAsync("brick-normal-opengl.webp"),
+    loader.loadAsync("brick-height.webp"),
+  ]);
 
-  // Le plan local conserve la même taille de brique sur les quatre faces.
+  const failed = maps.find((map) => map.status === "rejected");
+  if (failed) {
+    for (const map of maps) {
+      if (map.status === "fulfilled") map.value.dispose();
+    }
+    throw failed.reason;
+  }
+
+  const [baseColor, normals, height] = maps.map((map) => map.value);
+  for (const map of [baseColor, normals, height]) {
+    map.wrapS = RepeatWrapping;
+    map.wrapT = MirroredRepeatWrapping;
+    map.colorSpace = NoColorSpace;
+    map.anisotropy = map === height ? 1 : 8;
+  }
+  baseColor.colorSpace = SRGBColorSpace;
+
+  // La tuile contient cinq briques par rangée et douze rangées.
+  const tileSize = vec2(TILE_WIDTH, TILE_HEIGHT);
+  const point = positionLocal.xy.add(vec2(0, scroll));
+  const baseUv = point.div(tileSize).add(vec2(0.25, 0.125));
+  const dx = baseUv.dFdx();
+  const dy = baseUv.dFdy();
+  const displacedUv = parallaxOcclusion(height, baseUv, tileSize, dx, dy, parallax);
+
+  // Les grandes taches de suie varient d’une paroi à l’autre.
   const wallOffset = normalWorldGeometry.x.mul(4.7).add(normalWorldGeometry.y.mul(2.8));
-  const point = positionLocal.xy.add(vec2(wallOffset, scroll));
-  const brickSize = vec2(BRICK_WIDTH, BRICK_HEIGHT);
-  const wear = mx_noise_float(point.mul(8));
-  const course = point.y.add(wear.mul(0.026)).div(BRICK_HEIGHT);
-  const halfBond = course.floor().mod(2).mul(0.5);
-  const cells = vec2(point.x.add(wear.mul(0.029)).div(BRICK_WIDTH).add(halfBond), course);
-  const brickId = cells.floor();
-  const brickVariation = hash(brickId.dot(vec2(31, 173)).add(10000));
-
-  // Distance aux coins arrondis pour le joint et le chanfrein.
-  const corner = brickVariation.mul(0.026).add(0.012);
-  const local = cells.fract().sub(0.5).abs().mul(brickSize);
-  const edge = local.sub(brickSize.mul(0.5).sub(JOINT * 0.5)).add(corner);
-  const inside = edge.max(0).length().add(edge.x.max(edge.y).min(0)).sub(corner).negate();
-  const antialias = inside.fwidth().mul(0.7).max(0.001);
-  const brick = smoothstep(antialias.negate(), antialias, inside);
-  const bevel = smoothstep(0, 0.039, inside);
-
-  const grainWidth = point.dFdx().length().max(point.dFdy().length());
-  const grain = mx_noise_float(point.mul(43)).mul(smoothstep(0.014, 0.055, grainWidth).oneMinus());
-  const soot = smoothstep(-0.15, 0.24, mx_noise_float(point.mul(vec2(0.62, 0.88))));
-  const clay = mix(color("#613529"), color("#ab5b3e"), brickVariation);
-  const wornClay = clay.mul(wear.mul(0.24).add(grain.mul(0.15)).add(0.97));
-  const darkClay = mix(wornClay, color("#302931"), soot.mul(0.75));
-  const mortar = color("#332626").mul(wear.mul(0.22).add(0.93));
-  material.colorNode = mix(mortar, darkClay, brick);
-  material.roughnessNode = mix(0.96, 0.81, brick).add(grain.mul(0.06));
-
-  const visibleRelief = smoothstep(0.014, 0.075, grainWidth).oneMinus();
-  const height = bevel.mul(brickVariation.mul(0.46).add(0.77)).mul(RELIEF)
-    .add(grain.mul(0.0012)).add(wear.mul(0.0025)).mul(visibleRelief);
-  material.normalNode = normalFromHeight(height);
-  return material;
+  const sootPosition = point.add(vec2(wallOffset, 0)).mul(vec2(0.62, 0.88));
+  const soot = smoothstep(-0.15, 0.24, mx_noise_float(sootPosition));
+  material.colorNode = texture(baseColor, displacedUv).grad(dx, dy).rgb.mul(soot.mul(0.38).oneMinus());
+  // Le miroir garde la hauteur continue. Inverser le canal vert sur les tuiles retournées.
+  const mappedNormal = texture(normals, displacedUv).grad(dx, dy).rgb;
+  const tileV = displacedUv.y.fract();
+  const direction = displacedUv.y.floor().mod(2).mul(-2).add(1);
+  const seamFade = smoothstep(0, 0.008, tileV.min(tileV.oneMinus()));
+  const normalY = mappedNormal.g.sub(0.5).mul(direction).mul(seamFade).add(0.5);
+  material.normalNode = normalMap(vec3(mappedNormal.r, normalY, mappedNormal.b), vec2(0.8));
+  material.addEventListener("dispose", () => {
+    baseColor.dispose();
+    normals.dispose();
+    height.dispose();
+  });
+  material.needsUpdate = true;
 }
 
-function normalFromHeight(height) {
-  // Dérivées du relief procédural dans l’espace de la caméra.
-  const normal = normalViewGeometry;
-  const dx = positionView.dFdx();
-  const dy = positionView.dFdy();
-  const r1 = dy.cross(normal);
-  const r2 = normal.cross(dx);
-  const determinant = dx.dot(r1);
-  const gradient = r1.mul(height.dFdx()).add(r2.mul(height.dFdy()));
+function parallaxOcclusion(heightMap, baseUv, tileSize, dx, dy, enabled) {
+  return Fn(() => {
+    const uv = baseUv.toVar();
+    const normal = normalViewGeometry;
+    const tangent = tangentView;
+    const bitangent = normal.cross(tangent).mul(tangentGeometry.w).normalize();
+    const viewCos = positionViewDirection.dot(normal);
+    const faceFade = smoothstep(0.08, 0.24, viewCos);
+    const distanceFade = smoothstep(5, 12, positionView.length()).oneMinus();
+    const strength = faceFade.mul(distanceFade).toVar();
 
-  return normal.mul(determinant.abs().max(1e-8)).sub(gradient.mul(determinant.sign())).normalize();
+    // Calculer les gradients avant le branchement pour conserver les bons mipmaps.
+    const gradX = dx.toVar();
+    const gradY = dy.toVar();
+    const depthAt = (coords) => {
+      const relief = texture(heightMap, coords).grad(gradX, gradY).r;
+      return smoothstep(0.10, 0.84, relief).oneMinus();
+    };
+
+    If(enabled.and(strength.greaterThan(0.001)), () => {
+      const view = vec2(positionViewDirection.dot(tangent), positionViewDirection.dot(bitangent));
+      const layerStep = 1 / PARALLAX_STEPS;
+      const uvStep = view.mul(PARALLAX_DEPTH * layerStep).mul(strength)
+        .div(tileSize.mul(viewCos.max(0.24))).toVar();
+
+      const previousUv = uv.toVar();
+      const depth = float(0).toVar();
+      const previousDifference = float(0).toVar();
+      const difference = depthAt(uv).toVar();
+
+      // Chercher l’intersection entre le rayon et le relief de la brique.
+      Loop(PARALLAX_STEPS, () => {
+        If(difference.lessThanEqual(0), () => Break());
+        previousUv.assign(uv);
+        previousDifference.assign(difference);
+        uv.subAssign(uvStep);
+        depth.addAssign(layerStep);
+        difference.assign(depthAt(uv).sub(depth));
+      });
+
+      const weight = previousDifference.div(previousDifference.sub(difference).max(0.0001)).clamp(0, 1);
+      uv.assign(mix(previousUv, uv, weight));
+    });
+
+    return uv;
+  })();
 }
