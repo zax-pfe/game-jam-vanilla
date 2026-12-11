@@ -1,6 +1,7 @@
 import { Howl, Howler } from "howler";
 import Experience from "../Experience.js";
 import { STATES } from "../Game/StateMachine.js";
+import soundLibrary from "./soundLibrary.js";
 
 /**
  * Sons du jeu via Howler. Declarer les sons dans `this.library`
@@ -17,15 +18,22 @@ export default class SoundManager {
     Howler.mute(this.muted);
 
     // name -> options Howl
-    this.library = {
-      // music: { src: ["sounds/music.mp3"], loop: true, volume: 0.4 },
-      // pickup: { src: ["sounds/pickup.wav"], volume: 0.6 },
-      // hit: { src: ["sounds/hit.wav"], volume: 0.8 },
-    };
+    this.library = soundLibrary;
+    // music: { src: ["sounds/music.mp3"], loop: true, volume: 0.4 },
+    // pickup: { src: ["sounds/pickup.wav"], volume: 0.6 },
+    // hit: { src: ["sounds/hit.wav"], volume: 0.8 },
 
     this.sounds = {};
-    for (const name in this.library)
-      this.sounds[name] = new Howl(this.library[name]);
+    this.lastSound = {};
+    this.currentVoice = null;
+
+    for (const name in this.library) {
+      // this.sounds[name] = new Howl(this.library[name]);
+      const { folder, files, ...options } = this.library[name];
+      this.sounds[name] = files.map(
+        (file) => new Howl({ ...options, src: [folder + file + ".mp3"] }),
+      );
+    }
 
     this.setStateReactions();
     this.setDebug();
@@ -49,18 +57,28 @@ export default class SoundManager {
    * @param {{ restart?: boolean, rate?: number, volume?: number }} options
    */
   play(name, { restart = true, rate, volume } = {}) {
-    const sound = this.sounds[name];
-    if (!sound) return null;
-    if (!restart && sound.playing()) return null;
+    const sounds = this.sounds[name];
+    if (!sounds) return null;
 
-    const id = sound.play();
-    if (rate !== undefined) sound.rate(rate, id);
-    if (volume !== undefined) sound.volume(volume, id);
-    return id;
+    // Gestion d'une liste de voix
+    let index = Math.floor(Math.random() * sounds.length);
+    if (this.lastSound[name] === index) {
+      index = (index + 1) % sounds.length;
+    }
+    this.lastSound[name] = index;
+
+    sounds[index].play();
+    // if (!restart && sounds.playing()) return null;
+
+    // const id = sounds.play();
+    // if (rate !== undefined) sounds.rate(rate, id);
+    // if (volume !== undefined) sounds.volume(volume, id);
+    // return id;
   }
 
   stop(name) {
-    this.sounds[name]?.stop();
+    if (!this.sounds[name]) return;
+    for (const sound of this.sounds[name]) sound.stop();
   }
 
   setMuted(muted) {

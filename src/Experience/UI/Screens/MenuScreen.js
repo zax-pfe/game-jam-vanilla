@@ -15,6 +15,8 @@ export default class MenuScreen extends Screen {
 
     this.experience = new Experience();
     this.stateMachine = this.experience.stateMachine;
+    this.sound = this.experience.sound;
+    this.sound.play("waitingGame");
 
     this.bind("[data-action=start]", "click", () => this.stateMachine.play());
   }
