@@ -56,7 +56,7 @@ export default class Chimney {
     try {
       this.horizontal.computeTangents();
       this.vertical.computeTangents();
-      await loadChimneyBrickTextures(this.material, this.scroll, this.parallax);
+      await loadChimneyBrickTextures(this.material, { scroll: this.scroll, parallax: this.parallax });
     } catch (error) {
       console.warn("Impossible de charger les textures de la cheminée.", error);
     }

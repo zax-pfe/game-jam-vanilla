@@ -28,17 +28,17 @@ import {
 } from "three/tsl";
 
 const BRICK_SCALE = 1.8;
-const TILE_WIDTH = 3.8 * BRICK_SCALE;
-const TILE_HEIGHT = 3.72 * BRICK_SCALE;
+const TILE_WIDTH = 3.8;
+const TILE_HEIGHT = 3.72;
 const PARALLAX_DEPTH = 0.052;
 const PARALLAX_STEPS = 20;
 
-export default async function loadChimneyBrickTextures(material, scroll, parallax) {
+export default async function loadChimneyBrickTextures(material, { scroll = 0, parallax, brickScale = BRICK_SCALE } = {}) {
   const loader = new TextureLoader().setPath(import.meta.env.BASE_URL + "textures/chimney/");
   const maps = await Promise.allSettled([
-    loader.loadAsync("brick-base-color.webp"),
+    loader.loadAsync("brick-base-color-dark.webp"),
     loader.loadAsync("brick-normal-opengl.webp"),
-    loader.loadAsync("brick-height.webp"),
+    ...(parallax ? [loader.loadAsync("brick-height.webp")] : []),
   ]);
 
   const failed = maps.find((map) => map.status === "rejected");
@@ -50,7 +50,7 @@ export default async function loadChimneyBrickTextures(material, scroll, paralla
   }
 
   const [baseColor, normals, height] = maps.map((map) => map.value);
-  for (const map of [baseColor, normals, height]) {
+  for (const map of [baseColor, normals, height].filter(Boolean)) {
     map.wrapS = RepeatWrapping;
     map.wrapT = MirroredRepeatWrapping;
     map.colorSpace = NoColorSpace;
@@ -59,13 +59,13 @@ export default async function loadChimneyBrickTextures(material, scroll, paralla
   baseColor.colorSpace = SRGBColorSpace;
 
   // La tuile contient cinq briques par rangée et douze rangées.
-  const tileSize = vec2(TILE_WIDTH, TILE_HEIGHT);
+  const tileSize = vec2(TILE_WIDTH * brickScale, TILE_HEIGHT * brickScale);
   // positionGeometry (sommets non courbés) : le motif reste collé au mur malgré la courbure.
   const point = positionGeometry.xy.add(vec2(0, scroll));
   const baseUv = point.div(tileSize).add(vec2(0.25, 0.125));
   const dx = baseUv.dFdx();
   const dy = baseUv.dFdy();
-  const displacedUv = parallaxOcclusion(height, baseUv, tileSize, dx, dy, parallax);
+  const displacedUv = height ? parallaxOcclusion(height, baseUv, tileSize, dx, dy, parallax) : baseUv;
 
   // Les grandes taches de suie varient d’une paroi à l’autre.
   const wallOffset = normalWorldGeometry.x.mul(4.7).add(normalWorldGeometry.y.mul(2.8));
@@ -82,7 +82,7 @@ export default async function loadChimneyBrickTextures(material, scroll, paralla
   material.addEventListener("dispose", () => {
     baseColor.dispose();
     normals.dispose();
-    height.dispose();
+    height?.dispose();
   });
   material.needsUpdate = true;
 }

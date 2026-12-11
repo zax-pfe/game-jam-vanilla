@@ -2,11 +2,12 @@
 // { name: "character", path: "models/character.glb" }.
 // `optional: true` : si le fichier manque, la scène reçoit null au lieu d'échouer.
 // Ils sont reçus dans load(items) de la scène, puis libérés quand on la quitte.
+const santa = { name: "santa", path: "models/chimney/Santa Animated.glb" };
+
+const chimneyDecor = { name: "chimneyDecor", path: "models/chimney/decor.glb", optional: true };
+
 export default {
-  intro: [],
-  game: [
-    { name: "chimneyDecor", path: "models/chimney/decor.glb", optional: true },
-    { name: "santa", path: "models/chimney/Santa Animated.glb" },
-  ],
+  intro: [santa, chimneyDecor, { name: "bottle", path: "models/chimney/bottle.glb", optional: true }],
+  game: [chimneyDecor, santa],
   outro: [],
 };

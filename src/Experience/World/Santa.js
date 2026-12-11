@@ -7,7 +7,7 @@ import { AnimationMixer, Box3, Group, MathUtils, Vector3 } from "three/webgpu";
  * Animations du fichier : dazed, fall, pose 1, pose 2, pose 3.
  */
 export default class Santa {
-  constructor(parent, gltf) {
+  constructor(parent, gltf, animation = "fall") {
     this.root = new Group();
     this.root.name = "Santa";
     this.root.rotation.y = Math.PI; // vu de dos depuis la caméra
@@ -25,7 +25,7 @@ export default class Santa {
     this.mixer = new AnimationMixer(this.model);
     this.actions = new Map(gltf.animations.map((clip) => [clip.name, this.mixer.clipAction(clip)]));
     this.current = null;
-    this.play(this.actions.has("fall") ? "fall" : this.actions.keys().next().value);
+    this.play(this.actions.has(animation) ? animation : this.actions.keys().next().value);
   }
 
   get animation() {

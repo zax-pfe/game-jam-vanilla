@@ -54,6 +54,7 @@ export default class SceneManager {
 
     const previous = this.current;
     this.current = next;
+    this.camera.setPosition(next.cameraPosition, next.cameraTarget);
     this.renderer.setScene(next.instance, this.camera.instance);
     if (this.debug.axes) next.instance.add(this.debug.axes); // le déplace hors de l'ancienne scène
 

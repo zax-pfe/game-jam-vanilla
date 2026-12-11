@@ -11,6 +11,14 @@ export default class Camera {
     if (debug) this.controls = new OrbitControls(this.instance, canvas);
   }
 
+  setPosition([x, y, z] = [0, 0.22, 5.5], target = [0, 0, 0]) {
+    this.instance.position.set(x, y, z);
+    this.instance.lookAt(...target);
+    this.controls?.target.set(...target);
+    this.controls?.update();
+    this.controls?.saveState();
+  }
+
   resize(width, height) {
     this.instance.aspect = width / height;
     this.instance.updateProjectionMatrix();
