@@ -20,7 +20,7 @@ export default {
   startGame: {
     type: "voice",
     folder: "sounds/dialogue/start-game/",
-    files: ["START_01", "START_02", "START_03", "START_04"],
+    files: ["START_01", "START_03", "START_04"],
     volume: 0.8,
   },
   wallSuccess: {
