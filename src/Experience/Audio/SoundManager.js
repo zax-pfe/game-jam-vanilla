@@ -40,7 +40,10 @@ export default class SoundManager {
   }
 
   setStateReactions() {
-    this.stateMachine.on("change", (next) => {
+    this.stateMachine.on("change", (next, previous) => {
+      if (next === STATES.PLAYING && previous !== STATES.PAUSED)
+        this.play("startGame");
+
       // Exemple : musique uniquement pendant la partie
       if (next === STATES.PLAYING) this.play("music", { restart: false });
       if (
@@ -56,24 +59,41 @@ export default class SoundManager {
    * @param {string} name
    * @param {{ restart?: boolean, rate?: number, volume?: number }} options
    */
-  play(name, { restart = true, rate, volume } = {}) {
+  play(name) {
     const sounds = this.sounds[name];
     if (!sounds) return null;
 
-    // Gestion d'une liste de voix
     let index = Math.floor(Math.random() * sounds.length);
     if (this.lastSound[name] === index) {
       index = (index + 1) % sounds.length;
     }
     this.lastSound[name] = index;
 
-    sounds[index].play();
-    // if (!restart && sounds.playing()) return null;
+    if (this.library[name].type === "voice") {
+      if (this.currentVoice) this.currentVoice.stop();
+      this.currentVoice = sounds[index];
+    }
 
-    // const id = sounds.play();
-    // if (rate !== undefined) sounds.rate(rate, id);
-    // if (volume !== undefined) sounds.volume(volume, id);
-    // return id;
+    sounds[index].play();
+    return sounds[index];
+  }
+
+  loop(name, delay = 3) {
+    const sound = this.play(name);
+    if (!sound) return;
+    this.loopSound = sound;
+
+    sound.once("end", () => {
+      this.loopTimer = setTimeout(() => this.loop(name, delay), delay * 1000);
+    });
+  }
+
+  stopLoop() {
+    clearTimeout(this.loopTimer);
+    if (this.loopSound) {
+      this.loopSound.off("end");
+      this.loopSound.stop();
+    }
   }
 
   stop(name) {
