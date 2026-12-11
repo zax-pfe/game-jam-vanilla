@@ -33,12 +33,20 @@ export default async function addChimneyRoof(scene, santaX, santaZ, decor) {
   snow.normalNode = bumpMap(mx_noise_float(positionWorld.mul(46)), 0.012);
   const frontShade = smoothstep(0, 8, positionWorld.z).mul(0.38);
   const underCap = smoothstep(0.18, 0.65, positionWorld.y).oneMinus();
-  const nearChimney = smoothstep(0.42, 1.16, positionWorld.x.sub(CHIMNEY_X).abs()).oneMinus()
+  const nearChimney = smoothstep(0.42, 1.16, positionWorld.x.sub(CHIMNEY_X).abs())
+    .oneMinus()
     .mul(smoothstep(0.29, 1.14, positionWorld.z.abs()).oneMinus());
-  const santaDistance = positionWorld.xz.sub(vec2(santaX + 0.1, santaZ + 0.39)).mul(vec2(1, 1.4)).length();
+  const santaDistance = positionWorld.xz
+    .sub(vec2(santaX + 0.1, santaZ + 0.39))
+    .mul(vec2(1, 1.4))
+    .length();
   const santaShadow = smoothstep(0.36, 1.36, santaDistance).oneMinus().mul(0.82);
   snow.colorNode = color(0xc5d8ef).mul(
-    frontShade.add(nearChimney.mul(0.52)).mul(underCap).oneMinus().mul(santaShadow.mul(underCap).oneMinus()),
+    frontShade
+      .add(nearChimney.mul(0.52))
+      .mul(underCap)
+      .oneMinus()
+      .mul(santaShadow.mul(underCap).oneMinus()),
   );
 
   const addWalls = ([width, depth], bottom, inside) => {
@@ -79,7 +87,12 @@ export default async function addChimneyRoof(scene, santaX, santaZ, decor) {
       const coverage = Math.min(1, Math.max(0, Math.min(edge, lip)) * 14);
       const drift = noise.noise(x * 0.9, z * 0.9, 0.7);
       const detail = noise.noise(x * 3.4, z * 3.4, 2.1);
-      return y - Math.abs(z) * pitch + 0.001 + coverage * thickness * (0.65 + drift * 0.7 + detail * 0.18);
+      return (
+        y -
+        Math.abs(z) * pitch +
+        0.001 +
+        coverage * thickness * (0.65 + drift * 0.7 + detail * 0.18)
+      );
     };
 
     for (const [width, depth, x, z] of patches) {
@@ -98,7 +111,7 @@ export default async function addChimneyRoof(scene, santaX, santaZ, decor) {
         const nx = heightAt(px - step, pz) - heightAt(px + step, pz);
         const nz = heightAt(px, pz - step) - heightAt(px, pz + step);
         const length = Math.hypot(nx, 2 * step, nz);
-        normal.setXYZ(i, nx / length, 2 * step / length, nz / length);
+        normal.setXYZ(i, nx / length, (2 * step) / length, nz / length);
       }
       roof.add(new Mesh(geometry, snow));
     }
