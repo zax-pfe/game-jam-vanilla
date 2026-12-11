@@ -2,7 +2,7 @@ export default {
   waitingGame: {
     type: "voice",
     folder: "sounds/dialogue/start-game-waiting/",
-    files: ["WAITING_01", "WAITING_02", "WAITING_03", "WAITING_04"],
+    files: ["WAIT_01", "WAIT_02", "WAIT_03", "WAIT_04"],
     volume: 0.8,
   },
   wallHit: {
@@ -20,7 +20,7 @@ export default {
   startGame: {
     type: "voice",
     folder: "sounds/dialogue/start-game/",
-    files: ["START_01", "START_03", "START_04"],
+    files: ["START_01", "START_02", "START_04"],
     volume: 0.8,
   },
   wallSuccess: {
