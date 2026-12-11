@@ -1,6 +1,7 @@
 import { Howl, Howler } from "howler";
 import Experience from "../Experience.js";
 import { STATES } from "../Game/StateMachine.js";
+import soundLibrary from "./soundLibrary.js";
 
 /**
  * Sons du jeu via Howler. Declarer les sons dans `this.library`
@@ -17,24 +18,39 @@ export default class SoundManager {
     Howler.mute(this.muted);
 
     // name -> options Howl
-    this.library = {
-      // music: { src: ["sounds/music.mp3"], loop: true, volume: 0.4 },
-      // pickup: { src: ["sounds/pickup.wav"], volume: 0.6 },
-      // hit: { src: ["sounds/hit.wav"], volume: 0.8 },
-    };
+    this.library = soundLibrary;
+    // music: { src: ["sounds/music.mp3"], loop: true, volume: 0.4 },
+    // pickup: { src: ["sounds/pickup.wav"], volume: 0.6 },
+    // hit: { src: ["sounds/hit.wav"], volume: 0.8 },
 
     this.sounds = {};
-    for (const name in this.library) this.sounds[name] = new Howl(this.library[name]);
+    this.lastSound = {};
+    this.currentVoice = null;
+
+    for (const name in this.library) {
+      // this.sounds[name] = new Howl(this.library[name]);
+      const { folder, files, ...options } = this.library[name];
+      this.sounds[name] = files.map(
+        (file) => new Howl({ ...options, src: [folder + file + ".mp3"] }),
+      );
+    }
 
     this.setStateReactions();
     this.setDebug();
   }
 
   setStateReactions() {
-    this.stateMachine.on("change", (next) => {
+    this.stateMachine.on("change", (next, previous) => {
+      if (next === STATES.PLAYING && previous !== STATES.PAUSED)
+        this.play("startGame");
+
       // Exemple : musique uniquement pendant la partie
       if (next === STATES.PLAYING) this.play("music", { restart: false });
-      if (next === STATES.PAUSED || next === STATES.MENU || next === STATES.GAMEOVER)
+      if (
+        next === STATES.PAUSED ||
+        next === STATES.MENU ||
+        next === STATES.GAMEOVER
+      )
         this.stop("music");
     });
   }
@@ -43,19 +59,46 @@ export default class SoundManager {
    * @param {string} name
    * @param {{ restart?: boolean, rate?: number, volume?: number }} options
    */
-  play(name, { restart = true, rate, volume } = {}) {
-    const sound = this.sounds[name];
-    if (!sound) return null;
-    if (!restart && sound.playing()) return null;
+  play(name) {
+    const sounds = this.sounds[name];
+    if (!sounds) return null;
 
-    const id = sound.play();
-    if (rate !== undefined) sound.rate(rate, id);
-    if (volume !== undefined) sound.volume(volume, id);
-    return id;
+    let index = Math.floor(Math.random() * sounds.length);
+    if (this.lastSound[name] === index) {
+      index = (index + 1) % sounds.length;
+    }
+    this.lastSound[name] = index;
+
+    if (this.library[name].type === "voice") {
+      if (this.currentVoice) this.currentVoice.stop();
+      this.currentVoice = sounds[index];
+    }
+
+    sounds[index].play();
+    return sounds[index];
+  }
+
+  loop(name, delay = 3) {
+    const sound = this.play(name);
+    if (!sound) return;
+    this.loopSound = sound;
+
+    sound.once("end", () => {
+      this.loopTimer = setTimeout(() => this.loop(name, delay), delay * 1000);
+    });
+  }
+
+  stopLoop() {
+    clearTimeout(this.loopTimer);
+    if (this.loopSound) {
+      this.loopSound.off("end");
+      this.loopSound.stop();
+    }
   }
 
   stop(name) {
-    this.sounds[name]?.stop();
+    if (!this.sounds[name]) return;
+    for (const sound of this.sounds[name]) sound.stop();
   }
 
   setMuted(muted) {
