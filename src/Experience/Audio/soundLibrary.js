@@ -1,61 +1,102 @@
 export default {
   waitingGame: {
     type: "voice",
-    folder: "sounds/dialogue/start-game-waiting/",
-    files: ["WAIT_01", "WAIT_02", "WAIT_03", "WAIT_04"],
+    folder: "sounds/menu/",
+    files: ["voice-01", "voice-02", "voice-03", "voice-04"],
+    volume: 0.8,
+  },
+
+  startGame: {
+    type: "voice",
+    folder: "sounds/start/",
+    files: ["voice-01", "voice-02", "voice-03", "voice-04", "voice-05"],
+    volume: 0.8,
+  },
+
+  wallSuccess: {
+    type: "voice",
+    folder: "sounds/wall/success/",
+    files: ["voice-01", "voice-02", "voice-03", "voice-04"],
     volume: 0.8,
   },
   wallHit: {
     type: "voice",
-    folder: "sounds/dialogue/game/wall-hit/",
-    files: [
-      "WALL_HIT_01",
-      "WALL_HIT_02",
-      "WALL_HIT_03",
-      "WALL_HIT_04",
-      "WALL_HIT_05",
-    ],
+    folder: "sounds/wall/hit/",
+    files: ["voice-01", "voice-02", "voice-03", "voice-04", "voice-05"],
     volume: 0.8,
   },
-  startGame: {
+  wallStuck: {
     type: "voice",
-    folder: "sounds/dialogue/start-game/",
-    files: ["START_01", "START_02", "START_04"],
+    folder: "sounds/wall/stuck/",
+    files: ["voice-01", "voice-02"],
     volume: 0.8,
   },
-  wallSuccess: {
+
+  shotSfx: {
+    type: "sfx",
+    folder: "sounds/collectible/shot/",
+    files: ["sfx-glass"],
+    volume: 0.9,
+  },
+  shot: {
     type: "voice",
-    folder: "sounds/dialogue/game/wall-success/",
-    files: [
-      "WALL_SUCCESS_01",
-      "WALL_SUCCESS_02",
-      "WALL_SUCCESS_03",
-      "WALL_SUCCESS_04",
-    ],
+    folder: "sounds/collectible/shot/",
+    files: ["voice-01", "voice-02", "voice-03"],
     volume: 0.8,
   },
-  coal: {
-    type: "voice",
-    folder: "sounds/dialogue/collectible/coal/",
-    files: ["COAL_01", "COAL_02"],
+  cookieSfx: {
+    type: "sfx",
+    folder: "sounds/collectible/cookie/",
+    files: ["sfx-bite-01", "sfx-bite-02"],
     volume: 0.8,
   },
   cookie: {
     type: "voice",
-    folder: "sounds/dialogue/collectible/cookie/",
-    files: ["COOKIE_01", "COOKIE_02", "COOKIE_03"],
+    folder: "sounds/collectible/cookie/",
+    files: ["voice-01", "voice-02", "voice-03", "voice-04"],
     volume: 0.8,
+  },
+  letterSfx: {
+    type: "sfx",
+    folder: "sounds/collectible/letter/",
+    files: ["sfx-paper"],
+    volume: 1,
+  },
+  letter: {
+    type: "voice",
+    folder: "sounds/collectible/letter/",
+    files: ["voice-01", "voice-02"],
+    volume: 0.8,
+  },
+  fireSfx: {
+    type: "sfx",
+    folder: "sounds/collectible/fire/",
+    files: ["sfx-fire"],
+    volume: 0.9,
   },
   fire: {
     type: "voice",
-    folder: "sounds/dialogue/collectible/fire/",
-    files: ["FIRE_01", "FIRE_02"],
+    folder: "sounds/collectible/fire/",
+    files: ["voice-01", "voice-02"],
     volume: 0.8,
   },
-  shot: {
+  coalSfx: {
+    type: "sfx",
+    folder: "sounds/collectible/coal/",
+    files: ["sfx-stone"],
+    volume: 0.9,
+  },
+  coal: {
     type: "voice",
-    folder: "sounds/dialogue/collectible/shot/",
-    files: ["SHOT_01", "SHOT_02", "SHOT_03"],
+    folder: "sounds/collectible/coal/",
+    files: ["voice-01", "voice-02"],
+    volume: 0.8,
+  },
+
+  lose: {
+    type: "voice",
+    folder: "sounds/end/lose/",
+    files: ["voice-01", "voice-02"],
     volume: 0.8,
   },
 };
