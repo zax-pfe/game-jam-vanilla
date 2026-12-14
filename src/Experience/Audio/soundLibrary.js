@@ -47,7 +47,7 @@ export default {
   cookieSfx: {
     type: "sfx",
     folder: "sounds/collectible/cookie/",
-    files: ["sfx-bite-01", "sfx-bite-02"],
+    files: ["sfx-bite-01"],
     volume: 0.8,
   },
   cookie: {

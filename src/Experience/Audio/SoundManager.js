@@ -17,6 +17,8 @@ export default class SoundManager {
     this.muted = localStorage.getItem("muted") === "true";
     Howler.mute(this.muted);
 
+    this.series = {};
+
     // name -> options Howl
     this.library = soundLibrary;
     // music: { src: ["sounds/music.mp3"], loop: true, volume: 0.4 },
@@ -59,23 +61,36 @@ export default class SoundManager {
    * @param {string} name
    * @param {{ restart?: boolean, rate?: number, volume?: number }} options
    */
-  play(name) {
+  play(name, { rate = 1 } = {}) {
     const sounds = this.sounds[name];
     if (!sounds) return null;
 
     let index = Math.floor(Math.random() * sounds.length);
-    if (this.lastSound[name] === index) {
-      index = (index + 1) % sounds.length;
-    }
+    if (this.lastSound[name] === index) index = (index + 1) % sounds.length;
     this.lastSound[name] = index;
 
+    const sound = sounds[index];
     if (this.library[name].type === "voice") {
       if (this.currentVoice) this.currentVoice.stop();
-      this.currentVoice = sounds[index];
+      this.currentVoice = sound;
     }
 
-    sounds[index].play();
-    return sounds[index];
+    const id = sound.play();
+    sound.rate(rate, id);
+    return sound;
+  }
+
+  collect(type) {
+    const note = this.series[type] ?? 0;
+    this.play(`${type}Sfx`, { rate: 2 ** (note / 12) });
+    if (Math.random() < 0.2) {
+      setTimeout(() => this.play(type), 200);
+    }
+    this.series[type] = (note + 1) % 7;
+  }
+
+  resetSeries() {
+    this.series = {};
   }
 
   loop(name, delay = 3) {
@@ -116,5 +131,19 @@ export default class SoundManager {
     if (!this.debug.active) return;
     const folder = this.debug.addFolder("Sound");
     folder.add(this, "toggleMute").name("Toggle mute");
+
+    // Tests de la série : un clic = un bonus ramassé
+    const test = {
+      cookie: () => this.collect("cookie"),
+      shot: () => this.collect("shot"),
+      letter: () => this.collect("letter"),
+      fire: () => this.collect("fire"),
+      coal: () => this.collect("coal"),
+      piege: () => this.resetSeries(),
+    };
+    folder.add(test, "cookie").name("Ramasser un cookie");
+    folder.add(test, "shot").name("Ramasser un shot");
+    folder.add(test, "letter").name("Ramasser une lettre");
+    folder.add(test, "piege").name("Toucher un piège (reset)");
   }
 }
