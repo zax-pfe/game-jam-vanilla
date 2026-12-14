@@ -6,6 +6,13 @@ import Decorations from "../World/Decorations.js";
 import Environment from "../World/Environment.js";
 import Santa from "../World/Santa.js";
 import { applyCurve } from "../Rendering/WorldCurve.js";
+import { applyFade } from "../Rendering/DistanceFade.js";
+
+/** Courbure + fondu de distance : à appeler sur tout objet ajouté à la scène. */
+function applyWorldEffects(object) {
+  applyCurve(object);
+  applyFade(object);
+}
 
 /** Scène de jeu : la cheminée qui défile et le Père Noël qui tombe. */
 export default class GameScene extends BaseScene {
@@ -27,9 +34,9 @@ export default class GameScene extends BaseScene {
     this.santa = new Santa(this.instance, items.get("santa"));
     this.santa.root.rotation.set(MathUtils.degToRad(-105), Math.PI, MathUtils.degToRad(1));
     this.environment.santaFill.target = this.santa.root;
-    applyCurve(this.instance);
-    // Les décors sont clonés au fil du défilement : on courbe aussi les modèles sources.
-    for (const model of Object.values(this.decorations.models).flat()) applyCurve(model);
+    applyWorldEffects(this.instance);
+    // Les décors sont clonés au fil du défilement : on traite aussi les modèles sources.
+    for (const model of Object.values(this.decorations.models).flat()) applyWorldEffects(model);
   }
 
   update(delta) {

@@ -1,6 +1,7 @@
 import { AxesHelper, setConsoleFunction } from "three/webgpu";
 import Stats from "three/addons/libs/stats.module.js";
 import { curve } from "../Rendering/WorldCurve.js";
+import { fade } from "../Rendering/DistanceFade.js";
 import { SCENES } from "../Scenes/SceneManager.js";
 
 /**
@@ -42,6 +43,11 @@ export default class Debug {
     bend.add(curve.bend.value, "x", -0.02, 0.02, 0.0001).name("Bend X");
     bend.add(curve.bend.value, "y", -0.02, 0.02, 0.0001).name("Bend Y");
     bend.add(curve.start, "value", 0, 30, 0.1).name("Start distance");
+
+    const distanceFade = this.addFolder("Distance fade");
+    distanceFade.addColor(fade.color, "value").name("Color");
+    distanceFade.add(fade.near, "value", 0, 60, 0.1).name("Start distance");
+    distanceFade.add(fade.far, "value", 0, 60, 0.1).name("End distance");
 
     const view = this.addFolder("Camera");
     view
