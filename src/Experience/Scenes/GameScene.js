@@ -1,3 +1,4 @@
+import { MathUtils } from "three/webgpu";
 import BaseScene from "./BaseScene.js";
 import Chimney from "../World/Chimney.js";
 import ChimneySmoke from "../World/ChimneySmoke.js";
@@ -24,6 +25,8 @@ export default class GameScene extends BaseScene {
       items.get("chimneyDecor")?.scene,
     );
     this.santa = new Santa(this.instance, items.get("santa"));
+    this.santa.root.rotation.set(MathUtils.degToRad(-105), Math.PI, MathUtils.degToRad(1));
+    this.environment.santaFill.target = this.santa.root;
     applyCurve(this.instance);
     // Les décors sont clonés au fil du défilement : on courbe aussi les modèles sources.
     for (const model of Object.values(this.decorations.models).flat()) applyCurve(model);
@@ -52,6 +55,7 @@ export default class GameScene extends BaseScene {
     lights.add(environment.nearGlow, "intensity", 0, 120, 1).name("Near glow");
     lights.add(environment.deepGlow, "intensity", 0, 120, 1).name("Deep glow");
     lights.add(environment.coolFill, "intensity", 0, 120, 1).name("Cool fill");
+    lights.add(environment.santaFill, "intensity", 0, 120, 1).name("Santa fill");
     // lights.add(this.instance.fog, "density", 0, 0.15, 0.001).name("Fog density");
   }
 

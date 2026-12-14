@@ -21,7 +21,7 @@ export default class Chimney {
     this.entranceZ = ENTRANCE_Z;
     this.speed = DEFAULT_FALL_SPEED;
     this.scroll = uniform(0);
-    this.parallax = uniform(false);
+    this.parallax = uniform(true);
     this.material = new MeshStandardNodeMaterial({ color: 0x51332e, roughness: 0.88 });
     this.material.name = "Chimney Brick";
     this.horizontal = new PlaneGeometry(WIDTH, LENGTH, 1, LENGTH_SEGMENTS);
