@@ -40,11 +40,15 @@ export default class SoundManager {
     this.stopLoop();
     this.stop("wind");
 
-    if (scene === "intro") this.loop("waitingGame", 8);
+    if (scene === "intro") {
+      this.loop("waitingGame", 8);
+    }
     if (scene === "game") {
       this.resetSeries();
-      this.play("startGame");
-      this.play("wind");
+      this.fadeIn("wind", 1500);
+      this.play("jumpSfx");
+      setTimeout(() => this.play("jump"), 100);
+      setTimeout(() => this.play("startGame"), 800);
     }
   }
 
@@ -75,6 +79,13 @@ export default class SoundManager {
       sound.stop();
       sound.volume(sound.baseVolume);
     });
+  }
+
+  fadeIn(name, duration = 400) {
+    const sound = this.play(name);
+    if (!sound) return;
+    sound.volume(0);
+    sound.fade(0, sound.baseVolume, duration);
   }
 
   stop(name) {

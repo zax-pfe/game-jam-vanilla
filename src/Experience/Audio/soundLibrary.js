@@ -18,6 +18,19 @@ export default {
     volume: 0.55,
   },
 
+  jump: {
+    type: "voice",
+    folder: "sounds/jump/",
+    files: ["voice-01", "voice-02"],
+    volume: 0.8,
+  },
+  jumpSfx: {
+    type: "sfx",
+    folder: "sounds/jump/",
+    files: ["sfx-jump"],
+    volume: 0.8,
+  },
+
   wind: {
     type: "sfx",
     folder: "sounds/ambience/",
@@ -43,7 +56,14 @@ export default {
   wallSuccess: {
     type: "voice",
     folder: "sounds/wall/success/",
-    files: ["voice-01", "voice-02", "voice-03", "voice-04"],
+    files: [
+      "voice-01",
+      "voice-02",
+      "voice-03",
+      "voice-04",
+      "voice-05",
+      "voice-06",
+    ],
     volume: 0.8,
   },
   wallHit: {
