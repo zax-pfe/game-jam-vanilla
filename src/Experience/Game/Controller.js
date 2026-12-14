@@ -1,6 +1,8 @@
 import EventEmitter from "../Utils/EventEmitter.js";
 import Experience from "../Experience.js";
 import { barre, barreState } from "../../axis/axis.js";
+import { connectUSB } from "../../axis/usb.js";
+import { STATES } from "./StateMachine.js";
 
 /**
  * Controleur "babyfoot" : tout passe par la barre (src/axis/axis.js).
@@ -28,14 +30,16 @@ export default class Controller extends EventEmitter {
     this.time = this.experience.time;
     this.debug = this.experience.debug;
 
+    this.stateMachine = this.experience.stateMachine;
+
     // Valeur de la barre
     this.rotation = 0;
     this.push = 0;
 
-    // Barre : Dernière valeurs reçues
-    this.bar = { lastX: 0, lastR: 0, turn: 0 };
+    // Barre :
+    this.bar = { lastX: 0, turn: 0, lastSwitch: null };
     this.barSettings = {
-      turnSensitivity: 0.002,
+      turnSensitivity: 0.007,
       unitsPerNotch: 20,
     };
 
@@ -65,6 +69,13 @@ export default class Controller extends EventEmitter {
 
     barre.addEventListener("connected", this.onBarConnected);
     barre.addEventListener("message", this.onBarMessage);
+
+    this.stateMachine.on("change", (next, previous) => {
+      const isNewRun =
+        next === STATES.PLAYING &&
+        (previous === STATES.MENU || previous === STATES.GAMEOVER);
+      if (isNewRun) this.zeroBar();
+    });
 
     // =========================== Tick ===========================
     this.time.on("tick", () => this.update());
@@ -100,14 +111,19 @@ export default class Controller extends EventEmitter {
     this.buttons.right = false;
   }
 
+  // Envoie un faux message, au meme format que la carte :
+  //   x = position (on additionne dx), r = mouvement en degres entiers (dr)
+  //   ex. emulateBar(0, 2.3) -> { x: "0", r: "2" }, et 0.3 est garde pour le message suivant
   emulateBar(dx, dr) {
     if (!barre.isConnected) barre.connectHandler(3);
     this.emulated.x += dx;
-    this.emulated.r += dr;
+    this.emulated.r += dr; // rotation pas encore envoyee
+    const r = Math.trunc(this.emulated.r);
+    this.emulated.r -= r;
     barre.messageHandler({
       key: "barre",
       x: String(Math.round(this.emulated.x)),
-      r: String(Math.round(this.emulated.r)),
+      r: String(r),
     });
   }
 
@@ -123,22 +139,27 @@ export default class Controller extends EventEmitter {
 
   onBarConnected() {
     this.bar.lastX = 0;
-    this.bar.lastR = 0;
     this.bar.turn = 0;
+    this.bar.lastSwitch = null;
   }
 
   onBarMessage(event) {
     if (event.data.key !== "barre") return;
     const x = parseInt(event.data.x);
     const r = parseInt(event.data.r);
+    const isPushed = event.data.switch === "1";
 
-    // Combien la barre a été enfoncé (x) depuis la frame d'avant
     this.push += (x - this.bar.lastX) / this.barSettings.unitsPerNotch;
-    // Combien la barre a tourné (r) depuis la frame d'avant
-    this.bar.turn += r - this.bar.lastR;
-
     this.bar.lastX = x;
-    this.bar.lastR = r;
+    this.bar.turn += r;
+
+    if (isPushed && this.bar.lastSwitch === false) this.onSwitchPressed();
+    this.bar.lastSwitch = isPushed;
+  }
+
+  onSwitchPressed() {
+    const sm = this.stateMachine;
+    if (sm.is(STATES.MENU) || sm.is(STATES.GAMEOVER)) sm.play();
   }
 
   /** A chaque frame, avant Character. */
@@ -152,7 +173,6 @@ export default class Controller extends EventEmitter {
       this.emulateBar(0, (direction * delta) / sensitivity);
     }
 
-    // Rotation : combien la barre a tourné
     this.rotation = delta > 0 ? (this.bar.turn * sensitivity) / delta : 0;
     this.bar.turn = 0;
   }
@@ -164,11 +184,14 @@ export default class Controller extends EventEmitter {
     return push;
   }
 
-  /** Remet la barre a zero (debut de partie par exemple). */
+  /** Remet la barre a zero (au Start de chaque partie, ou bouton du #debug). */
   zeroBar() {
     barre.send({ action: "zero" });
     this.onBarConnected();
     this.onBarSend({ data: { action: "zero" } });
+    this.push = 0;
+    barreState.x = 0;
+    barreState.r = 0;
   }
 
   setDebug() {
@@ -186,6 +209,15 @@ export default class Controller extends EventEmitter {
       .add(this.barSettings, "unitsPerNotch", -100, 100, 1)
       .name("unites / cran");
     folder.add(this, "zeroBar").name("Remettre a zero");
+    folder
+      .add(
+        {
+          usb: () =>
+            connectUSB().catch((e) => console.warn("[USB]", e.message)),
+        },
+        "usb",
+      )
+      .name("Brancher la barre USB");
   }
 
   destroy() {
