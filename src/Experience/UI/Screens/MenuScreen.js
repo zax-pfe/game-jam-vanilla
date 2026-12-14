@@ -22,13 +22,8 @@ export default class MenuScreen extends Screen {
     this.bind("[data-action=start]", "click", () => this.stateMachine.play());
   }
 
-  focusFirstButton() {
-    const firstButton = this.element.querySelector("button");
-    if (firstButton) firstButton.focus();
-  }
   onShow() {
     this.sound.loop("waitingGame", 5);
-    this.focusFirstButton();
   }
 
   onHide() {

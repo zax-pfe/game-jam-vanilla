@@ -28,21 +28,22 @@ export default class Controller extends EventEmitter {
     this.time = this.experience.time;
     this.debug = this.experience.debug;
 
+    // Valeur de la barre
     this.rotation = 0;
-    this.push = 0; // crans accumules depuis la derniere lecture (+ = pousser)
+    this.push = 0;
 
-    // Barre : derniere position recue + rotation pas encore appliquee
+    // Barre : Dernière valeurs reçues
     this.bar = { lastX: 0, lastR: 0, turn: 0 };
     this.barSettings = {
-      turnSensitivity: 0.002, // a regler sur la borne (inverser le signe si ca tourne a l'envers)
-      unitsPerNotch: 20, // unites de barre = 1 cran (negatif pour inverser)
+      turnSensitivity: 0.002,
+      unitsPerNotch: 20,
     };
 
-    // Emulation a la souris : position de la fausse barre
+    // =========================== Souris ===========================
+
     this.buttons = { left: false, right: false };
     this.emulated = { x: 0, r: 0 };
 
-    // Souris
     this.onPointerDown = this.onPointerDown.bind(this);
     this.onPointerUp = this.onPointerUp.bind(this);
     this.onWheel = this.onWheel.bind(this);
@@ -54,24 +55,26 @@ export default class Controller extends EventEmitter {
     this.canvas.addEventListener("wheel", this.onWheel, { passive: false });
     this.canvas.addEventListener("contextmenu", this.onContextMenu);
     window.addEventListener("blur", this.onBlur);
-
-    // Barre
-    this.onBarConnected = this.onBarConnected.bind(this);
-    this.onBarMessage = this.onBarMessage.bind(this);
     this.onBarSend = this.onBarSend.bind(this);
+    barre.addEventListener("send", this.onBarSend);
+
+    // =========================== Barre ===========================
+
+    this.onBarConnected = this.onBarConnected.bind(this);
+    this.onBarMessage = this.onBarMessage.bind(this); // get data (x, r)
 
     barre.addEventListener("connected", this.onBarConnected);
     barre.addEventListener("message", this.onBarMessage);
-    barre.addEventListener("send", this.onBarSend);
 
-    // Controller est cree avant que Experience n'ecoute "tick" : ce calcul passe avant Character
-    // a chaque frame. (Pas de namespace : il passerait APRES. Experience.destroy() fait deja time.off("tick").)
+    // =========================== Tick ===========================
     this.time.on("tick", () => this.update());
 
     this.setDebug();
   }
 
-  // --- Souris = emulation de la barre ---
+  // ==============================================================
+  // =========================== Souris ===========================
+  // ==============================================================
 
   onPointerDown(event) {
     if (event.button === 0) this.buttons.left = true;
@@ -85,8 +88,10 @@ export default class Controller extends EventEmitter {
 
   onWheel(event) {
     event.preventDefault();
-    // Molette vers l'avant (deltaY < 0) = enfoncer. On normalise : 1 cran ~ 1.
-    const notches = -(event.deltaMode === 1 ? event.deltaY / 3 : event.deltaY / 100);
+    // Molette vers l'avant (deltaY < 0) = pousser. On normalise : 1 cran ~ 1 impulsion.
+    const notches = -(event.deltaMode === 1
+      ? event.deltaY / 3
+      : event.deltaY / 100);
     this.emulateBar(notches * this.barSettings.unitsPerNotch, 0);
   }
 
@@ -95,9 +100,8 @@ export default class Controller extends EventEmitter {
     this.buttons.right = false;
   }
 
-  /** Bouge la fausse barre puis envoie sa position, comme l'Arduino. */
   emulateBar(dx, dr) {
-    if (!barre.isConnected) barre.connectHandler(3); // sur ordi : fait comme si la barre etait branchee
+    if (!barre.isConnected) barre.connectHandler(3);
     this.emulated.x += dx;
     this.emulated.r += dr;
     barre.messageHandler({
@@ -107,20 +111,20 @@ export default class Controller extends EventEmitter {
     });
   }
 
-  // --- Barre (vraie ou emulee) ---
-
-  onBarConnected() {
-    // axis.js envoie "zero" a la connexion : la barre repart de 0
-    this.bar.lastX = 0;
-    this.bar.lastR = 0;
-    this.bar.turn = 0;
-  }
-
   onBarSend(event) {
-    // Sur ordi, personne ne recoit "zero" : la fausse barre se remet a 0 elle-meme
     if (event.data.action !== "zero") return;
     this.emulated.x = 0;
     this.emulated.r = 0;
+  }
+
+  // ==============================================================
+  // =========================== Barre ============================
+  // ==============================================================
+
+  onBarConnected() {
+    this.bar.lastX = 0;
+    this.bar.lastR = 0;
+    this.bar.turn = 0;
   }
 
   onBarMessage(event) {
@@ -128,8 +132,9 @@ export default class Controller extends EventEmitter {
     const x = parseInt(event.data.x);
     const r = parseInt(event.data.r);
 
-    // Positions -> differences depuis le message precedent
-    this.push += (x - this.bar.lastX) / this.barSettings.unitsPerNotch; // en crans
+    // Combien la barre a été enfoncé (x) depuis la frame d'avant
+    this.push += (x - this.bar.lastX) / this.barSettings.unitsPerNotch;
+    // Combien la barre a tourné (r) depuis la frame d'avant
     this.bar.turn += r - this.bar.lastR;
 
     this.bar.lastX = x;
@@ -147,8 +152,7 @@ export default class Controller extends EventEmitter {
       this.emulateBar(0, (direction * delta) / sensitivity);
     }
 
-    // La rotation de la barre depuis la frame precedente devient une vitesse.
-    // Character fait `rotation * rotationSpeed * delta` : on divise par delta pour retomber sur le bon angle.
+    // Rotation : combien la barre a tourné
     this.rotation = delta > 0 ? (this.bar.turn * sensitivity) / delta : 0;
     this.bar.turn = 0;
   }
@@ -164,16 +168,23 @@ export default class Controller extends EventEmitter {
   zeroBar() {
     barre.send({ action: "zero" });
     this.onBarConnected();
-    this.onBarSend({ data: { action: "zero" } }); // la fausse barre aussi (si la barre n'est pas branchee)
+    this.onBarSend({ data: { action: "zero" } });
   }
 
   setDebug() {
     if (!this.debug.active) return;
     const folder = this.debug.addFolder("Barre (Axis)");
-    folder.add(barreState, "x", -2000, 2000, 1).name("x (enfoncer / tirer)").listen();
+    folder
+      .add(barreState, "x", -2000, 2000, 1)
+      .name("x (enfoncer / tirer)")
+      .listen();
     folder.add(barreState, "r", -2000, 2000, 1).name("r (tourner)").listen();
-    folder.add(this.barSettings, "turnSensitivity", -0.02, 0.02, 0.0005).name("sensibilite rotation");
-    folder.add(this.barSettings, "unitsPerNotch", -100, 100, 1).name("unites / cran");
+    folder
+      .add(this.barSettings, "turnSensitivity", -0.02, 0.02, 0.0005)
+      .name("sensibilite rotation");
+    folder
+      .add(this.barSettings, "unitsPerNotch", -100, 100, 1)
+      .name("unites / cran");
     folder.add(this, "zeroBar").name("Remettre a zero");
   }
 
@@ -187,6 +198,5 @@ export default class Controller extends EventEmitter {
     barre.removeEventListener("connected", this.onBarConnected);
     barre.removeEventListener("message", this.onBarMessage);
     barre.removeEventListener("send", this.onBarSend);
-    // L'ecouteur "tick" est retire par Experience.destroy() (time.off("tick"))
   }
 }

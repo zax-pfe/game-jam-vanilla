@@ -42,7 +42,7 @@ body {
   align-items: center;
   justify-content: center;
   height: 100%;
-  button:focus-visible {
+  button.selected {
     outline: 3px solid rgb(255, 39, 39);
     outline-offset: 3px;
   }

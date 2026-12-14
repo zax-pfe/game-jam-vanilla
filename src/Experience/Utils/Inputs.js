@@ -23,7 +23,7 @@ export default class Inputs extends EventEmitter {
       left: ["KeyA", "ArrowLeft"],
       right: ["KeyD", "ArrowRight"],
       jump: ["Space"],
-      pause: ["Escape", "KeyP"],
+      pause: ["KeyP"], // keyboard ordi
     };
 
     this.actions = {};
@@ -51,7 +51,8 @@ export default class Inputs extends EventEmitter {
   onKeyDown(event) {
     const action = this.getActionFromCode(event.code);
     if (!action) return;
-    if (event.code.startsWith("Arrow") || event.code === "Space") event.preventDefault();
+    if (event.code.startsWith("Arrow") || event.code === "Space")
+      event.preventDefault();
     if (this.actions[action]) return; // repetition clavier
 
     this.actions[action] = true;

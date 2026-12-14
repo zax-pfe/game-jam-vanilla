@@ -4,6 +4,8 @@ import { Axis } from "axis-api";
 
 export const barreState = { x: 0, r: 0 };
 export const barre = Axis.getAlternativeController("babyfoot");
+Axis.registerKeys("Enter", "a", 1);
+Axis.registerKeys("Backspace", "x", 1);
 
 barre.addEventListener("connected", () => barre.send({ action: "zero" }));
 barre.addEventListener("message", (e) => {
