@@ -19,8 +19,8 @@ export default class Experience {
     this.renderer = new Renderer(canvas);
     this.renderer.setPostProcessing(this.camera.instance);
     this.resources = new Resources(import.meta.env.BASE_URL);
-    this.scenes = new SceneManager(this);
     this.ui = new UI(uiRoot);
+    this.scenes = new SceneManager(this);
 
     this.resize = this.resize.bind(this);
   }

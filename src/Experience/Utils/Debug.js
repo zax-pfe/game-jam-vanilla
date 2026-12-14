@@ -55,7 +55,7 @@ export default class Debug {
       .name("FOV")
       .onChange(() => camera.instance.updateProjectionMatrix());
     const cameraActions = {
-      reset: () => camera.controls.reset(),
+      reset: () => camera.resetView(),
       logPosition() {
         console.log(
           "Camera",

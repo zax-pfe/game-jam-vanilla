@@ -17,7 +17,7 @@ export default class Decorations {
 
     this.models = createDecorationModels(assetScene);
     this.types = TYPES.filter((type) => this.models[type].length);
-    this.recycleZ = chimney.entranceZ + SECTION_LENGTH / 2;
+    this.recycleZ = chimney.recycleZ;
 
     const x = chimney.width / 2;
     const y = chimney.height / 2;

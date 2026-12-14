@@ -10,9 +10,9 @@ import { Fn, mix, output, positionView, smoothstep, uniform, vec4 } from "three/
  * le fondu suit donc ce que voit le joueur.
  */
 export const fade = {
-  color: uniform(new Color("#808080")), // couleur vers laquelle les objets s'estompent
-  near: uniform(30), // profondeur caméra où le fondu commence
-  far: uniform(45), // profondeur caméra où la couleur est totalement remplacée
+  color: uniform(new Color("#f2870d")), // couleur vers laquelle les objets s'estompent
+  near: uniform(19.2), // profondeur caméra où le fondu commence
+  far: uniform(41.2), // profondeur caméra où la couleur est totalement remplacée
 };
 
 const fadedOutput = Fn(([color]) => {

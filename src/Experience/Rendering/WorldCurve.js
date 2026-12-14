@@ -19,8 +19,8 @@ import {
  * Seul l'affichage est déformé : positions JS, collisions et logique restent droites.
  */
 export const curve = {
-  bend: uniform(new Vector2(0.014, -0.007)), // x : latéral, y : vertical (unités / distance²)
-  start: uniform(2.7), // distance à la caméra où la courbe commence
+  bend: uniform(new Vector2(0.0079, -0.0001)), // x : latéral, y : vertical (unités / distance²)
+  start: uniform(10.1), // distance à la caméra où la courbe commence
 };
 
 const curvedPosition = Fn(([position]) => {

@@ -1,6 +1,9 @@
+import HUD from "./Screens/HUD.js";
+
 export default class UI {
   constructor(root) {
     this.root = root;
+    this.hud = new HUD(root);
   }
 
   showError(message) {

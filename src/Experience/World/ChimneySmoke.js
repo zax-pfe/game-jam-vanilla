@@ -15,7 +15,7 @@ export default class ChimneySmoke {
   constructor(parent, chimney) {
     this.root = new Group();
     this.root.name = "Chimney Smoke";
-    this.frontZ = chimney.entranceZ;
+    this.frontZ = chimney.recycleZ;
     this.halfWidth = chimney.width / 2;
     this.elapsed = uniform(0);
 

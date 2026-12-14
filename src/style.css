@@ -20,3 +20,37 @@ body {
   color: #fff;
   font: 1rem system-ui, sans-serif;
 }
+
+.hud__passage {
+  position: absolute;
+  top: 17%;
+  left: 50%;
+  margin: 0;
+  transform: translateX(-50%);
+  color: #f7f4e9;
+  opacity: 0;
+  white-space: nowrap;
+  font: 800 clamp(1.7rem, 3.5vw, 3.2rem) / 1 system-ui, sans-serif;
+  text-shadow: 0 2px 6px #160e0a, 0 0 16px #160e0a;
+}
+
+.hud__passage[data-grade="Excellent"] {
+  color: #ffdd87;
+}
+
+.hud__passage[data-grade="Not passed"] {
+  color: #ff9a79;
+}
+
+.hud__passage-status {
+  display: block;
+  margin-top: 0.4em;
+  color: #f7f4e9;
+  font-size: 0.42em;
+  font-weight: 650;
+  text-align: center;
+}
+
+.hud__passage-status:empty {
+  display: none;
+}

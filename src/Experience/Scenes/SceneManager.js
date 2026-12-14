@@ -14,7 +14,8 @@ export const SCENES = {
  * d'être affichée, puis l'ancienne est détruite (géométries, matériaux, textures, debug).
  */
 export default class SceneManager {
-  constructor({ renderer, camera, resources, debug }) {
+  constructor({ renderer, camera, resources, debug, ui }) {
+    this.hud = ui.hud;
     this.renderer = renderer;
     this.camera = camera;
     this.resources = resources;
@@ -42,7 +43,7 @@ export default class SceneManager {
   }
 
   async switchTo(name) {
-    const next = new SCENES[name]();
+    const next = new SCENES[name](this.renderer.instance.domElement, this.camera, this.hud);
     try {
       const items = await this.resources.load(sources[name] ?? []);
       await next.load(items);

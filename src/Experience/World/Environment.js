@@ -1,4 +1,9 @@
-import { AmbientLight, Color, FogExp2, PointLight, SpotLight } from "three/webgpu";
+import { AmbientLight, Color, MathUtils, PointLight, SpotLight } from "three/webgpu";
+import { OBSTACLE_SPACING, OBSTACLE_THICKNESS } from "../Game/config.js";
+
+const LIGHT_LOOP = 2 * OBSTACLE_SPACING;
+const RECYCLE_Z = 18;
+const WALL_MARGIN = 0.25;
 
 export default class Environment {
   constructor(scene) {
@@ -7,18 +12,33 @@ export default class Environment {
 
     this.ambient = new AmbientLight("#d9cedf", 3.28);
 
-    this.nearGlow = new PointLight("#ff9b67", 50, 16);
-    this.nearGlow.position.set(-1.85, -1.0, -2.7);
+    this.nearGlow = createTunnelLight("#ff9b67", 120, -1.85, -1, -6);
+    this.deepGlow = createTunnelLight("#ff8249", 116, 1.7, -1.05, -16);
+    this.coolFill = createTunnelLight("#a7a9e3", 24, 1.55, 1.05, -27);
+    this.tunnelLights = [this.nearGlow, this.deepGlow, this.coolFill].map(light => ({
+      light,
+      startZ: light.position.z,
+    }));
 
-    this.deepGlow = new PointLight("#ff8249", 61, 24);
-    this.deepGlow.position.set(1.7, -1.05, -14);
-
-    this.coolFill = new PointLight("#a7a9e3", 56, 16);
-    this.coolFill.position.set(1.55, 1.05, 2.2);
-
-    this.santaFill = new SpotLight("#ffe7d6", 40, 5.2, 0.46, 0.75);
+    this.santaFill = new SpotLight("#ffe7d6", 120, 5.2, 0.46, 0.75);
     this.santaFill.position.set(-0.65, 0.85, 3.1);
 
     scene.add(this.ambient, this.nearGlow, this.deepGlow, this.coolFill, this.santaFill);
   }
+
+  update(scroll) {
+    for (const { light, startZ } of this.tunnelLights) {
+      const z = startZ + scroll;
+      light.position.z = z > RECYCLE_Z ? z - Math.ceil((z - RECYCLE_Z) / LIGHT_LOOP) * LIGHT_LOOP : z;
+    }
+  }
+}
+
+function createTunnelLight(color, intensity, x, y, z) {
+  // Les lumières et les cloisons avancent ensemble, donc cette portée suffit à chaque tour.
+  const phase = MathUtils.euclideanModulo(z, OBSTACLE_SPACING);
+  const reach = Math.min(11, Math.min(phase, OBSTACLE_SPACING - phase) - OBSTACLE_THICKNESS / 2 - WALL_MARGIN);
+  const light = new PointLight(color, intensity, reach);
+  light.position.set(x, y, z);
+  return light;
 }

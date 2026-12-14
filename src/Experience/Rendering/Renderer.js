@@ -5,9 +5,10 @@ export default class Renderer {
   constructor(canvas) {
     this.instance = new WebGPURenderer({ canvas, antialias: false });
     this.instance.toneMapping = ACESFilmicToneMapping;
+    this.instance.toneMappingExposure = 1.51;
 
     this.uniforms = {
-      pixelSize: uniform(2.5), // taille d'un pixel en pixels écran (1 = pas d'effet)
+      pixelSize: uniform(1.8), // taille d'un pixel en pixels écran (1 = pas d'effet)
     };
   }
 

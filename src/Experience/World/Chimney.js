@@ -6,7 +6,7 @@ const WIDTH = 8;
 const HEIGHT = WIDTH * 9 / 16;
 const LENGTH = 76;
 const ENTRANCE_Z = 9;
-const DEFAULT_FALL_SPEED = 4;
+const DEFAULT_FALL_SPEED = 4.5;
 // Subdivisions dans la longueur : la courbure (WorldCurve) déplace les sommets, il en faut assez.
 const LENGTH_SEGMENTS = 152;
 
@@ -19,6 +19,7 @@ export default class Chimney {
     this.width = WIDTH;
     this.height = HEIGHT;
     this.entranceZ = ENTRANCE_Z;
+    this.recycleZ = ENTRANCE_Z + 3;
     this.speed = DEFAULT_FALL_SPEED;
     this.scroll = uniform(0);
     this.parallax = uniform(true);
