@@ -1,4 +1,5 @@
 import Resources from "./Assets/Resources.js";
+import sources from "./Assets/sources.js";
 import Camera from "./Rendering/Camera.js";
 import Renderer from "./Rendering/Renderer.js";
 import SceneManager from "./Scenes/SceneManager.js";
@@ -26,7 +27,8 @@ export default class Experience {
   }
 
   async start() {
-    await this.debug.start(this);
+    // Tous les assets du jeu sont chargés une fois ici, avant la première scène.
+    await Promise.all([this.debug.start(this), this.resources.load(sources)]);
     await this.scenes.goTo(START_SCENE);
     await this.renderer.start((timestamp) => this.update(timestamp));
 

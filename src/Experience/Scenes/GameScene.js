@@ -25,7 +25,7 @@ export default class GameScene extends BaseScene {
   }
 
   async load(items) {
-    await this.chimney.loadMaterial();
+    this.chimney.applyTextures(items);
     this.decorations = new Decorations(
       this.instance,
       this.chimney,

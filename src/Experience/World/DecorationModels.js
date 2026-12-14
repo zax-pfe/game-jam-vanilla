@@ -9,6 +9,7 @@ import {
   MeshStandardNodeMaterial,
   Vector3,
 } from "three/webgpu";
+import { isShared } from "../Assets/Resources.js";
 
 export function createDecorationModels(assetScene) {
   const models = { ledge: [], web: [], wall: [] };
@@ -113,10 +114,10 @@ export function disposeDecorationModels(models) {
     });
   }
 
-  for (const geometry of geometries) geometry.dispose();
+  for (const geometry of geometries) if (!isShared(geometry)) geometry.dispose();
   for (const material of materials) {
     for (const value of Object.values(material)) {
-      if (value?.isTexture) textures.add(value);
+      if (value?.isTexture && !isShared(value)) textures.add(value);
     }
     material.dispose();
   }

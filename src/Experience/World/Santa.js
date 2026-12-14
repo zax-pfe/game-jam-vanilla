@@ -1,10 +1,10 @@
-import { AnimationMixer, Box3, Group, MathUtils, Vector3 } from "three/webgpu";
+import { AnimationMixer, Box3, Group, LoopOnce, LoopRepeat, MathUtils, Vector3 } from "three/webgpu";
 
 /**
- * Le Père Noël animé (static/models/chimney/Santa Animated.glb).
+ * Le Père Noël animé (static/models/Santa/Santa Animated.glb).
  * Le modèle est recentré dans `root` : position, rotation et échelle s'appliquent
  * autour du centre du corps, pas autour des pieds.
- * Animations du fichier : dazed, fall, pose 1, pose 2, pose 3.
+ * Animations du fichier : dazed, fall, Fist Pump, turning, Jump Into Chimney, Fall Flat, Swing to Land...
  */
 export default class Santa {
   constructor(parent, gltf, animation = "fall") {
@@ -32,11 +32,16 @@ export default class Santa {
     return this.current ?? "";
   }
 
-  /** Lance une animation avec un fondu depuis la précédente. */
-  play(name, fade = 0.3) {
+  /**
+   * Lance une animation avec un fondu depuis la précédente.
+   * `once` : joue l'animation une seule fois et reste figé sur sa dernière image.
+   */
+  play(name, fade = 0.3, { once = false } = {}) {
     const next = this.actions.get(name);
     if (!next || name === this.current) return;
     const previous = this.actions.get(this.current);
+    next.setLoop(once ? LoopOnce : LoopRepeat, Infinity);
+    next.clampWhenFinished = once;
     next.reset().play();
     if (previous) next.crossFadeFrom(previous, fade, false);
     this.current = name;

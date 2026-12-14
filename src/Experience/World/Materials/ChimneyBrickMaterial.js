@@ -3,7 +3,6 @@ import {
   NoColorSpace,
   RepeatWrapping,
   SRGBColorSpace,
-  TextureLoader,
 } from "three/webgpu";
 import {
   Break,
@@ -33,23 +32,15 @@ const TILE_HEIGHT = 3.72;
 const PARALLAX_DEPTH = 0.052;
 const PARALLAX_STEPS = 20;
 
-export default async function loadChimneyBrickTextures(material, { scroll = 0, parallax, brickScale = BRICK_SCALE } = {}) {
-  const loader = new TextureLoader().setPath(import.meta.env.BASE_URL + "textures/chimney/");
-  const maps = await Promise.allSettled([
-    loader.loadAsync("brick-base-color-dark.webp"),
-    loader.loadAsync("brick-normal-opengl.webp"),
-    ...(parallax ? [loader.loadAsync("brick-height.webp")] : []),
-  ]);
-
-  const failed = maps.find((map) => map.status === "rejected");
-  if (failed) {
-    for (const map of maps) {
-      if (map.status === "fulfilled") map.value.dispose();
-    }
-    throw failed.reason;
-  }
-
-  const [baseColor, normals, height] = maps.map((map) => map.value);
+/**
+ * Applique les textures de briques (préchargées par Resources, donc partagées :
+ * ne pas les libérer ici) au matériau. Renvoie false si elles sont indisponibles.
+ */
+export default function applyChimneyBrickTextures(material, items, { scroll = 0, parallax, brickScale = BRICK_SCALE } = {}) {
+  const baseColor = items.get("brickColor");
+  const normals = items.get("brickNormal");
+  const height = parallax ? items.get("brickHeight") : null;
+  if (!baseColor || !normals) return false;
   for (const map of [baseColor, normals, height].filter(Boolean)) {
     map.wrapS = RepeatWrapping;
     map.wrapT = MirroredRepeatWrapping;
@@ -79,12 +70,8 @@ export default async function loadChimneyBrickTextures(material, { scroll = 0, p
   const seamFade = smoothstep(0, 0.008, tileV.min(tileV.oneMinus()));
   const normalY = mappedNormal.g.sub(0.5).mul(direction).mul(seamFade).add(0.5);
   material.normalNode = normalMap(vec3(mappedNormal.r, normalY, mappedNormal.b), vec2(0.8));
-  material.addEventListener("dispose", () => {
-    baseColor.dispose();
-    normals.dispose();
-    height?.dispose();
-  });
   material.needsUpdate = true;
+  return true;
 }
 
 function parallaxOcclusion(heightMap, baseUv, tileSize, dx, dy, enabled) {

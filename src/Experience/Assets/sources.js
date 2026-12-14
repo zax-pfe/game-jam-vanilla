@@ -1,13 +1,17 @@
-// Modèles glTF chargés par scène, sous la forme { name, path, optional? }, par exemple
-// { name: "character", path: "models/character.glb" }.
-// `optional: true` : si le fichier manque, la scène reçoit null au lieu d'échouer.
-// Ils sont reçus dans load(items) de la scène, puis libérés quand on la quitte.
-const santa = { name: "santa", path: "models/chimney/Santa Animated.glb" };
+// Tous les assets du jeu, chargés une seule fois au lancement de l'expérience.
+// Format : { name, path, type?, optional? }
+// - type : "gltf" (par défaut) ou "texture".
+// - optional: true : si le fichier manque, items.get(name) renvoie null au lieu de bloquer le lancement.
+// Les scènes les récupèrent dans load(items) avec items.get(name).
+export default [
+  // Modèles
+  { name: "santa", path: "models/Santa/Santa Animated.glb" },
+  { name: "chimneyDecor", path: "models/chimney/decor.glb", optional: true },
+  { name: "bottle", path: "models/Collectibles/bottle.glb", optional: true },
 
-const chimneyDecor = { name: "chimneyDecor", path: "models/chimney/decor.glb", optional: true };
-
-export default {
-  intro: [santa, chimneyDecor, { name: "bottle", path: "models/chimney/bottle.glb", optional: true }],
-  game: [chimneyDecor, santa],
-  outro: [],
-};
+  // Textures
+  { name: "brickColor", type: "texture", path: "textures/chimney/brick-base-color-dark.webp", optional: true },
+  { name: "brickNormal", type: "texture", path: "textures/chimney/brick-normal-opengl.webp", optional: true },
+  { name: "brickHeight", type: "texture", path: "textures/chimney/brick-height.webp", optional: true },
+  { name: "nightCity", type: "texture", path: "textures/intro/night-city.webp", optional: true },
+];

@@ -1,7 +1,6 @@
 import IntroScene from "./IntroScene.js";
 import GameScene from "./GameScene.js";
 import OutroScene from "./OutroScene.js";
-import sources from "../Assets/sources.js";
 
 export const SCENES = {
   intro: IntroScene,
@@ -44,8 +43,8 @@ export default class SceneManager {
   async switchTo(name) {
     const next = new SCENES[name]();
     try {
-      const items = await this.resources.load(sources[name] ?? []);
-      await next.load(items);
+      // Les assets sont déjà chargés (Experience.start) : la scène pioche dedans.
+      await next.load(this.resources);
     } catch (error) {
       next.destroy(this.debug);
       throw error;

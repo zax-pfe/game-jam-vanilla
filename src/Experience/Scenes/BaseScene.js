@@ -1,4 +1,5 @@
 import { Scene } from "three/webgpu";
+import { isShared } from "../Assets/Resources.js";
 
 /**
  * Base d'une scène du jeu (intro, jeu, outro).
@@ -16,7 +17,10 @@ export default class BaseScene {
     this.debugFolders = [];
   }
 
-  /** Construit la scène. `items` : Map des modèles glTF de la scène (voir sources.js). */
+  /**
+   * Construit la scène. `items.get(name)` donne un asset déjà chargé (voir sources.js) :
+   * texture partagée, ou copie d'un glTF propre à cette scène.
+   */
   async load(items) {}
 
   update(delta) {}
@@ -37,22 +41,22 @@ export default class BaseScene {
   }
 }
 
-/** Libère géométries, matériaux et textures de tout l'arbre. */
+/** Libère géométries, matériaux et textures de tout l'arbre, sauf ceux partagés par Resources. */
 function disposeObject(root) {
   const materials = new Set();
   root.traverse((child) => {
-    child.geometry?.dispose();
+    if (child.geometry && !isShared(child.geometry)) child.geometry.dispose();
     if (child.material) {
       for (const material of [child.material].flat()) materials.add(material);
     }
   });
   for (const material of materials) {
     for (const value of Object.values(material)) {
-      if (value?.isTexture) value.dispose();
+      if (value?.isTexture && !isShared(value)) value.dispose();
     }
     material.dispose();
   }
-  if (root.background?.isTexture) root.background.dispose();
-  if (root.environment?.isTexture) root.environment.dispose();
+  if (root.background?.isTexture && !isShared(root.background)) root.background.dispose();
+  if (root.environment?.isTexture && !isShared(root.environment)) root.environment.dispose();
   root.clear();
 }

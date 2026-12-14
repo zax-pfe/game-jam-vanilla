@@ -1,6 +1,6 @@
 import { Group, Mesh, MeshStandardNodeMaterial, PlaneGeometry } from "three/webgpu";
 import { uniform } from "three/tsl";
-import loadChimneyBrickTextures from "./Materials/ChimneyBrickMaterial.js";
+import applyChimneyBrickTextures from "./Materials/ChimneyBrickMaterial.js";
 
 const WIDTH = 8;
 const HEIGHT = WIDTH * 9 / 16;
@@ -52,13 +52,13 @@ export default class Chimney {
     parent.add(this.root);
   }
 
-  async loadMaterial() {
-    try {
-      this.horizontal.computeTangents();
-      this.vertical.computeTangents();
-      await loadChimneyBrickTextures(this.material, { scroll: this.scroll, parallax: this.parallax });
-    } catch (error) {
-      console.warn("Impossible de charger les textures de la cheminée.", error);
+  /** Habille les murs avec les textures de briques préchargées (`items` : Resources). */
+  applyTextures(items) {
+    this.horizontal.computeTangents();
+    this.vertical.computeTangents();
+    const options = { scroll: this.scroll, parallax: this.parallax };
+    if (!applyChimneyBrickTextures(this.material, items, options)) {
+      console.warn("Textures de la cheminée indisponibles : couleur unie.");
     }
   }
 

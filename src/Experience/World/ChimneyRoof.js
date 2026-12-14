@@ -9,7 +9,7 @@ import {
 } from "three/webgpu";
 import { ImprovedNoise } from "three/addons/math/ImprovedNoise.js";
 import { bumpMap, color, mx_noise_float, positionWorld, smoothstep, vec2 } from "three/tsl";
-import loadChimneyBrickTextures from "./Materials/ChimneyBrickMaterial.js";
+import applyChimneyBrickTextures from "./Materials/ChimneyBrickMaterial.js";
 
 // Dimensions en mètres.
 export const CHIMNEY_X = -0.14;
@@ -21,7 +21,9 @@ const ROOF_PITCH = 0.085;
 const WALL_TOP = 0.65;
 const CAP_HEIGHT = 0.1;
 
-export default async function addChimneyRoof(scene, santaX, santaZ, decor) {
+/** `items` : Resources (modèle de décor et textures de briques préchargés). */
+export default function addChimneyRoof(scene, santaX, santaZ, items) {
+  const decor = items.get("chimneyDecor")?.scene;
   const roof = new Group();
   roof.name = "Snowy Chimney Roof";
   roof.position.x = CHIMNEY_X;
@@ -140,11 +142,10 @@ export default async function addChimneyRoof(scene, santaX, santaZ, decor) {
     roof.add(glow);
   }
 
-  try {
-    await loadChimneyBrickTextures(brick, { brickScale: 0.33 });
+  if (applyChimneyBrickTextures(brick, items, { brickScale: 0.33 })) {
     brick.colorNode = brick.colorNode.mul(2.8);
-  } catch (error) {
-    console.warn("Impossible de charger les textures de la cheminée d’intro.", error);
+  } else {
+    console.warn("Textures de la cheminée d’intro indisponibles : couleur unie.");
   }
   return roof;
 }
