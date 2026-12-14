@@ -1,4 +1,5 @@
 import Resources from "./Assets/Resources.js";
+import SoundManager from "./Audio/SoundManager.js";
 import Camera from "./Rendering/Camera.js";
 import Renderer from "./Rendering/Renderer.js";
 import SceneManager from "./Scenes/SceneManager.js";
@@ -21,12 +22,15 @@ export default class Experience {
     this.resources = new Resources(import.meta.env.BASE_URL);
     this.scenes = new SceneManager(this);
     this.ui = new UI(uiRoot);
+    this.sound = new SoundManager(this.debug);
+    this.scenes.onChange = (name) => this.sound.onSceneChange(name);
 
     this.resize = this.resize.bind(this);
   }
 
   async start() {
     await this.debug.start(this);
+    this.sound.setDebug();
     await this.scenes.goTo(START_SCENE);
     await this.renderer.start((timestamp) => this.update(timestamp));
 
@@ -44,12 +48,14 @@ export default class Experience {
     this.debug.stats?.begin();
     this.time.tick(timestamp);
     this.scenes.update(this.time.delta);
-    if (this.scenes.current) this.renderer.render(this.scenes.current.instance, this.camera.instance);
+    if (this.scenes.current)
+      this.renderer.render(this.scenes.current.instance, this.camera.instance);
     this.debug.stats?.end();
   }
 
   destroy() {
     window.removeEventListener("resize", this.resize);
+    this.sound.stopLoop();
     this.scenes.destroy();
     this.debug.destroy();
     this.resources.destroy();

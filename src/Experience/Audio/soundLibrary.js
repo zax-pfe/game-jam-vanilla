@@ -8,7 +8,7 @@ export default {
   uiClick: {
     type: "sfx",
     folder: "sounds/ui/",
-    files: ["sfx-click"],
+    files: ["sfx-click-01"],
     volume: 0.8,
   },
   uiScore: {
@@ -16,6 +16,14 @@ export default {
     folder: "sounds/ui/",
     files: ["sfx-score"],
     volume: 0.55,
+  },
+
+  wind: {
+    type: "sfx",
+    folder: "sounds/ambience/",
+    files: ["sfx-wind"],
+    loop: true,
+    volume: 0.5,
   },
 
   waitingGame: {

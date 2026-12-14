@@ -19,12 +19,4 @@ export default class MenuScreen extends Screen {
 
     this.bind("[data-action=start]", "click", () => this.stateMachine.play());
   }
-
-  onShow() {
-    this.sound.loop("waitingGame", 5);
-  }
-
-  onHide() {
-    this.sound.stopLoop();
-  }
 }

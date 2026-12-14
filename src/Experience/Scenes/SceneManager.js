@@ -59,6 +59,7 @@ export default class SceneManager {
     if (this.debug.axes) next.instance.add(this.debug.axes); // le déplace hors de l'ancienne scène
 
     previous?.destroy(this.debug);
+    this.onChange?.(name);
   }
 
   update(delta) {
