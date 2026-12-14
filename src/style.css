@@ -34,3 +34,16 @@ body {
 .screen.is-visible button {
   pointer-events: auto;
 }
+
+/* Menu */
+.panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  button:focus-visible {
+    outline: 3px solid rgb(255, 39, 39);
+    outline-offset: 3px;
+  }
+}
