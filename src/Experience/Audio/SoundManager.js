@@ -147,3 +147,5 @@ export default class SoundManager {
     folder.add(test, "piege").name("Toucher un piège (reset)");
   }
 }
+
+// this.sound.play("uiScore", { rate: 1 + step * 0.012 });

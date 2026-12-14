@@ -1,4 +1,23 @@
 export default {
+  uiHover: {
+    type: "sfx",
+    folder: "sounds/ui/",
+    files: ["sfx-hover"],
+    volume: 0.6,
+  },
+  uiClick: {
+    type: "sfx",
+    folder: "sounds/ui/",
+    files: ["sfx-click"],
+    volume: 0.8,
+  },
+  uiScore: {
+    type: "sfx",
+    folder: "sounds/ui/",
+    files: ["sfx-score"],
+    volume: 0.55,
+  },
+
   waitingGame: {
     type: "voice",
     folder: "sounds/menu/",
