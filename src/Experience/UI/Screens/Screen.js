@@ -1,3 +1,4 @@
+import { Axis } from "axis-api";
 /**
  * Classe de base des ecrans 2D (DOM par-dessus le canvas).
  * Un ecran = un <div class="screen screen--{name}"> injecte dans #ui.
@@ -11,6 +12,18 @@ export default class Screen {
     this.name = name;
     this.isVisible = false;
     this.listeners = [];
+
+    this.index = 0;
+    // JOYSTICK
+    this.onMove = (e) => this.move(e.direction);
+    this.onButton = (e) => {
+      if (e.key === "a") this.buttons[this.index]?.click();
+    };
+    // KEYBOARD
+    this.onArrow = (e) => {
+      if (e.key === "ArrowDown") this.move("down");
+      if (e.key === "ArrowUp") this.move("up");
+    };
 
     this.element = document.createElement("div");
     this.element.className = `screen screen--${name}`;
@@ -38,6 +51,15 @@ export default class Screen {
     this.isVisible = true;
     this.element.classList.add("is-visible");
     this.element.setAttribute("aria-hidden", "false");
+
+    this.buttons = [...this.element.querySelectorAll("button")];
+    if (this.buttons.length) {
+      this.select(0);
+      Axis.joystick1.addEventListener("joystick:quickmove", this.onMove);
+      Axis.addEventListener("keydown", this.onButton);
+      window.addEventListener("keydown", this.onArrow);
+    }
+
     this.onShow?.();
   }
 
@@ -46,7 +68,25 @@ export default class Screen {
     this.isVisible = false;
     this.element.classList.remove("is-visible");
     this.element.setAttribute("aria-hidden", "true");
+
+    Axis.joystick1.removeEventListener("joystick:quickmove", this.onMove);
+    Axis.removeEventListener("keydown", this.onButton);
+    window.removeEventListener("keydown", this.onArrow);
+
     this.onHide?.();
+  }
+
+  move(direction) {
+    if (direction === "down") this.select(this.index + 1);
+    if (direction === "up") this.select(this.index - 1);
+  }
+
+  select(i) {
+    const total = this.buttons.length;
+    this.index = (i + total) % total;
+    this.buttons.forEach((bouton, n) =>
+      bouton.classList.toggle("selected", n === this.index),
+    );
   }
 
   destroy() {

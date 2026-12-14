@@ -1,5 +1,6 @@
 import EventEmitter from "../Utils/EventEmitter.js";
 import Experience from "../Experience.js";
+import { Axis } from "axis-api";
 
 /**
  * Etats du jeu et transitions autorisees.
@@ -43,6 +44,17 @@ export default class StateMachine extends EventEmitter {
       if (action === "pause") this.togglePause();
     });
 
+    Axis.addEventListener("exit:attempted", () => this.pause());
+    Axis.addEventListener("exit:canceled", () => {
+      if (this.is(STATES.PAUSED)) this.play();
+    });
+    Axis.addEventListener("exit:completed", () => {
+      if (Axis._exitOverlay) Axis._exitOverlay._active = false;
+      if (!this.is(STATES.PAUSED)) return;
+      this.menu();
+      this.play();
+    });
+
     this.setDebug();
   }
 
@@ -57,7 +69,9 @@ export default class StateMachine extends EventEmitter {
   goTo(state) {
     if (state === this.current) return false;
     if (!this.can(state)) {
-      console.warn(`[StateMachine] Transition interdite : ${this.current} -> ${state}`);
+      console.warn(
+        `[StateMachine] Transition interdite : ${this.current} -> ${state}`,
+      );
       return false;
     }
 

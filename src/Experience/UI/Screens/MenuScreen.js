@@ -8,6 +8,8 @@ export default class MenuScreen extends Screen {
       /* html */ `
         <div class="panel">
           <button data-action="start">Start</button>
+          <button data-action="leaderboard">Leaderboard</button>
+          <button data-action="settings">Settings</button>
         </div>
       `,
       parent,
