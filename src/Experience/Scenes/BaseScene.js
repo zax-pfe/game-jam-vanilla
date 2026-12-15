@@ -1,9 +1,9 @@
 import { Scene } from "three/webgpu";
+import { disposeAssets } from "../Assets/disposeAssets.js";
 
 /**
  * Base d'une scène du jeu (intro, jeu, outro).
- * Chaque scène possède sa propre Scene Three.js, ses assets et ses réglages de debug :
- * rien n'est partagé avec la suivante, et tout est libéré dans destroy().
+ * Chaque scène possède ses objets Three.js et ses réglages de debug.
  *
  * Cycle de vie (piloté par SceneManager) :
  *   constructor() -> load(items) -> setDebug(debug) -> update(delta)... -> destroy()
@@ -17,7 +17,7 @@ export default class BaseScene {
   }
 
   /** Construit la scène. `items` : Map des modèles glTF de la scène (voir sources.js). */
-  async load(items) {}
+  async load(items, resources) {}
 
   update(delta) {}
 
@@ -33,26 +33,9 @@ export default class BaseScene {
   destroy(debug) {
     for (const folder of this.debugFolders) debug.removeFolder(folder);
     this.debugFolders = [];
-    disposeObject(this.instance);
+    disposeAssets([this.instance]);
+    if (this.instance.background?.isTexture) this.instance.background.dispose();
+    if (this.instance.environment?.isTexture) this.instance.environment.dispose();
+    this.instance.clear();
   }
-}
-
-/** Libère géométries, matériaux et textures de tout l'arbre. */
-function disposeObject(root) {
-  const materials = new Set();
-  root.traverse((child) => {
-    child.geometry?.dispose();
-    if (child.material) {
-      for (const material of [child.material].flat()) materials.add(material);
-    }
-  });
-  for (const material of materials) {
-    for (const value of Object.values(material)) {
-      if (value?.isTexture) value.dispose();
-    }
-    material.dispose();
-  }
-  if (root.background?.isTexture) root.background.dispose();
-  if (root.environment?.isTexture) root.environment.dispose();
-  root.clear();
 }

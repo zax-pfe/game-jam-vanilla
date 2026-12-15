@@ -3,7 +3,6 @@ import {
   NoColorSpace,
   RepeatWrapping,
   SRGBColorSpace,
-  TextureLoader,
 } from "three/webgpu";
 import {
   Break,
@@ -30,33 +29,25 @@ import {
 const BRICK_SCALE = 1.8;
 const TILE_WIDTH = 3.8;
 const TILE_HEIGHT = 3.72;
-const PARALLAX_DEPTH = 0.052;
+const PARALLAX_DEPTH = 0.065;
 const PARALLAX_STEPS = 20;
 
-export default async function loadChimneyBrickTextures(material, { scroll = 0, parallax, brickScale = BRICK_SCALE } = {}) {
-  const loader = new TextureLoader().setPath(import.meta.env.BASE_URL + "textures/chimney/");
-  const maps = await Promise.allSettled([
-    loader.loadAsync("brick-base-color-dark.webp"),
-    loader.loadAsync("brick-normal-opengl.webp"),
-    ...(parallax ? [loader.loadAsync("brick-height.webp")] : []),
-  ]);
-
-  const failed = maps.find((map) => map.status === "rejected");
-  if (failed) {
-    for (const map of maps) {
-      if (map.status === "fulfilled") map.value.dispose();
-    }
-    throw failed.reason;
-  }
-
-  const [baseColor, normals, height] = maps.map((map) => map.value);
-  for (const map of [baseColor, normals, height].filter(Boolean)) {
+export default async function loadChimneyBrickTextures(
+  material,
+  resources,
+  { scroll = 0, parallax, brickScale = BRICK_SCALE, weathered = false } = {},
+) {
+  const loadMap = (name, colorSpace, anisotropy = 8) => resources.loadTexture("textures/chimney/" + name, (map) => {
     map.wrapS = RepeatWrapping;
     map.wrapT = MirroredRepeatWrapping;
-    map.colorSpace = NoColorSpace;
-    map.anisotropy = map === height ? 1 : 8;
-  }
-  baseColor.colorSpace = SRGBColorSpace;
+    map.colorSpace = colorSpace;
+    map.anisotropy = anisotropy;
+  });
+  const [baseColor, normals, height] = await Promise.all([
+    loadMap(weathered ? "brick-base-color-dark.webp" : "brick-base-color-grey.png", SRGBColorSpace),
+    loadMap("brick-normal-opengl.webp", NoColorSpace),
+    parallax ? loadMap("brick-height.webp", NoColorSpace, 1) : null,
+  ]);
 
   // La tuile contient cinq briques par rangée et douze rangées.
   const tileSize = vec2(TILE_WIDTH * brickScale, TILE_HEIGHT * brickScale);
@@ -67,11 +58,15 @@ export default async function loadChimneyBrickTextures(material, { scroll = 0, p
   const dy = baseUv.dFdy();
   const displacedUv = height ? parallaxOcclusion(height, baseUv, tileSize, dx, dy, parallax) : baseUv;
 
-  // Les grandes taches de suie varient d’une paroi à l’autre.
-  const wallOffset = normalWorldGeometry.x.mul(4.7).add(normalWorldGeometry.y.mul(2.8));
-  const sootPosition = point.add(vec2(wallOffset, 0)).mul(vec2(0.62, 0.88));
-  const soot = smoothstep(-0.15, 0.24, mx_noise_float(sootPosition));
-  material.colorNode = texture(baseColor, displacedUv).grad(dx, dy).rgb.mul(soot.mul(0.38).oneMinus());
+  const brickColor = texture(baseColor, displacedUv).grad(dx, dy).rgb;
+  material.colorNode = brickColor;
+  if (weathered) {
+    // Les grandes taches de suie varient d’une paroi à l’autre.
+    const wallOffset = normalWorldGeometry.x.mul(4.7).add(normalWorldGeometry.y.mul(2.8));
+    const sootPosition = point.add(vec2(wallOffset, 0)).mul(vec2(0.62, 0.88));
+    const soot = smoothstep(-0.15, 0.24, mx_noise_float(sootPosition));
+    material.colorNode = brickColor.mul(soot.mul(0.38).oneMinus());
+  }
   // Le miroir garde la hauteur continue. Inverser le canal vert sur les tuiles retournées.
   const mappedNormal = texture(normals, displacedUv).grad(dx, dy).rgb;
   const tileV = displacedUv.y.fract();
@@ -79,11 +74,6 @@ export default async function loadChimneyBrickTextures(material, { scroll = 0, p
   const seamFade = smoothstep(0, 0.008, tileV.min(tileV.oneMinus()));
   const normalY = mappedNormal.g.sub(0.5).mul(direction).mul(seamFade).add(0.5);
   material.normalNode = normalMap(vec3(mappedNormal.r, normalY, mappedNormal.b), vec2(0.8));
-  material.addEventListener("dispose", () => {
-    baseColor.dispose();
-    normals.dispose();
-    height?.dispose();
-  });
   material.needsUpdate = true;
 }
 
@@ -95,7 +85,7 @@ function parallaxOcclusion(heightMap, baseUv, tileSize, dx, dy, enabled) {
     const bitangent = normal.cross(tangent).mul(tangentGeometry.w).normalize();
     const viewCos = positionViewDirection.dot(normal);
     const faceFade = smoothstep(0.08, 0.24, viewCos);
-    const distanceFade = smoothstep(5, 12, positionView.length()).oneMinus();
+    const distanceFade = smoothstep(5, 14, positionView.length()).oneMinus();
     const strength = faceFade.mul(distanceFade).toVar();
 
     // Calculer les gradients avant le branchement pour conserver les bons mipmaps.

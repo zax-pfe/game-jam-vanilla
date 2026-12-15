@@ -4,13 +4,12 @@ import { AnimationMixer, Box3, Group, MathUtils, Vector3 } from "three/webgpu";
  * Le Père Noël animé (static/models/chimney/Santa Animated.glb).
  * Le modèle est recentré dans `root` : position, rotation et échelle s'appliquent
  * autour du centre du corps, pas autour des pieds.
- * Animations du fichier : dazed, fall, pose 1, pose 2, pose 3.
+ * Les clips +1 à +9 sont des poses fixes pour les obstacles.
  */
 export default class Santa {
   constructor(parent, gltf, animation = "fall") {
     this.root = new Group();
     this.root.name = "Santa";
-    this.root.rotation.y = Math.PI; // vu de dos depuis la caméra
 
     this.model = gltf.scene;
     const center = new Box3().setFromObject(this.model).getCenter(new Vector3());
@@ -38,6 +37,7 @@ export default class Santa {
     if (!next || name === this.current) return;
     const previous = this.actions.get(this.current);
     next.reset().play();
+    if (/^\+[1-9]$/.test(name)) next.paused = true;
     if (previous) next.crossFadeFrom(previous, fade, false);
     this.current = name;
   }

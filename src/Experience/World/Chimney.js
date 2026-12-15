@@ -1,12 +1,12 @@
 import { Group, Mesh, MeshStandardNodeMaterial, PlaneGeometry } from "three/webgpu";
-import { uniform } from "three/tsl";
+import { modelWorldMatrix, positionGeometry, uniform, vec4 } from "three/tsl";
 import loadChimneyBrickTextures from "./Materials/ChimneyBrickMaterial.js";
 
 const WIDTH = 8;
 const HEIGHT = WIDTH * 9 / 16;
 const LENGTH = 76;
 const ENTRANCE_Z = 9;
-const DEFAULT_FALL_SPEED = 4;
+const DEFAULT_FALL_SPEED = 4.5;
 // Subdivisions dans la longueur : la courbure (WorldCurve) déplace les sommets, il en faut assez.
 const LENGTH_SEGMENTS = 152;
 
@@ -19,6 +19,7 @@ export default class Chimney {
     this.width = WIDTH;
     this.height = HEIGHT;
     this.entranceZ = ENTRANCE_Z;
+    this.recycleZ = ENTRANCE_Z + 3;
     this.speed = DEFAULT_FALL_SPEED;
     this.scroll = uniform(0);
     this.parallax = uniform(true);
@@ -52,13 +53,29 @@ export default class Chimney {
     parent.add(this.root);
   }
 
-  async loadMaterial() {
+  async loadMaterial(resources) {
     try {
       this.horizontal.computeTangents();
       this.vertical.computeTangents();
-      await loadChimneyBrickTextures(this.material, { scroll: this.scroll, parallax: this.parallax });
+      await loadChimneyBrickTextures(this.material, resources, { scroll: this.scroll, parallax: this.parallax, weathered: true });
     } catch (error) {
       console.warn("Impossible de charger les textures de la cheminée.", error);
+    }
+  }
+
+  setVents(vents) {
+    // On découpe les briques avant la courbure, dans le même espace que les renfoncements.
+    const world = modelWorldMatrix.mul(vec4(positionGeometry, 1)).xyz;
+    for (const { opening, normal, halfHeight, halfLength, corner } of vents) {
+      const offset = world.sub(opening);
+      const depth = offset.xy.dot(normal).abs();
+      const across = offset.y.mul(normal.x).sub(offset.x.mul(normal.y)).abs();
+      const along = offset.z.abs();
+      const diagonal = across.div(halfHeight).add(along.div(halfLength));
+      const inside = depth.lessThan(0.01)
+        .and(across.lessThan(halfHeight)).and(along.lessThan(halfLength))
+        .and(diagonal.lessThan(corner));
+      this.material.maskNode = this.material.maskNode?.and(inside.not()) ?? inside.not();
     }
   }
 

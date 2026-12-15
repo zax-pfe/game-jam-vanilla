@@ -44,9 +44,9 @@ export default class IntroScene extends BaseScene {
     addIntroSnow(this.instance);
   }
 
-  async load(items) {
+  async load(items, resources) {
     const [roof] = await Promise.all([
-      addChimneyRoof(this.instance, SANTA_X, SANTA_Z, items.get("chimneyDecor")?.scene),
+      addChimneyRoof(this.instance, SANTA_X, SANTA_Z, items.get("chimneyDecor")?.scene, resources),
       this.addCityBackdrop(),
     ]);
     this.santa = new Santa(this.instance, items.get("santa"), "dazed");
