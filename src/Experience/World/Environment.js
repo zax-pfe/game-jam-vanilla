@@ -38,9 +38,9 @@ export default class Environment {
     this.coolFill = new PointLight("#a7a9e3", 44, 8);
     this.coolFill.position.set(1.9, 1.25, 3.2);
     scene.add(this.coolFill, ...this.tunnelLights.map(({ light }) => light));
-    this.santaFill = new SpotLight("#fff1df", 90, 6, 0.5, 0.8);
+    this.santaFill = new SpotLight("#c7a3a3", 52, 6, 0.5, 0.8);
     this.santaFill.position.set(-1.1, 1.15, 3.25);
-    this.santaRim = new SpotLight("#9bbdff", 55, 4.8, 0.58, 0.75);
+    this.santaRim = new SpotLight("#ffffff", 60, 4.8, 0.58, 0.75);
     this.santaRim.position.set(1.35, 1, -2.35);
     this.santaFill.visible = false;
     this.santaRim.visible = false;

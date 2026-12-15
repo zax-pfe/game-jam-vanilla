@@ -24,13 +24,13 @@ export function angleToTarget(angle, target) {
   return Math.atan2(Math.sin(difference), Math.cos(difference));
 }
 
-export function gradePassage(angle, scale, obstacle) {
+export function measurePassage(angle, scale, obstacle) {
   const angleError = Math.abs(angleToTarget(angle, obstacle.angle)) * 180 / Math.PI;
   const scaleError = Math.abs(scale / obstacle.scale - 1);
   for (const [label, angleLimit, scaleLimit] of GRADES) {
     if (angleError <= angleLimit + NUMBER_TOLERANCE && scaleError <= scaleLimit + NUMBER_TOLERANCE) {
-      return label;
+      return { grade: label, angleError, scaleError };
     }
   }
-  return "Not passed";
+  return { grade: "Not passed", angleError, scaleError };
 }

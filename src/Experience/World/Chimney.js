@@ -9,6 +9,7 @@ const ENTRANCE_Z = 9;
 const DEFAULT_FALL_SPEED = 4.5;
 // Subdivisions dans la longueur : la courbure (WorldCurve) déplace les sommets, il en faut assez.
 const LENGTH_SEGMENTS = 152;
+const END_ENTRANCE_EXTENSION = 24;
 
 export default class Chimney {
   constructor(parent) {
@@ -51,6 +52,20 @@ export default class Chimney {
 
     this.root.add(floor, ceiling, left, right);
     parent.add(this.root);
+  }
+
+  extendEntranceForEnding() {
+    // All four walls map their local -Y edge to the entrance (+Z).
+    for (const geometry of [this.horizontal, this.vertical]) {
+      const position = geometry.getAttribute("position");
+      for (let index = 0; index < position.count; index++) {
+        const y = position.getY(index);
+        if (y === -LENGTH / 2) position.setY(index, y - END_ENTRANCE_EXTENSION);
+      }
+      position.needsUpdate = true;
+      geometry.computeBoundingBox();
+      geometry.computeBoundingSphere();
+    }
   }
 
   async loadMaterial(resources) {

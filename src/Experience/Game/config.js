@@ -7,7 +7,7 @@ export const PLAYER_MIN_SCALE = 0.6;
 export const PLAYER_MAX_SCALE = 1.5;
 
 export const GAME_CONFIG = Object.freeze({
-  maxLives: 3,
-  duration: 60,
-  segmentDuration: 15,
+  maxLives: 5,
+  duration: 90,
+  warningSpeedMultiplier: 1.2,
 });

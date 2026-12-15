@@ -96,11 +96,138 @@ body {
   display: block;
   margin-top: 0.4em;
   color: #f7f4e9;
-  font-size: 0.42em;
+  font-size: max(0.875rem, 0.42em);
   font-weight: 650;
   text-align: center;
 }
 
-.hud__passage-status:empty {
+.hud__stats {
+  position: absolute;
+  top: clamp(2.5rem, 6vh, 4rem);
+  left: 50%;
+  display: flex;
+  gap: clamp(0.65rem, 2.5vw, 2.5rem);
+  max-width: calc(100% - 1rem);
+  padding: 0.55rem clamp(0.8rem, 2vw, 1.6rem);
+  transform: translateX(-50%);
+  border: 1px solid #d5ae7660;
+  border-radius: 0.3rem;
+  background: #191216de;
+  color: #fff3e0;
+  text-align: center;
+  white-space: nowrap;
+  font: 750 clamp(0.8rem, 2vw, 1.15rem) system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud__stats[hidden] {
   display: none;
+}
+
+.hud--debug .hud__stats {
+  left: 1rem;
+  transform: none;
+}
+
+.hud__stats small {
+  display: block;
+  margin-bottom: 0.12rem;
+  color: #ffcd8b;
+  font-size: 0.68em;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.hud__points {
+  position: absolute;
+  top: clamp(2.5rem, 6vh, 4rem);
+  right: max(1.25rem, env(safe-area-inset-right));
+  margin: 0;
+  color: #ffdc93;
+  opacity: 0;
+  font: 900 clamp(1.8rem, 5vw, 4.25rem) / 1 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 6px #160e0a, 0 0 16px #160e0a;
+}
+
+.hud--debug .hud__points {
+  right: min(24rem, 48vw);
+}
+
+.hud__notice {
+  position: absolute;
+  bottom: 12%;
+  inset-inline: 5%;
+  color: #ffdc93;
+  opacity: 0;
+  text-align: center;
+  font: 800 clamp(1rem, 2.4vw, 1.65rem) system-ui, sans-serif;
+  text-shadow: 0 2px 6px #160e0a, 0 0 15px #160e0a;
+}
+
+.ui:has(.hud__overlay:not([hidden])) {
+  z-index: 11000;
+}
+
+.hud__ending-fade {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+}
+
+.hud__overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  padding: 1rem;
+  place-items: center;
+  background: #120d16a8;
+}
+
+.hud__overlay[hidden], .hud__actions[hidden] {
+  display: none;
+}
+
+.hud__card {
+  width: min(28rem, calc(100% - 2rem));
+  padding: clamp(1rem, 4vw, 2rem);
+  border: 1px solid #d5ae7680;
+  border-radius: 0.4rem;
+  background: #1d141bed;
+  color: #fff3e0;
+  text-align: center;
+  font: 550 1rem / 1.45 system-ui, sans-serif;
+}
+
+.hud__card h1 {
+  margin: 0;
+  color: #ffcd8b;
+  font: 850 clamp(1.35rem, 5vw, 2.2rem) / 1.1 system-ui, sans-serif;
+}
+
+.hud__achievements {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem 0.8rem;
+  padding: 0;
+  list-style: none;
+  color: #ffdc93;
+}
+
+.hud__details:empty, .hud__achievements:empty {
+  display: none;
+}
+
+.hud__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.7rem;
+  margin-top: 1.25rem;
+}
+
+.hud__actions .menu__start {
+  min-width: 7rem;
 }

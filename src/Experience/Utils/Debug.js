@@ -70,7 +70,7 @@ export default class Debug {
 
     const render = this.addFolder("Renderer");
     render.add(renderer.instance, "toneMappingExposure", 0, 3, 0.01).name("Exposure");
-    render.add(renderer.uniforms.pixelSize, "value", 1, 16, 0.1).name("Pixel size");
+    this.pixelSizeEditor = render.add(renderer.uniforms.pixelSize, "value", 1, 16, 0.1).name("Pixel size");
 
     const bloomControls = this.addFolder("Bloom");
     const { bloomSettings } = renderer;
@@ -86,7 +86,11 @@ export default class Debug {
     }
   }
 
-  updateBloomControls(settings) {
+  updateRenderControls(renderer) {
+    if (!this.active) return;
+    const pixelSize = renderer.uniforms.pixelSize.value;
+    if (this.pixelSizeEditor.getValue() !== pixelSize) this.pixelSizeEditor.setValue(pixelSize);
+    const settings = renderer.bloomSettings;
     for (const [key, editor] of Object.entries(this.bloomEditors ?? {})) {
       if (editor.getValue() !== settings[key]) editor.setValue(settings[key]);
     }

@@ -4,6 +4,8 @@ import { bloom } from "three/addons/tsl/display/BloomNode.js";
 
 const DEFAULT_BLOOM = { enabled: true, strength: 0.65, radius: 0, threshold: 0.25, resolution: 0.25 };
 const INTRO_BLOOM = { ...DEFAULT_BLOOM, strength: 0.2, threshold: 0.35, resolution: 1 };
+const DEFAULT_RENDER = { bloom: DEFAULT_BLOOM, pixelSize: 1.8 };
+const INTRO_RENDER = { bloom: INTRO_BLOOM, pixelSize: 1.6 };
 
 export default class Renderer {
   constructor(canvas) {
@@ -12,9 +14,9 @@ export default class Renderer {
     this.instance.toneMappingExposure = 1.51;
 
     this.bloomSettings = { ...DEFAULT_BLOOM };
-    this.bloomPresets = new Map([["intro", INTRO_BLOOM]]);
+    this.scenePresets = new Map([["intro", INTRO_RENDER]]);
     this.uniforms = {
-      pixelSize: uniform(1.8), // taille d'un pixel en pixels écran (1 = pas d'effet)
+      pixelSize: uniform(DEFAULT_RENDER.pixelSize), // taille d'un pixel en pixels écran (1 = pas d'effet)
     };
   }
 
@@ -53,8 +55,15 @@ export default class Renderer {
   setScene(scene, camera) {
     const previous = this.scenePass.scene;
     if (previous?.name !== scene.name) {
-      if (previous) this.bloomPresets.set(previous.name, { ...this.bloomSettings });
-      Object.assign(this.bloomSettings, this.bloomPresets.get(scene.name) ?? DEFAULT_BLOOM);
+      if (previous) {
+        this.scenePresets.set(previous.name, {
+          bloom: { ...this.bloomSettings },
+          pixelSize: this.uniforms.pixelSize.value,
+        });
+      }
+      const preset = this.scenePresets.get(scene.name) ?? DEFAULT_RENDER;
+      Object.assign(this.bloomSettings, preset.bloom);
+      this.uniforms.pixelSize.value = preset.pixelSize;
       this.applyBloomSettings();
     }
     this.scenePass.scene = scene;
