@@ -6,9 +6,10 @@ import {
   MeshStandardNodeMaterial,
   PlaneGeometry,
   PointLight,
+  Vector2,
 } from "three/webgpu";
 import { ImprovedNoise } from "three/addons/math/ImprovedNoise.js";
-import { bumpMap, color, mx_noise_float, positionWorld, smoothstep, vec2 } from "three/tsl";
+import { bumpMap, color, mx_noise_float, positionWorld, smoothstep, uniform } from "three/tsl";
 import applyChimneyBrickTextures from "./Materials/ChimneyBrickMaterial.js";
 
 // Dimensions en mètres.
@@ -21,7 +22,11 @@ const ROOF_PITCH = 0.085;
 const WALL_TOP = 0.65;
 const CAP_HEIGHT = 0.1;
 
-/** `items` : Resources (modèle de décor et textures de briques préchargés). */
+/**
+ * `items` : Resources (modèle de décor et textures de briques préchargés).
+ * Renvoie le groupe du toit ; `roof.userData.santaShadow` contient les uniforms de l'ombre
+ * du Père Noël peinte sur la neige (réglables dans le debug de l'intro).
+ */
 export default function addChimneyRoof(scene, santaX, santaZ, items) {
   const decor = items.get("chimneyDecor")?.scene;
   const roof = new Group();
@@ -38,11 +43,17 @@ export default function addChimneyRoof(scene, santaX, santaZ, items) {
   const nearChimney = smoothstep(0.42, 1.16, positionWorld.x.sub(CHIMNEY_X).abs())
     .oneMinus()
     .mul(smoothstep(0.29, 1.14, positionWorld.z.abs()).oneMinus());
-  const santaDistance = positionWorld.xz
-    .sub(vec2(santaX + 0.1, santaZ + 0.39))
-    .mul(vec2(1, 1.4))
-    .length();
-  const santaShadow = smoothstep(0.36, 1.36, santaDistance).oneMinus().mul(0.82);
+  // Ombre du Père Noël : tache sombre peinte dans la neige (pas une vraie ombre portée).
+  const shadow = {
+    center: uniform(new Vector2(santaX + 0.1, santaZ + 0.39)), // position X / Z dans le monde
+    stretch: uniform(new Vector2(1, 1.4)), // > 1 : ombre plus courte sur cet axe
+    inner: uniform(0.36), // rayon où l'ombre est la plus foncée
+    outer: uniform(1.36), // rayon où elle a disparu
+    strength: uniform(0.82), // opacité au centre (0 : pas d'ombre)
+  };
+  roof.userData.santaShadow = shadow;
+  const santaDistance = positionWorld.xz.sub(shadow.center).mul(shadow.stretch).length();
+  const santaShadow = smoothstep(shadow.inner, shadow.outer, santaDistance).oneMinus().mul(shadow.strength);
   snow.colorNode = color(0xc5d8ef).mul(
     frontShade
       .add(nearChimney.mul(0.52))

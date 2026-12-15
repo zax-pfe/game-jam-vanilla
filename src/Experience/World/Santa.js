@@ -1,7 +1,7 @@
 import { AnimationMixer, Box3, Group, LoopOnce, LoopRepeat, MathUtils, Vector3 } from "three/webgpu";
 
 /**
- * Le Père Noël animé (static/models/Santa/Santa Animated.glb).
+ * Le Père Noël animé (static/models/Santa/Santa Animated - InPlace.glb).
  * Le modèle est recentré dans `root` : position, rotation et échelle s'appliquent
  * autour du centre du corps, pas autour des pieds.
  * Animations du fichier : dazed, fall, Fist Pump, turning, Jump Into Chimney, Fall Flat, Swing to Land...

@@ -5,7 +5,7 @@
 // Les scènes les récupèrent dans load(items) avec items.get(name).
 export default [
   // Modèles
-  { name: "santa", path: "models/Santa/Santa Animated.glb" },
+  { name: "santa", path: "models/Santa/Santa Animated - InPlace.glb" },
   { name: "chimneyDecor", path: "models/chimney/decor.glb", optional: true },
   { name: "bottle", path: "models/Collectibles/bottle.glb", optional: true },
 
