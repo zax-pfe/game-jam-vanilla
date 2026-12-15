@@ -15,7 +15,7 @@ import {
 } from "../Game/config.js";
 import poses from "../Game/obstacle-poses.json";
 import cheaterData from "../Game/cheater-poses.json";
-import { fitsOpening, gradePassage, isUndersized } from "../Game/passage.js";
+import { fitsOpening, isUndersized, measurePassage } from "../Game/passage.js";
 import applyChimneyBrickTextures from "./Materials/ChimneyBrickMaterial.js";
 
 const REVEAL_DELAY = 1;
@@ -209,7 +209,7 @@ export default class Obstacles {
     const crossedCenter = previousZ < playerZ && z >= playerZ;
     if (crossedCenter && (!cheater || !isUndersized(scale, wall))) {
       passage.scored = true;
-      return gradePassage(roll, scale, wall);
+      return measurePassage(roll, scale, wall);
     }
     if (!cheater) return;
     if (crossedCenter) passage.awaitingClearance = true;
@@ -223,7 +223,7 @@ export default class Obstacles {
     }
     if (passage.awaitingClearance && (passage.blocked || z - HALF_THICKNESS > back)) {
       passage.scored = true;
-      return passage.checked && !passage.blocked ? "Cheater" : "Not passed";
+      return { grade: passage.checked && !passage.blocked ? "Cheater" : "Not passed" };
     }
   }
 }

@@ -16,6 +16,8 @@ export default class SceneManager {
   constructor({ renderer, camera, resources, debug, ui }) {
     this.hud = ui.hud;
     this.menu = ui.menu;
+    this.hud.onReplay = () => this.goTo("game");
+    this.hud.onMenu = () => this.goTo("intro");
     this.renderer = renderer;
     this.camera = camera;
     this.resources = resources;
@@ -30,12 +32,12 @@ export default class SceneManager {
     return this.current?.name ?? null;
   }
 
-  async goTo(name) {
+  async goTo(name, { result = null } = {}) {
     if (!SCENES[name]) throw new Error(`Scène inconnue : ${name}`);
     while (this.loading) await this.loading;
     if (this.destroyed || this.name === name) return;
 
-    this.loading = this.switchTo(name);
+    this.loading = this.switchTo(name, result);
     try {
       await this.loading;
     } finally {
@@ -43,8 +45,15 @@ export default class SceneManager {
     }
   }
 
-  async switchTo(name) {
+  async switchTo(name, result) {
     const next = new SCENES[name](this.renderer.instance.domElement, this.camera, this.hud);
+    if (name === "game") {
+      next.onFinish = (result) => {
+        if (this.current === next && !this.loading) {
+          this.goTo("outro", { result }).catch((error) => console.error("Impossible de charger le bilan.", error));
+        }
+      };
+    }
     try {
       // Les assets sont déjà chargés (Experience.start) : la scène pioche dedans.
       await next.load(this.resources);
@@ -62,11 +71,12 @@ export default class SceneManager {
     this.current = next;
     this.camera.setPosition(next.cameraPosition, next.cameraTarget);
     this.renderer.setScene(next.instance, this.camera.instance);
-    this.debug.updateBloomControls(this.renderer.bloomSettings);
+    this.debug.updateRenderControls(this.renderer);
     this.menu.setOpen(name === "intro");
     if (this.debug.axes) next.instance.add(this.debug.axes); // le déplace hors de l'ancienne scène
 
     previous?.destroy(this.debug);
+    if (name === "outro") next.showResult(result);
   }
 
   update(delta) {
