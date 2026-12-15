@@ -23,6 +23,15 @@ export const curve = {
   start: uniform(10.1), // distance à la caméra où la courbe commence
 };
 
+// Les sources lumineuses n'ont pas de matériau : on courbe leur position côté JS.
+export function bendViewPosition(position) {
+  const depth = Math.max(0, -position.z - curve.start.value);
+  const offset = depth * depth;
+  position.x += curve.bend.value.x * offset;
+  position.y += curve.bend.value.y * offset;
+  return position;
+}
+
 const curvedPosition = Fn(([position]) => {
   const view = cameraViewMatrix.mul(modelWorldMatrix.mul(vec4(position, 1)));
   const depth = view.z.negate().sub(curve.start).max(0);

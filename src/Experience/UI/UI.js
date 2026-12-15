@@ -1,8 +1,10 @@
 import HUD from "./Screens/HUD.js";
+import MenuScreen from "./Screens/MenuScreen.js";
 
 export default class UI {
   constructor(root) {
     this.root = root;
+    this.menu = new MenuScreen(root);
     this.hud = new HUD(root);
   }
 

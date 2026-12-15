@@ -10,7 +10,6 @@ export default class Santa {
   constructor(parent, gltf, animation = "fall") {
     this.root = new Group();
     this.root.name = "Santa";
-    this.root.rotation.y = Math.PI; // vu de dos depuis la caméra
 
     this.model = gltf.scene;
     const center = new Box3().setFromObject(this.model).getCenter(new Vector3());

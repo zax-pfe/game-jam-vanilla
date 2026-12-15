@@ -21,6 +21,52 @@ body {
   font: 1rem system-ui, sans-serif;
 }
 
+.menu {
+  position: absolute;
+  left: 50%;
+  bottom: max(8%, calc(env(safe-area-inset-bottom) + 1.5rem));
+  width: min(20rem, calc(100% - 2rem));
+  transform: translateX(-50%);
+  text-align: center;
+}
+
+.menu__start {
+  min-width: 9.5rem;
+  padding: 0.75rem 1.5rem;
+  border: 1px solid #ffc88d;
+  border-radius: 0.2rem;
+  background: #951f27;
+  box-shadow: 0 3px 0 #430c16, 0 5px 16px #0a111baf;
+  color: #fff3e0;
+  font: 800 1.1rem / 1.2 system-ui, sans-serif;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.menu__start:hover {
+  background: #b62b30;
+}
+
+.menu__start:focus-visible {
+  outline: 2px solid #fff3e0;
+  outline-offset: 4px;
+}
+
+.menu__start:disabled {
+  cursor: wait;
+}
+
+.menu__message {
+  margin: 0.65rem 0 0;
+  color: #fff3e0;
+  font: 600 0.9rem system-ui, sans-serif;
+  text-shadow: 0 1px 5px #0a111b;
+}
+
+.menu__message:empty {
+  display: none;
+}
+
 .hud__passage {
   position: absolute;
   top: 17%;
@@ -36,6 +82,10 @@ body {
 
 .hud__passage[data-grade="Excellent"] {
   color: #ffdd87;
+}
+
+.hud__passage[data-grade="Cheater"] {
+  color: #e1bdff;
 }
 
 .hud__passage[data-grade="Not passed"] {

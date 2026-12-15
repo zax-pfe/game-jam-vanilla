@@ -1,11 +1,33 @@
-import { Group } from "three/webgpu";
-import { createDecorationModels, disposeDecorationModels } from "./DecorationModels.js";
+import { Box3, Color, Group, MathUtils, PointLight, Vector3 } from "three/webgpu";
+import {
+  color,
+  materialColor,
+  materialEmissive,
+  materialOpacity,
+  mix,
+  normalGeometry,
+  positionGeometry,
+  positionWorld,
+  reference,
+  smoothstep,
+} from "three/tsl";
+import { disposeAssets } from "../Assets/disposeAssets.js";
+import { fade } from "../Rendering/DistanceFade.js";
+import { bendViewPosition } from "../Rendering/WorldCurve.js";
+import { createDecorationModels } from "./DecorationModels.js";
 
 const SECTION_LENGTH = 2.5;
-const SECTION_COUNT = 16;
+const SECTION_COUNT = 28;
 const POOL_LENGTH = SECTION_LENGTH * SECTION_COUNT;
-const BASE_SCALE = { ledge: 1.1, wall: 1.45, web: 2.3 };
+const DECOR_DEPTH_MARGIN = 7;
+const BASE_SCALE = { ledge: 1.1, wall: 1.95, web: 2.3 };
 const TYPES = ["web", "web", "web", "web", "web", "ledge", "ledge", "wall", "wall", "wall"];
+const COOL_WHITE = "#c8e3ff";
+const WHITE_ACCENT = new Color(COOL_WHITE);
+const SECONDARY_ACCENTS = ["#ff655e", "#8ce68b", "#ffe394"].map((hex) => new Color(hex));
+const ACCENT_LIGHT_RANGE = 2.8;
+const ACCENT_LIGHT_INTENSITY = 0.72;
+const OBSTACLE_GARLAND_CHANCE = 0.1;
 
 const pick = (items) => items[Math.floor(Math.random() * items.length)];
 
@@ -16,8 +38,24 @@ export default class Decorations {
     parent.add(this.root);
 
     this.models = createDecorationModels(assetScene);
+    this.garland = this.models.wall.find((model) => model.name === "hooks_01_lit");
+    if (this.garland) {
+      this.garlandBounds = new Box3().setFromObject(this.garland);
+      const { min, max } = this.garlandBounds;
+      this.garlandScale = max.z > min.z ? chimney.width / (max.z - min.z) : 1;
+    }
+    this.metalAccents = new Map();
+    this.setupMetalAccents();
+    this.obstacleGarlands = new Map();
+    this.lightCandidates = [];
+    this.accentLights = this.metalAccents.size ? Array.from({ length: 2 }, () => {
+      const light = new PointLight(0xffffff, 0, ACCENT_LIGHT_RANGE, 2);
+      light.name = "Metal decor accent";
+      this.root.add(light);
+      return light;
+    }) : [];
     this.types = TYPES.filter((type) => this.models[type].length);
-    this.recycleZ = chimney.recycleZ;
+    this.recycleZ = chimney.recycleZ + 3;
 
     const x = chimney.width / 2;
     const y = chimney.height / 2;
@@ -30,7 +68,7 @@ export default class Decorations {
       const group = new Group();
       group.name = "Decor section " + (index + 1);
       const startZ = chimney.entranceZ - SECTION_LENGTH * (index + 0.5);
-      const section = { group, startZ, instances: new Map() };
+      const section = { group, startZ, instances: new Map(), accents: [] };
       this.root.add(group);
       this.populate(section);
       return section;
@@ -38,8 +76,104 @@ export default class Decorations {
     this.update(chimney.scroll.value);
   }
 
+  setupMetalAccents() {
+    const materials = new Map();
+    const accent = reference("userData.accentColor", "color");
+    const tint = mix(color(COOL_WHITE), accent, smoothstep(-0.35, 0.35, positionGeometry.z));
+    const facing = normalGeometry.x.max(0).mul(0.7).add(0.3);
+    const reflection = materialColor.rgb.mul(tint).mul(facing).mul(0.48);
+    for (const model of this.models.wall) {
+      if (!/^(hatch|hooks|strap)_\d+_lit$/.test(model.name)) continue;
+      const metal = model.getObjectByName(model.name + "_mesh");
+      if (!metal?.isMesh) continue;
+
+      const original = metal.material;
+      if (!materials.has(original)) {
+        const material = original.clone();
+        material.emissiveNode = materialEmissive.add(reflection);
+        materials.set(original, material);
+      }
+      metal.material = materials.get(original);
+      metal.userData.accentColor = WHITE_ACCENT;
+
+      const offset = new Box3().setFromObject(metal).getCenter(new Vector3());
+      model.worldToLocal(offset);
+      offset.x += 0.55;
+      const offsets = [offset];
+      if (model === this.garland) {
+        offsets[0] = offset.clone().add(new Vector3(0, 0, -0.34));
+        offsets.push(offset.clone().add(new Vector3(0, 0, 0.34)));
+      }
+      this.metalAccents.set(model, { meshName: metal.name, offsets });
+    }
+  }
+
+  setupObstacleGarlands(revealZ, revealLength) {
+    if (!this.garland) return;
+    this.obstacleRevealZ = revealZ;
+    this.obstacleRevealLength = revealLength;
+    this.obstacleGarland = this.garland.clone(true);
+    const appearance = smoothstep(revealZ, revealZ.add(revealLength), positionWorld.z);
+    const materials = new Map();
+    this.obstacleGarland.traverse((mesh) => {
+      if (!mesh.material) return;
+      const original = mesh.material;
+      if (!materials.has(original)) {
+        const material = original.clone();
+        material.emissiveNode = original.emissiveNode;
+        material.opacityNode = materialOpacity.mul(appearance);
+        material.alphaHash = true;
+        materials.set(original, material);
+      }
+      mesh.material = materials.get(original);
+      if (original.emissiveNode) mesh.userData.accentColor = WHITE_ACCENT;
+    });
+  }
+
+  mountOnObstacle(wall, width, height, thickness) {
+    if (!this.obstacleGarland) return;
+    let accent = this.obstacleGarlands.get(wall.mesh);
+    if (Math.random() >= OBSTACLE_GARLAND_CHANCE) {
+      if (accent) accent.model.visible = false;
+      return;
+    }
+
+    if (!accent) {
+      const model = this.obstacleGarland.clone(true);
+      accent = this.makeAccent(model, this.metalAccents.get(this.garland));
+      wall.mesh.add(model);
+      this.obstacleGarlands.set(wall.mesh, accent);
+    } else {
+      this.pickAccentColor(accent);
+    }
+
+    const { min, max } = this.garlandBounds;
+    const top = height / 2 - wall.maxY;
+    const bottom = wall.minY + height / 2;
+    const onTop = top >= bottom;
+    const gap = onTop ? top : bottom;
+    const scaleY = Math.min(1.3, (gap - 0.04) / (max.y - min.y));
+    const y = onTop ? height / 2 - 0.02 - max.y * scaleY : -height / 2 + 0.02 - min.y * scaleY;
+    accent.model.visible = true;
+    accent.model.rotation.set(0, -Math.PI / 2, 0);
+    accent.model.scale.set(1.45, scaleY, width * 0.9 / (max.z - min.z));
+    accent.model.position.set((min.z + max.z) * accent.model.scale.z / 2, y, thickness / 2 + 0.01);
+  }
+
+  makeAccent(model, { meshName, offsets }) {
+    const accent = { model, metal: model.getObjectByName(meshName), offsets };
+    this.pickAccentColor(accent);
+    return accent;
+  }
+
+  pickAccentColor(accent) {
+    accent.tint = accent.offsets.length > 1 ? pick(SECONDARY_ACCENTS) : WHITE_ACCENT;
+    accent.metal.userData.accentColor = accent.tint;
+  }
+
   populate(section) {
     section.group.clear();
+    section.accents.length = 0;
 
     const type = pick(this.types);
     const anchor = Math.floor(Math.random() * this.walls.length);
@@ -60,6 +194,7 @@ export default class Decorations {
     model.position.set(0, 0, 0);
     const scaleRange = type === "ledge" ? 0.2 : 0.1;
     model.scale.copy(source.scale).multiplyScalar(BASE_SCALE[type] * (0.95 + Math.random() * scaleRange));
+    if (source === this.garland) model.scale.z = source.scale.z * this.garlandScale;
     model.rotation.copy(source.rotation);
     model.rotation.z += rotation;
     // Le dessus des rebords (Y local) regarde la caméra (+Z).
@@ -70,21 +205,77 @@ export default class Decorations {
     const offset = (Math.random() * 2 - 1) * Math.max(0, halfSpan - 0.8);
     model.position.set(x - Math.sin(rotation) * offset, y + Math.cos(rotation) * offset, (Math.random() - 0.5) * 0.3);
     section.group.add(model);
+
+    const accent = this.metalAccents.get(source);
+    if (accent) section.accents.push(this.makeAccent(model, accent));
   }
 
-  update(distance) {
+  update(distance, camera) {
+    const view = camera?.matrixWorldInverse.elements;
     for (const section of this.sections) {
       const pastEntrance = section.startZ + distance - this.recycleZ;
       if (pastEntrance > 0) {
         section.startZ -= Math.ceil(pastEntrance / POOL_LENGTH) * POOL_LENGTH;
         this.populate(section);
       }
-      section.group.position.z = section.startZ + distance;
+      const z = section.startZ + distance;
+      section.group.position.z = z;
+      if (view) {
+        const depth = -(view[10] * z + view[14]);
+        section.group.visible = depth > -DECOR_DEPTH_MARGIN && depth < fade.far.value + DECOR_DEPTH_MARGIN;
+      }
     }
+  }
+
+  updateLights(camera) {
+    if (!this.accentLights.length) return;
+
+    const candidates = this.lightCandidates;
+    candidates.length = 0;
+    for (const section of this.sections) {
+      if (!section.group.visible) continue;
+      for (const accent of section.accents) this.addLightCandidate(accent, camera, 1);
+    }
+    for (const [wall, accent] of this.obstacleGarlands) {
+      if (!wall.visible || !accent.model.visible) continue;
+      const revealZ = this.obstacleRevealZ.value;
+      const reveal = MathUtils.smoothstep(wall.position.z, revealZ, revealZ + this.obstacleRevealLength);
+      if (reveal > 0) this.addLightCandidate(accent, camera, reveal);
+    }
+    candidates.sort((a, b) => Math.abs(a.depth - 6) - Math.abs(b.depth - 6));
+
+    const first = candidates[0];
+    for (const [index, light] of this.accentLights.entries()) {
+      const secondary = index === 1 && first?.offsets.length > 1;
+      const accent = secondary ? first : candidates[index];
+      if (!accent) {
+        light.intensity = 0;
+        continue;
+      }
+      const { model, offsets, tint, depth, reveal } = accent;
+      const visible = MathUtils.smoothstep(depth, -2, 0) * (1 - MathUtils.smoothstep(depth, 14, 22));
+      model.updateWorldMatrix(true, false);
+      light.color.copy(secondary ? tint : WHITE_ACCENT);
+      light.intensity = ACCENT_LIGHT_INTENSITY * visible * reveal;
+      light.position.copy(offsets[secondary ? 1 : 0]).applyMatrix4(model.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
+      bendViewPosition(light.position).applyMatrix4(camera.matrixWorld);
+    }
+  }
+
+  addLightCandidate(accent, camera, reveal) {
+    const { model } = accent;
+    const depth = camera.position.z - model.parent.position.z - model.position.z;
+    if (depth <= -2 || depth >= 22) return;
+    accent.depth = depth;
+    accent.reveal = reveal;
+    this.lightCandidates.push(accent);
   }
 
   destroy() {
     this.root.removeFromParent();
-    disposeDecorationModels(this.models);
+    for (const { model } of this.obstacleGarlands.values()) model.removeFromParent();
+    const sources = Object.values(this.models).flat();
+    if (this.obstacleGarland) sources.push(this.obstacleGarland);
+    disposeAssets(sources);
   }
 }

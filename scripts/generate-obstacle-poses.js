@@ -1,17 +1,23 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { Group, MathUtils, Vector3 } from "three/webgpu";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { PLAYER_MAX_SCALE, PLAYER_MIN_SCALE } from "../src/Experience/Game/config.js";
 import Santa from "../src/Experience/World/Santa.js";
 
 const MODEL = new URL("../static/models/chimney/Santa Animated.glb", import.meta.url);
 const OUTPUT = new URL("../src/Experience/Game/obstacle-poses.json", import.meta.url);
-const ROTATION = [0, 180, 0];
-const SIZE = 320;
+const CHEATER_OUTPUT = new URL("../src/Experience/Game/cheater-poses.json", import.meta.url);
+const ROTATION = [0, 0, 0];
 const PIXELS_PER_UNIT = 84;
 const CLEARANCE = 0.13;
-const names = process.argv.slice(2);
+const ANGLE_STEP = 2;
+const MAX_SCALE_RATIO = PLAYER_MAX_SCALE / PLAYER_MIN_SCALE;
+const args = process.argv.slice(2);
+const cheaterOnly = args.includes("--cheater-only");
+const SIZE = cheaterOnly ? 448 : 320;
+const names = args.filter((arg) => arg !== "--cheater-only");
 
-if (!names.length) throw Error("Provide the pose names, for example +1 +2.");
+if (!cheaterOnly && !names.length) throw Error("Provide pose names or use --cheater-only.");
 
 // Les textures ne sont pas nécessaires pour extraire le contour dans Node.
 const file = await readFile(MODEL);
@@ -31,33 +37,161 @@ header.writeUInt32LE(bytes.length, 12);
 const model = Buffer.concat([header, bytes, file.subarray(jsonEnd)]);
 const asset = await new GLTFLoader().parseAsync(Uint8Array.from(model).buffer, "");
 const santa = new Santa(new Group(), asset);
-santa.root.rotation.set(...ROTATION.map(MathUtils.degToRad));
 
-const poses = names.map((clip) => {
+if (cheaterOnly) {
+  const poses = JSON.parse(await readFile(OUTPUT, "utf8"));
+  const tables = poses.map((pose) => {
+    const table = cheaterTable(pose);
+    console.log(pose.clip, table.scaleRanges.length, "angles");
+    const rows = [];
+    for (let i = 0; i < table.scaleRanges.length; i += 12) {
+      rows.push(`        ${table.scaleRanges.slice(i, i + 12).map((range) => JSON.stringify(range)).join(", ")}`);
+    }
+    return [
+      `    "${pose.clip}": {`,
+      `      "minZ": ${table.minZ},`,
+      `      "maxZ": ${table.maxZ},`,
+      '      "scaleRanges": [',
+      rows.join(",\n"),
+      "      ]",
+      "    }",
+    ].join("\n");
+  });
+  await writeFile(CHEATER_OUTPUT, `{\n  "angleStepDegrees": ${ANGLE_STEP},\n  "poses": {\n${tables.join(",\n")}\n  }\n}\n`);
+} else {
+  const poses = names.map((clip) => {
+    const { mask } = rasterizePose(clip, ROTATION);
+    const contour = trace(expand(mask, Math.ceil(CLEARANCE * PIXELS_PER_UNIT)));
+    if (contour.length < 3) throw Error(`Contour trop court pour ${clip}`);
+    console.log(clip, contour.length, "points");
+    return { clip, rotation: ROTATION, contour };
+  });
+  await writeFile(OUTPUT, JSON.stringify(poses, null, 2) + "\n");
+}
+
+function rasterizePose(clip, rotation) {
   const action = santa.actions.get(clip);
   if (!action) throw Error(`Pose inconnue : ${clip}`);
   santa.mixer.stopAllAction();
+  santa.root.rotation.set(...rotation.map(MathUtils.degToRad));
   action.reset().play().paused = true;
   santa.update(0);
   santa.root.updateMatrixWorld(true);
-  const mask = rasterize(santa.root);
-  const contour = trace(expand(mask, Math.ceil(CLEARANCE * PIXELS_PER_UNIT)));
-  if (contour.length < 3) throw Error(`Contour trop court pour ${clip}`);
-  console.log(clip, contour.length, "points");
-  return { clip, rotation: ROTATION, contour };
-});
+  return rasterize(santa.root);
+}
 
-await writeFile(OUTPUT, JSON.stringify(poses, null, 2) + "\n");
+function cheaterTable({ clip, rotation, contour }) {
+  const { mask, radius, minZ, maxZ } = rasterizePose(clip, rotation);
+  // Cover rotation within each bucket and the uncertainty from rasterizing the silhouette.
+  const padding = Math.ceil(radius * PIXELS_PER_UNIT * MathUtils.degToRad(ANGLE_STEP / 2) + 2);
+  const outlines = traceLoops(expand(mask, padding)).map((loop) => simplifyLoop(loop, 0.008));
+  if (!outlines.length) throw Error(`Silhouette vide pour ${clip}`);
+  const openingEdges = edgesOf(contour);
+  const scaleRanges = Array.from({ length: 360 / ANGLE_STEP }, (_, i) => {
+    const angle = MathUtils.degToRad(i * ANGLE_STEP);
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const rotated = outlines.map((outline) => outline.map(([x, y]) => [x * cos - y * sin, x * sin + y * cos]));
+    return findScaleRanges(rotated, contour, openingEdges);
+  });
+  return { minZ: Math.floor(minZ * 1000) / 1000, maxZ: Math.ceil(maxZ * 1000) / 1000, scaleRanges };
+}
+
+function edgesOf(outline) {
+  return outline.map(([x, y], i) => {
+    const [nextX, nextY] = outline[(i + 1) % outline.length];
+    return [x, y, nextX - x, nextY - y];
+  }).filter(([, , dx, dy]) => dx || dy);
+}
+
+function findScaleRanges(outlines, contour, openingEdges) {
+  const modelEdges = outlines.flatMap(edgesOf);
+  const contacts = [MAX_SCALE_RATIO];
+  // Containment can only change when a vertex meets an edge of the other polygon.
+  for (const [x, y] of outlines.flat()) addContacts(contacts, openingEdges, x, y, false);
+  for (const [x, y] of contour) addContacts(contacts, modelEdges, x, y, true);
+  contacts.sort((a, b) => a - b);
+
+  const ranges = [];
+  let start = 0;
+  for (const end of contacts) {
+    if (end - start < 1e-8) continue;
+    const min = Math.ceil(start * 1000) / 1000;
+    const max = Math.floor(end * 1000) / 1000;
+    if (max > min && fitsOpening(outlines, modelEdges, openingEdges, (start + end) / 2)) {
+      ranges.push([min, max]);
+    }
+    start = end;
+  }
+  return ranges;
+}
+
+function addContacts(contacts, edges, x, y, inverse) {
+  for (const [edgeX, edgeY, dx, dy] of edges) {
+    const determinant = x * dy - y * dx;
+    if (Math.abs(determinant) < 1e-10) continue;
+    const alongEdge = (edgeX * y - edgeY * x) / determinant;
+    if (alongEdge < -1e-8 || alongEdge > 1 + 1e-8) continue;
+    const alongRay = (edgeX * dy - edgeY * dx) / determinant;
+    if (alongRay <= 0) continue;
+    const scale = inverse ? 1 / alongRay : alongRay;
+    if (scale < MAX_SCALE_RATIO) contacts.push(scale);
+  }
+}
+
+function fitsOpening(outlines, modelEdges, openingEdges, scale) {
+  for (const [[x, y]] of outlines) {
+    if (!isInsideOpening(openingEdges, x * scale, y * scale)) return false;
+  }
+  for (const [x, y, dx, dy] of modelEdges) {
+    const ax = x * scale;
+    const ay = y * scale;
+    const bx = (x + dx) * scale;
+    const by = (y + dy) * scale;
+    for (const [cx, cy, ex, ey] of openingEdges) {
+      if (Math.max(ax, bx) < Math.min(cx, cx + ex) || Math.min(ax, bx) > Math.max(cx, cx + ex)
+        || Math.max(ay, by) < Math.min(cy, cy + ey) || Math.min(ay, by) > Math.max(cy, cy + ey)) continue;
+      const mx = bx - ax;
+      const my = by - ay;
+      const offsetX = cx - ax;
+      const offsetY = cy - ay;
+      const determinant = mx * ey - my * ex;
+      const alongOpening = offsetX * my - offsetY * mx;
+      if (Math.abs(determinant) < 1e-10) {
+        if (Math.abs(alongOpening) < 1e-10) return false;
+        continue;
+      }
+      const t = (offsetX * ey - offsetY * ex) / determinant;
+      const u = alongOpening / determinant;
+      if (t >= 0 && t <= 1 && u >= 0 && u <= 1) return false;
+    }
+  }
+  return true;
+}
+
+function isInsideOpening(edges, x, y) {
+  let inside = false;
+  for (const [ax, ay, dx, dy] of edges) {
+    if ((ay > y) !== (ay + dy > y) && x < ax + dx * (y - ay) / dy) inside = !inside;
+  }
+  return inside;
+}
 
 function rasterize(root) {
   const pixels = new Uint8Array(SIZE * SIZE);
   const vertex = new Vector3();
+  let radius = 0;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
   root.traverse((mesh) => {
     if (!mesh.isSkinnedMesh) return;
     const { index, attributes } = mesh.geometry;
     const projected = [];
     for (let i = 0; i < attributes.position.count; i++) {
       mesh.getVertexPosition(i, vertex).applyMatrix4(mesh.matrixWorld);
+      radius = Math.max(radius, Math.hypot(vertex.x, vertex.y));
+      minZ = Math.min(minZ, vertex.z);
+      maxZ = Math.max(maxZ, vertex.z);
       projected.push([vertex.x * PIXELS_PER_UNIT + SIZE / 2, vertex.y * PIXELS_PER_UNIT + SIZE / 2]);
     }
     const count = index?.count ?? projected.length;
@@ -81,7 +215,7 @@ function rasterize(root) {
       }
     }
   });
-  return pixels;
+  return { mask: pixels, radius, minZ, maxZ };
 }
 
 function side(a, b, x, y) {
@@ -104,8 +238,18 @@ function expand(pixels, radius) {
 }
 
 function trace(pixels) {
+  const outer = traceLoops(pixels).reduce((largest, loop) => loop.length > largest.length ? loop : largest, []);
+  return outer.length ? simplifyLoop(outer, 0.035) : [];
+}
+
+function traceLoops(pixels) {
   const stride = SIZE + 1;
   const edges = new Map();
+  function addEdge(from, to) {
+    if (!edges.has(from)) edges.set(from, []);
+    edges.get(from).push(to);
+  }
+
   for (let y = 0; y < SIZE; y++) {
     for (let x = 0; x < SIZE; x++) {
       const i = y * SIZE + x;
@@ -114,36 +258,44 @@ function trace(pixels) {
       const b = a + 1;
       const c = b + stride;
       const d = a + stride;
-      if (y === 0 || !pixels[i - SIZE]) edges.set(a, b);
-      if (x === SIZE - 1 || !pixels[i + 1]) edges.set(b, c);
-      if (y === SIZE - 1 || !pixels[i + SIZE]) edges.set(c, d);
-      if (x === 0 || !pixels[i - 1]) edges.set(d, a);
+      if (y === 0 || !pixels[i - SIZE]) addEdge(a, b);
+      if (x === SIZE - 1 || !pixels[i + 1]) addEdge(b, c);
+      if (y === SIZE - 1 || !pixels[i + SIZE]) addEdge(c, d);
+      if (x === 0 || !pixels[i - 1]) addEdge(d, a);
     }
   }
-  let outer = [];
+  const loops = [];
   while (edges.size) {
     const start = edges.keys().next().value;
     const loop = [];
     let vertex = start;
-    while (edges.has(vertex)) {
+    let direction = 0;
+    do {
       const x = (vertex % stride - SIZE / 2) / PIXELS_PER_UNIT;
       const y = (Math.floor(vertex / stride) - SIZE / 2) / PIXELS_PER_UNIT;
       loop.push([x, y]);
-      const next = edges.get(vertex);
-      edges.delete(vertex);
+      const exits = edges.get(vertex);
+      const left = direction === 1 ? stride : direction === stride ? -1 : direction === -1 ? -stride : 1;
+      const index = Math.max(0, exits.indexOf(vertex + left));
+      const [next] = exits.splice(index, 1);
+      if (!exits.length) edges.delete(vertex);
+      direction = next - vertex;
       vertex = next;
-    }
-    if (vertex === start && loop.length > outer.length) outer = loop;
+    } while (vertex !== start);
+    loops.push(loop);
   }
-  if (!outer.length) return [];
-  const midpoint = Math.floor(outer.length / 2);
+  return loops;
+}
+
+function simplifyLoop(loop, tolerance) {
+  const midpoint = Math.floor(loop.length / 2);
   return [
-    ...simplify(outer.slice(0, midpoint + 1)).slice(0, -1),
-    ...simplify([...outer.slice(midpoint), outer[0]]).slice(0, -1),
+    ...simplify(loop.slice(0, midpoint + 1), tolerance).slice(0, -1),
+    ...simplify([...loop.slice(midpoint), loop[0]], tolerance).slice(0, -1),
   ].map(point => point.map(value => Number(value.toFixed(3))));
 }
 
-function simplify(polyline) {
+function simplify(polyline, tolerance) {
   const a = polyline[0], b = polyline.at(-1);
   const dx = b[0] - a[0], dy = b[1] - a[1];
   let farthest = 0, split = 0;
@@ -156,6 +308,6 @@ function simplify(polyline) {
       split = i;
     }
   }
-  if (farthest < 0.035) return [a, b];
-  return [...simplify(polyline.slice(0, split + 1)).slice(0, -1), ...simplify(polyline.slice(split))];
+  if (farthest < tolerance) return [a, b];
+  return [...simplify(polyline.slice(0, split + 1), tolerance).slice(0, -1), ...simplify(polyline.slice(split), tolerance)];
 }

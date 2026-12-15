@@ -6,6 +6,19 @@ const GRADES = [
 ];
 const NUMBER_TOLERANCE = 1e-9;
 
+export function isUndersized(scale, obstacle) {
+  const maximumScaleError = GRADES.at(-1)[2];
+  return scale / obstacle.scale < 1 - maximumScaleError - NUMBER_TOLERANCE;
+}
+
+export function fitsOpening(angle, scale, obstacle, angleStepDegrees) {
+  const { scaleRanges } = obstacle.cheater;
+  const degrees = angleToTarget(obstacle.angle, angle) * 180 / Math.PI;
+  const index = (Math.round(degrees / angleStepDegrees) + scaleRanges.length) % scaleRanges.length;
+  const ratio = scale / obstacle.scale;
+  return scaleRanges[index].some(([min, max]) => ratio > min && ratio < max);
+}
+
 export function angleToTarget(angle, target) {
   const difference = target - angle;
   return Math.atan2(Math.sin(difference), Math.cos(difference));

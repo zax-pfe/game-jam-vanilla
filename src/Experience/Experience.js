@@ -21,6 +21,7 @@ export default class Experience {
     this.resources = new Resources(import.meta.env.BASE_URL);
     this.ui = new UI(uiRoot);
     this.scenes = new SceneManager(this);
+    this.ui.menu.onStart = () => this.scenes.goTo("game");
 
     this.resize = this.resize.bind(this);
   }

@@ -5,10 +5,10 @@ const LOOP_LENGTH = 40;
 const SMOKE_RISE_SPEED = 1.2;
 const LAYER_ANGLES = [0, Math.PI / 3, -Math.PI / 3];
 const PUFFS = [
-  [-1, 0.85, -4.5, 2.0, 0.82],
-  [1, -1.05, -9, 2.25, 1.2],
-  [-1, -1.1, -18, 1.85, 0.7],
-  [1, 0.85, -28, 2.05, 1.05],
+  [-1, 0.85, -4.5, 0.65, 1.3],
+  [1, -0.75, -9, 3.8, 0.55],
+  [-1, -1.1, -18, 1.45, 0.75],
+  [1, 0.65, -28, 2.45, 0.95],
 ];
 
 export default class ChimneySmoke {
@@ -30,7 +30,7 @@ export default class ChimneySmoke {
         group.add(layer);
       }
       this.root.add(group);
-      return { group, placement };
+      return { group, placement, cycle: null };
     });
     parent.add(this.root);
     this.update(0, 0);
@@ -39,10 +39,18 @@ export default class ChimneySmoke {
   update(distance, elapsed) {
     this.elapsed.value = elapsed;
     const travel = distance + elapsed * SMOKE_RISE_SPEED;
-    for (const { group, placement: [side, y, startZ, size, heightRatio] } of this.puffs) {
-      const z = this.frontZ - MathUtils.euclideanModulo(this.frontZ - startZ - travel, LOOP_LENGTH);
-      group.position.set(side * (this.halfWidth - 0.85), y, z);
-      group.scale.set(size, size * heightRatio, size).multiplyScalar(1.4);
+    for (const puff of this.puffs) {
+      const { group, placement: [side, y, startZ, width, heightRatio] } = puff;
+      const travelZ = startZ + travel;
+      const cycle = Math.ceil((travelZ - this.frontZ) / LOOP_LENGTH);
+      if (cycle !== puff.cycle) {
+        const size = width * MathUtils.randFloat(0.82, 1.18);
+        const inset = Math.min(this.halfWidth, 0.6 + size * 0.22);
+        group.position.set(side * (this.halfWidth - inset), y, 0);
+        group.scale.set(size, size * heightRatio, size);
+        puff.cycle = cycle;
+      }
+      group.position.z = travelZ - cycle * LOOP_LENGTH;
     }
   }
 
@@ -59,7 +67,7 @@ function createLayer(elapsed, index) {
   const flow = vec3(point.add(vec2(drift, 0)), elapsed.mul(0.28 + index * 0.03).add(index * 2.7));
   const noise = mx_noise_float(flow.mul(1.6)).add(mx_noise_float(flow.mul(4.2)).mul(0.2));
   const silhouette = point.length().add(noise.mul(0.45));
-  const edgeFade = smoothstep(0.88, 1, point.x.abs().max(point.y.abs())).oneMinus();
+  const edgeFade = smoothstep(0.76, 1, point.x.abs().max(point.y.abs())).oneMinus();
   const edges = smoothstep(0.18, 0.93, silhouette).oneMinus().mul(edgeFade);
   const material = new MeshBasicNodeMaterial({
     color: index === 0 ? 0x91817d : 0x665c62,
@@ -68,6 +76,6 @@ function createLayer(elapsed, index) {
     side: DoubleSide,
     forceSinglePass: true,
   });
-  material.opacityNode = edges.mul(smoothstep(-0.42, 0.38, noise)).mul(index === 0 ? 0.34 : 0.27);
+  material.opacityNode = edges.mul(smoothstep(-0.42, 0.38, noise)).mul(index === 0 ? 0.18 : 0.13);
   return material;
 }

@@ -98,27 +98,3 @@ function createWeb() {
   web.name = "Fallback cobweb";
   return web;
 }
-
-export function disposeDecorationModels(models) {
-  const geometries = new Set();
-  const materials = new Set();
-  const textures = new Set();
-
-  for (const model of Object.values(models).flat()) {
-    model.traverse(({ geometry, material }) => {
-      if (geometry) geometries.add(geometry);
-      if (material) {
-        for (const entry of Array.isArray(material) ? material : [material]) materials.add(entry);
-      }
-    });
-  }
-
-  for (const geometry of geometries) geometry.dispose();
-  for (const material of materials) {
-    for (const value of Object.values(material)) {
-      if (value?.isTexture) textures.add(value);
-    }
-    material.dispose();
-  }
-  for (const texture of textures) texture.dispose();
-}

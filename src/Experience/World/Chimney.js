@@ -1,5 +1,5 @@
 import { Group, Mesh, MeshStandardNodeMaterial, PlaneGeometry } from "three/webgpu";
-import { uniform } from "three/tsl";
+import { modelWorldMatrix, positionGeometry, uniform, vec4 } from "three/tsl";
 import loadChimneyBrickTextures from "./Materials/ChimneyBrickMaterial.js";
 
 const WIDTH = 8;
@@ -53,13 +53,29 @@ export default class Chimney {
     parent.add(this.root);
   }
 
-  async loadMaterial() {
+  async loadMaterial(resources) {
     try {
       this.horizontal.computeTangents();
       this.vertical.computeTangents();
-      await loadChimneyBrickTextures(this.material, { scroll: this.scroll, parallax: this.parallax });
+      await loadChimneyBrickTextures(this.material, resources, { scroll: this.scroll, parallax: this.parallax });
     } catch (error) {
       console.warn("Impossible de charger les textures de la cheminée.", error);
+    }
+  }
+
+  setVents(vents) {
+    // On découpe les briques avant la courbure, dans le même espace que les renfoncements.
+    const world = modelWorldMatrix.mul(vec4(positionGeometry, 1)).xyz;
+    for (const { opening, normal, halfHeight, halfLength, corner } of vents) {
+      const offset = world.sub(opening);
+      const depth = offset.xy.dot(normal).abs();
+      const across = offset.y.mul(normal.x).sub(offset.x.mul(normal.y)).abs();
+      const along = offset.z.abs();
+      const diagonal = across.div(halfHeight).add(along.div(halfLength));
+      const inside = depth.lessThan(0.01)
+        .and(across.lessThan(halfHeight)).and(along.lessThan(halfLength))
+        .and(diagonal.lessThan(corner));
+      this.material.maskNode = this.material.maskNode?.and(inside.not()) ?? inside.not();
     }
   }
 

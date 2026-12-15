@@ -8,22 +8,27 @@ import {
   PLAYER_ROLL_LIMIT,
 } from "../Game/config.js";
 import poses from "../Game/obstacle-poses.json";
+import cheaterData from "../Game/cheater-poses.json";
+import { fitsOpening, gradePassage, isUndersized } from "../Game/passage.js";
 import loadChimneyBrickTextures from "./Materials/ChimneyBrickMaterial.js";
 
 const REVEAL_DELAY = 1;
 const REVEAL_LENGTH = 3;
+const HALF_THICKNESS = OBSTACLE_THICKNESS / 2;
 
 export default class Obstacles {
-  constructor(scene, chimney, santa, fallRotation, camera) {
+  constructor(scene, chimney, santa, fallRotation, camera, decorations) {
     this.chimney = chimney;
     this.camera = camera;
     this.revealZ = uniform(0);
     this.santa = santa;
+    this.decorations = decorations;
     this.root = new Group();
     this.root.name = "Pose Obstacles";
     scene.add(this.root);
 
     const appearance = smoothstep(this.revealZ, this.revealZ.add(REVEAL_LENGTH), positionWorld.z);
+    this.decorations?.setupObstacleGarlands(this.revealZ, REVEAL_LENGTH);
     this.brick = new MeshStandardNodeMaterial({ color: 0x51332e, roughness: 0.9, alphaHash: true });
     const edge = new MeshStandardNodeMaterial({ color: 0x43302c, roughness: 1, alphaHash: true });
     this.brick.opacityNode = appearance;
@@ -33,37 +38,39 @@ export default class Obstacles {
     this.walls = poses
       .filter(({ clip }) => santa.actions.has(clip))
       .map((pose, index) => {
-        const { geometry, angle, scale, center } = createWall(chimney.width, chimney.height, pose.contour);
+        const { geometry, ...opening } = createWall(chimney.width, chimney.height, pose.contour);
         const mesh = new Mesh(geometry, [this.brick, edge]);
         mesh.name = `Obstacle ${pose.clip}`;
         this.root.add(mesh);
-        return {
+        const wall = {
           mesh,
           clip: pose.clip,
           contour: pose.contour,
-          center,
-          angle,
-          scale,
+          cheater: cheaterData.poses[pose.clip],
+          ...opening,
+          passage: {},
           startZ: -(index + 1) * OBSTACLE_SPACING,
           rotation: new Quaternion().setFromEuler(new Euler(...pose.rotation.map(MathUtils.degToRad))),
         };
+        this.decorations?.mountOnObstacle(wall, chimney.width, chimney.height, OBSTACLE_THICKNESS);
+        return wall;
       });
     this.fallRotation = new Quaternion().setFromEuler(fallRotation);
     this.active = undefined;
     this.rotationTarget = null;
     this.scroll = chimney.scroll.value;
-    this.update(this.scroll, 0);
+    this.update(this.scroll, 0, 0);
   }
 
-  async loadMaterial() {
+  async loadMaterial(resources) {
     try {
-      await loadChimneyBrickTextures(this.brick);
+      await loadChimneyBrickTextures(this.brick, resources);
     } catch (error) {
       console.warn("Impossible de charger les textures des obstacles.", error);
     }
   }
 
-  update(scroll, delta) {
+  update(scroll, delta, roll) {
     const { santa, walls } = this;
     const loop = OBSTACLE_SPACING * walls.length;
     const recycleZ = this.chimney.recycleZ;
@@ -74,20 +81,20 @@ export default class Obstacles {
     const cameraZ = this.camera.position.z;
     this.revealZ.value = cameraZ + OBSTACLE_THICKNESS / 2 - OBSTACLE_SPACING + this.chimney.speed * REVEAL_DELAY;
     let active;
-    let passed;
+    let grade;
     for (const wall of walls) {
       const z = wall.startZ + scroll;
-      if (wall.startZ + previousScroll < playerZ && z >= playerZ) {
-        passed = { angle: wall.angle, scale: wall.scale };
-      }
       if (z > recycleZ) {
         wall.startZ -= Math.ceil((z - recycleZ) / loop) * loop;
-        const { geometry, angle, scale, center } = createWall(this.chimney.width, this.chimney.height, wall.contour);
+        const { geometry, ...opening } = createWall(this.chimney.width, this.chimney.height, wall.contour);
         wall.mesh.geometry.dispose();
         wall.mesh.geometry = geometry;
-        wall.angle = angle;
-        wall.center = center;
-        wall.scale = scale;
+        Object.assign(wall, opening);
+        wall.passage = {};
+        this.decorations?.mountOnObstacle(wall, this.chimney.width, this.chimney.height, OBSTACLE_THICKNESS);
+      } else {
+        const result = this.gradeCrossing(wall, wall.startZ + previousScroll, z, roll);
+        if (result) grade = result;
       }
       wall.mesh.position.z = wall.startZ + scroll;
       wall.mesh.visible = wall.mesh.position.z + OBSTACLE_THICKNESS / 2 >= this.revealZ.value;
@@ -110,7 +117,33 @@ export default class Obstacles {
         this.rotationTarget = null;
       }
     }
-    return passed;
+    return grade;
+  }
+
+  gradeCrossing(wall, previousZ, z, roll) {
+    const { passage, cheater } = wall;
+    if (passage.scored) return;
+    const { z: playerZ } = this.santa.root.position;
+    const scale = this.santa.root.scale.x;
+    const crossedCenter = previousZ < playerZ && z >= playerZ;
+    if (crossedCenter && (!cheater || !isUndersized(scale, wall))) {
+      passage.scored = true;
+      return gradePassage(roll, scale, wall);
+    }
+    if (!cheater) return;
+    if (crossedCenter) passage.awaitingClearance = true;
+
+    // The baked silhouette assumes the centered pose and the player's Z roll.
+    const front = playerZ + cheater.minZ * scale;
+    const back = playerZ + cheater.maxZ * scale;
+    if (z + HALF_THICKNESS >= front && previousZ - HALF_THICKNESS <= back && !passage.blocked) {
+      passage.checked = true;
+      passage.blocked = !fitsOpening(roll, scale, wall, cheaterData.angleStepDegrees);
+    }
+    if (passage.awaitingClearance && (passage.blocked || z - HALF_THICKNESS > back)) {
+      passage.scored = true;
+      return passage.checked && !passage.blocked ? "Cheater" : "Not passed";
+    }
   }
 }
 
@@ -143,7 +176,9 @@ function createWall(width, height, contour) {
 
   const geometry = new ExtrudeGeometry(wall, { depth: OBSTACLE_THICKNESS, bevelEnabled: false });
   geometry.translate(0, 0, -OBSTACLE_THICKNESS / 2);
-  return { geometry, angle, scale, center: openingCenter(points) };
+  const minY = Math.min(...points.map(([, y]) => y));
+  const maxY = Math.max(...points.map(([, y]) => y));
+  return { geometry, angle, scale, minY, maxY, center: openingCenter(points) };
 }
 
 function openingCenter(points) {
