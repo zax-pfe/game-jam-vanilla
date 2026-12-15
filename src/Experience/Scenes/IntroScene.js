@@ -80,7 +80,7 @@ export default class IntroScene extends BaseScene {
     const roof = addChimneyRoof(this.instance, SANTA_X, SANTA_Z, items);
     this.santaShadow = roof.userData.santaShadow;
     this.addCityBackdrop(items.get("nightCity"));
-    this.santa = new Santa(this.instance, items.get("santa"), IDLE_ANIMATION);
+    this.santa = new Santa(this.instance, items.get("santaInPlace"), IDLE_ANIMATION);
     const { root } = this.santa;
     root.position.set(SANTA_X, 0, SANTA_Z);
     root.scale.setScalar(SANTA_SCALE);

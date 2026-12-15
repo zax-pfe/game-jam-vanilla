@@ -1,20 +1,25 @@
 import { ACESFilmicToneMapping, RenderPipeline, WebGPURenderer } from "three/webgpu";
-import { floor, pass, screenSize, screenUV, uniform } from "three/tsl";
+import { floor, pass, screenSize, screenUV, uniform, vec4 } from "three/tsl";
+import { bloom } from "three/addons/tsl/display/BloomNode.js";
+
+const DEFAULT_BLOOM = { enabled: true, strength: 0.65, radius: 0, threshold: 0.25, resolution: 0.25 };
+const INTRO_BLOOM = { ...DEFAULT_BLOOM, strength: 0.2, threshold: 0.35, resolution: 1 };
 
 export default class Renderer {
   constructor(canvas) {
     this.instance = new WebGPURenderer({ canvas, antialias: false });
     this.instance.toneMapping = ACESFilmicToneMapping;
+    this.instance.toneMappingExposure = 1.51;
 
+    this.bloomSettings = { ...DEFAULT_BLOOM };
+    this.bloomPresets = new Map([["intro", INTRO_BLOOM]]);
     this.uniforms = {
-      pixelSize: uniform(2.5), // taille d'un pixel en pixels écran (1 = pas d'effet)
+      pixelSize: uniform(1.8), // taille d'un pixel en pixels écran (1 = pas d'effet)
     };
   }
 
   /** Post-process TSL : la scène est rendue dans une texture, puis pixelisée. */
   setPostProcessing(camera) {
-    this.pipeline = new RenderPipeline(this.instance);
-
     // Pas de scène au départ : SceneManager la fournit via setScene().
     this.scenePass = pass(null, camera);
     const sceneColor = this.scenePass.getTextureNode();
@@ -26,11 +31,32 @@ export default class Renderer {
       .mul(cellSize)
       .div(screenSize);
 
-    this.pipeline.outputNode = sceneColor.sample(cellUv);
+    const pixelated = sceneColor.sample(cellUv);
+    this.pipeline = new RenderPipeline(this.instance, pixelated);
+    this.bloomPass = bloom(sceneColor);
+    this.applyBloomSettings();
+    this.bloomPipeline = new RenderPipeline(
+      this.instance,
+      vec4(pixelated.rgb.add(this.bloomPass.rgb), pixelated.a),
+    );
+  }
+
+  applyBloomSettings() {
+    const { strength, radius, threshold, resolution } = this.bloomSettings;
+    this.bloomPass.strength.value = strength;
+    this.bloomPass.radius.value = radius;
+    this.bloomPass.threshold.value = threshold;
+    this.bloomPass.setResolutionScale(resolution);
   }
 
   /** Change la scène rendue par le post-process (appelé par SceneManager). */
   setScene(scene, camera) {
+    const previous = this.scenePass.scene;
+    if (previous?.name !== scene.name) {
+      if (previous) this.bloomPresets.set(previous.name, { ...this.bloomSettings });
+      Object.assign(this.bloomSettings, this.bloomPresets.get(scene.name) ?? DEFAULT_BLOOM);
+      this.applyBloomSettings();
+    }
     this.scenePass.scene = scene;
     this.scenePass.camera = camera;
   }
@@ -45,11 +71,14 @@ export default class Renderer {
   }
 
   render(scene, camera) {
-    if (this.pipeline) this.pipeline.render();
+    const pipeline = this.bloomSettings.enabled ? this.bloomPipeline : this.pipeline;
+    if (pipeline) pipeline.render();
     else this.instance.render(scene, camera);
   }
 
   destroy() {
+    this.bloomPipeline?.dispose();
+    this.bloomPass?.dispose();
     this.pipeline?.dispose();
     this.instance.dispose();
   }

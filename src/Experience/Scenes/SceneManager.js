@@ -10,10 +10,12 @@ export const SCENES = {
 
 /**
  * Passe d'une scène à l'autre. La nouvelle scène est chargée entièrement avant
- * d'être affichée, puis l'ancienne est détruite (géométries, matériaux, textures, debug).
+ * d'être affichée, puis l'ancienne est détruite. Les ressources partagées restent en cache.
  */
 export default class SceneManager {
-  constructor({ renderer, camera, resources, debug }) {
+  constructor({ renderer, camera, resources, debug, ui }) {
+    this.hud = ui.hud;
+    this.menu = ui.menu;
     this.renderer = renderer;
     this.camera = camera;
     this.resources = resources;
@@ -21,6 +23,7 @@ export default class SceneManager {
 
     this.current = null;
     this.loading = null;
+    this.destroyed = false;
   }
 
   get name() {
@@ -29,8 +32,8 @@ export default class SceneManager {
 
   async goTo(name) {
     if (!SCENES[name]) throw new Error(`Scène inconnue : ${name}`);
-    if (this.loading) await this.loading; // une transition à la fois
-    if (this.name === name) return;
+    while (this.loading) await this.loading;
+    if (this.destroyed || this.name === name) return;
 
     this.loading = this.switchTo(name);
     try {
@@ -41,7 +44,7 @@ export default class SceneManager {
   }
 
   async switchTo(name) {
-    const next = new SCENES[name]();
+    const next = new SCENES[name](this.renderer.instance.domElement, this.camera, this.hud);
     try {
       // Les assets sont déjà chargés (Experience.start) : la scène pioche dedans.
       await next.load(this.resources);
@@ -49,12 +52,18 @@ export default class SceneManager {
       next.destroy(this.debug);
       throw error;
     }
+    if (this.destroyed) {
+      next.destroy(this.debug);
+      return;
+    }
     if (this.debug.active) next.setDebug(this.debug);
 
     const previous = this.current;
     this.current = next;
     this.camera.setPosition(next.cameraPosition, next.cameraTarget);
     this.renderer.setScene(next.instance, this.camera.instance);
+    this.debug.updateBloomControls(this.renderer.bloomSettings);
+    this.menu.setOpen(name === "intro");
     if (this.debug.axes) next.instance.add(this.debug.axes); // le déplace hors de l'ancienne scène
 
     previous?.destroy(this.debug);
@@ -65,6 +74,7 @@ export default class SceneManager {
   }
 
   destroy() {
+    this.destroyed = true;
     this.current?.destroy(this.debug);
     this.current = null;
   }

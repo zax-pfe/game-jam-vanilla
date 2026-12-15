@@ -29,25 +29,33 @@ import {
 const BRICK_SCALE = 1.8;
 const TILE_WIDTH = 3.8;
 const TILE_HEIGHT = 3.72;
-const PARALLAX_DEPTH = 0.052;
+const PARALLAX_DEPTH = 0.065;
 const PARALLAX_STEPS = 20;
 
 /**
  * Applique les textures de briques (préchargées par Resources, donc partagées :
  * ne pas les libérer ici) au matériau. Renvoie false si elles sont indisponibles.
+ * `weathered` : briques sombres tachées de suie ; sinon briques grises propres.
  */
-export default function applyChimneyBrickTextures(material, items, { scroll = 0, parallax, brickScale = BRICK_SCALE } = {}) {
-  const baseColor = items.get("brickColor");
+export default function applyChimneyBrickTextures(
+  material,
+  items,
+  { scroll = 0, parallax, brickScale = BRICK_SCALE, weathered = false } = {},
+) {
+  const baseColor = items.get(weathered ? "brickColor" : "brickColorGrey");
   const normals = items.get("brickNormal");
   const height = parallax ? items.get("brickHeight") : null;
   if (!baseColor || !normals) return false;
-  for (const map of [baseColor, normals, height].filter(Boolean)) {
+  const configure = (map, colorSpace, anisotropy = 8) => {
+    if (!map) return;
     map.wrapS = RepeatWrapping;
     map.wrapT = MirroredRepeatWrapping;
-    map.colorSpace = NoColorSpace;
-    map.anisotropy = map === height ? 1 : 8;
-  }
-  baseColor.colorSpace = SRGBColorSpace;
+    map.colorSpace = colorSpace;
+    map.anisotropy = anisotropy;
+  };
+  configure(baseColor, SRGBColorSpace);
+  configure(normals, NoColorSpace);
+  configure(height, NoColorSpace, 1);
 
   // La tuile contient cinq briques par rangée et douze rangées.
   const tileSize = vec2(TILE_WIDTH * brickScale, TILE_HEIGHT * brickScale);
@@ -58,11 +66,15 @@ export default function applyChimneyBrickTextures(material, items, { scroll = 0,
   const dy = baseUv.dFdy();
   const displacedUv = height ? parallaxOcclusion(height, baseUv, tileSize, dx, dy, parallax) : baseUv;
 
-  // Les grandes taches de suie varient d’une paroi à l’autre.
-  const wallOffset = normalWorldGeometry.x.mul(4.7).add(normalWorldGeometry.y.mul(2.8));
-  const sootPosition = point.add(vec2(wallOffset, 0)).mul(vec2(0.62, 0.88));
-  const soot = smoothstep(-0.15, 0.24, mx_noise_float(sootPosition));
-  material.colorNode = texture(baseColor, displacedUv).grad(dx, dy).rgb.mul(soot.mul(0.38).oneMinus());
+  const brickColor = texture(baseColor, displacedUv).grad(dx, dy).rgb;
+  material.colorNode = brickColor;
+  if (weathered) {
+    // Les grandes taches de suie varient d’une paroi à l’autre.
+    const wallOffset = normalWorldGeometry.x.mul(4.7).add(normalWorldGeometry.y.mul(2.8));
+    const sootPosition = point.add(vec2(wallOffset, 0)).mul(vec2(0.62, 0.88));
+    const soot = smoothstep(-0.15, 0.24, mx_noise_float(sootPosition));
+    material.colorNode = brickColor.mul(soot.mul(0.38).oneMinus());
+  }
   // Le miroir garde la hauteur continue. Inverser le canal vert sur les tuiles retournées.
   const mappedNormal = texture(normals, displacedUv).grad(dx, dy).rgb;
   const tileV = displacedUv.y.fract();
@@ -82,7 +94,7 @@ function parallaxOcclusion(heightMap, baseUv, tileSize, dx, dy, enabled) {
     const bitangent = normal.cross(tangent).mul(tangentGeometry.w).normalize();
     const viewCos = positionViewDirection.dot(normal);
     const faceFade = smoothstep(0.08, 0.24, viewCos);
-    const distanceFade = smoothstep(5, 12, positionView.length()).oneMinus();
+    const distanceFade = smoothstep(5, 14, positionView.length()).oneMinus();
     const strength = faceFade.mul(distanceFade).toVar();
 
     // Calculer les gradients avant le branchement pour conserver les bons mipmaps.

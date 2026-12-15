@@ -1,1 +1,303 @@
-// Génération et déplacement des obstacles percés.
+import {
+  AdditiveBlending, Color, Euler, ExtrudeGeometry, Group, MathUtils, Mesh, MeshBasicNodeMaterial,
+  MeshStandardNodeMaterial, Path, Quaternion, Shape, ShapeGeometry, ShapeUtils, Vector2,
+} from "three/webgpu";
+import {
+  color, materialOpacity, mx_noise_float, positionGeometry, positionView, reference, smoothstep, uniform, uv, vec2,
+} from "three/tsl";
+import {
+  OBSTACLE_SPACING,
+  OBSTACLE_THICKNESS,
+  PLAYER_MAX_SCALE,
+  PLAYER_MIN_SCALE,
+  PLAYER_ROLL_LIMIT,
+} from "../Game/config.js";
+import poses from "../Game/obstacle-poses.json";
+import cheaterData from "../Game/cheater-poses.json";
+import { fitsOpening, gradePassage, isUndersized } from "../Game/passage.js";
+import applyChimneyBrickTextures from "./Materials/ChimneyBrickMaterial.js";
+
+const REVEAL_DELAY = 1;
+const REVEAL_LENGTH = 3;
+const HALF_THICKNESS = OBSTACLE_THICKNESS / 2;
+
+export default class Obstacles {
+  constructor(scene, chimney, santa, fallRotation, camera, decorations) {
+    this.chimney = chimney;
+    this.camera = camera;
+    this.revealZ = uniform(0);
+    this.santa = santa;
+    this.decorations = decorations;
+    this.root = new Group();
+    this.root.name = "Pose Obstacles";
+    scene.add(this.root);
+
+    this.decorations?.setupObstacleGarlands(this.revealZ, REVEAL_LENGTH);
+    this.brick = new MeshStandardNodeMaterial({ color: 0x51332e, roughness: 0.9 });
+    const edge = new MeshStandardNodeMaterial({ color: 0x43302c, roughness: 1 });
+    edge.colorNode = color(0x513832).mul(mx_noise_float(positionGeometry.mul(28)).mul(0.35).add(0.75));
+
+    const interior = positionGeometry.x.abs().lessThan(chimney.width / 2 - 0.05)
+      .and(positionGeometry.y.abs().lessThan(chimney.height / 2 - 0.05));
+    this.crossLights = {
+      yellowColor: uniform(new Color("#ffc16a")),
+      blueColor: uniform(new Color("#b7dcff")),
+      yellowIntensity: uniform(1),
+      blueIntensity: uniform(1),
+    };
+    const crossedLight = crossedOpeningLight(this.crossLights);
+    edge.emissiveNode = crossedLight.mul(interior.select(1.7, 0));
+
+    const glowMaterial = createGlowMaterial(crossedLight);
+    this.walls = poses
+      .filter(({ clip }) => santa.actions.has(clip))
+      .map((pose, index) => {
+        const { geometry, glowGeometry, ...opening } = createWall(chimney.width, chimney.height, pose.contour);
+        const mesh = new Mesh(geometry, [this.brick, edge]);
+        const glow = new Mesh(glowGeometry, glowMaterial);
+        glow.name = "Warm light behind opening";
+        glow.position.z = -HALF_THICKNESS - 0.16;
+        glow.renderOrder = -1;
+        mesh.add(glow);
+        mesh.name = `Obstacle ${pose.clip}`;
+        this.root.add(mesh);
+        const wall = {
+          mesh,
+          clip: pose.clip,
+          contour: pose.contour,
+          glow,
+          cheater: cheaterData.poses[pose.clip],
+          ...opening,
+          passage: {},
+          startZ: -(index + 1) * OBSTACLE_SPACING,
+          rotation: new Quaternion().setFromEuler(new Euler(...pose.rotation.map(MathUtils.degToRad))),
+        };
+        this.decorations?.mountOnObstacle(wall, chimney.width, chimney.height, OBSTACLE_THICKNESS);
+        return wall;
+      });
+    this.fallRotation = new Quaternion().setFromEuler(fallRotation);
+    this.active = undefined;
+    this.rotationTarget = null;
+    this.scroll = chimney.scroll.value;
+    this.update(this.scroll, 0, 0);
+  }
+
+  /** Habille les obstacles avec les textures de briques préchargées (`items` : Resources). */
+  applyTextures(items) {
+    if (!applyChimneyBrickTextures(this.brick, items, { weathered: true })) {
+      console.warn("Textures des obstacles indisponibles : couleur unie.");
+    }
+  }
+
+  prepareReveal() {
+    this.revealMaterials = new Map();
+    this.opaqueMaterials = new Map();
+    this.revealOpacity = reference("userData.revealOpacity", "float");
+  }
+
+  updateReveal(wall, opacity) {
+    if (!this.revealMaterials) return;
+    const revealing = opacity > 0 && opacity < 1;
+    if (!revealing && !wall.revealing) return;
+
+    wall.mesh.traverse((mesh) => {
+      if (!mesh.isMesh) return;
+      if (revealing) mesh.userData.revealOpacity = opacity;
+      if (revealing === wall.revealing) return;
+      const swap = (material) => revealing
+        ? this.getRevealMaterial(material)
+        : this.opaqueMaterials.get(material);
+      mesh.material = Array.isArray(mesh.material) ? mesh.material.map(swap) : swap(mesh.material);
+    });
+    wall.revealing = revealing;
+  }
+
+  getRevealMaterial(material) {
+    if (!this.revealMaterials.has(material)) {
+      const fading = material.clone();
+      fading.transparent = true;
+      fading.depthWrite = false;
+      fading.opacityNode = (material.opacityNode ?? materialOpacity).mul(this.revealOpacity);
+      this.revealMaterials.set(material, fading);
+      this.opaqueMaterials.set(fading, material);
+    }
+    return this.revealMaterials.get(material);
+  }
+
+  destroy() {
+    if (!this.revealMaterials) return;
+    for (const wall of this.walls) this.updateReveal(wall, 1);
+    for (const material of this.revealMaterials.values()) material.dispose();
+  }
+
+  update(scroll, delta, roll) {
+    const { santa, walls } = this;
+    const loop = OBSTACLE_SPACING * walls.length;
+    const recycleZ = this.chimney.recycleZ;
+    const playerZ = santa.root.position.z;
+    const passageZ = playerZ + 1.2;
+    const previousScroll = this.scroll;
+    this.scroll = scroll;
+    const cameraZ = this.camera.position.z;
+    this.revealZ.value = cameraZ + OBSTACLE_THICKNESS / 2 - OBSTACLE_SPACING + this.chimney.speed * REVEAL_DELAY;
+    let active;
+    let grade;
+    for (const wall of walls) {
+      const z = wall.startZ + scroll;
+      if (z > recycleZ) {
+        wall.startZ -= Math.ceil((z - recycleZ) / loop) * loop;
+        const { geometry, glowGeometry, ...opening } = createWall(this.chimney.width, this.chimney.height, wall.contour);
+        wall.mesh.geometry.dispose();
+        wall.mesh.geometry = geometry;
+        wall.glow.geometry.dispose();
+        wall.glow.geometry = glowGeometry;
+        Object.assign(wall, opening);
+        wall.passage = {};
+        this.decorations?.mountOnObstacle(wall, this.chimney.width, this.chimney.height, OBSTACLE_THICKNESS);
+      } else {
+        const result = this.gradeCrossing(wall, wall.startZ + previousScroll, z, roll);
+        if (result) grade = result;
+      }
+      wall.mesh.position.z = wall.startZ + scroll;
+      const opacity = MathUtils.smoothstep(
+        wall.mesh.position.z, this.revealZ.value, this.revealZ.value + REVEAL_LENGTH,
+      );
+      wall.mesh.visible = opacity > 0;
+      this.updateReveal(wall, opacity);
+
+      if (wall.mesh.position.z <= passageZ && (!active || wall.mesh.position.z > active.mesh.position.z)) {
+        active = wall;
+      }
+    }
+
+    if (active !== this.active) {
+      this.active = active;
+      santa.play(active?.clip ?? "fall", 0.35);
+      this.rotationTarget = active?.rotation ?? this.fallRotation;
+    }
+
+    if (this.rotationTarget) {
+      santa.root.quaternion.rotateTowards(this.rotationTarget, delta * 8);
+      if (santa.root.quaternion.angleTo(this.rotationTarget) < 0.001) {
+        santa.root.quaternion.copy(this.rotationTarget);
+        this.rotationTarget = null;
+      }
+    }
+    return grade;
+  }
+
+  gradeCrossing(wall, previousZ, z, roll) {
+    const { passage, cheater } = wall;
+    if (passage.scored) return;
+    const { z: playerZ } = this.santa.root.position;
+    const scale = this.santa.root.scale.x;
+    const crossedCenter = previousZ < playerZ && z >= playerZ;
+    if (crossedCenter && (!cheater || !isUndersized(scale, wall))) {
+      passage.scored = true;
+      return gradePassage(roll, scale, wall);
+    }
+    if (!cheater) return;
+    if (crossedCenter) passage.awaitingClearance = true;
+
+    // The baked silhouette assumes the centered pose and the player's Z roll.
+    const front = playerZ + cheater.minZ * scale;
+    const back = playerZ + cheater.maxZ * scale;
+    if (z + HALF_THICKNESS >= front && previousZ - HALF_THICKNESS <= back && !passage.blocked) {
+      passage.checked = true;
+      passage.blocked = !fitsOpening(roll, scale, wall, cheaterData.angleStepDegrees);
+    }
+    if (passage.awaitingClearance && (passage.blocked || z - HALF_THICKNESS > back)) {
+      passage.scored = true;
+      return passage.checked && !passage.blocked ? "Cheater" : "Not passed";
+    }
+  }
+}
+
+function crossedOpeningLight({ yellowColor, blueColor, yellowIntensity, blueIntensity }) {
+  const x = positionGeometry.x.mul(0.82);
+  const y = positionGeometry.y;
+  const yellow = smoothstep(0.05, 0.85, y.sub(x).abs()).oneMinus();
+  const blue = smoothstep(0.05, 0.85, y.add(x).abs()).oneMinus();
+  return yellowColor.mul(yellow).mul(yellowIntensity).add(blueColor.mul(blue).mul(blueIntensity));
+}
+
+function createGlowMaterial(crossedLight) {
+  const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending });
+  material.colorNode = color("#d78640").add(crossedLight.mul(0.23));
+  const radius = uv().sub(vec2(0.48, 0.55)).mul(vec2(1.05, 0.95)).length();
+  const halo = smoothstep(0.07, 0.68, radius).oneMinus();
+  const approach = smoothstep(2.5, 7, positionView.z.negate());
+  const density = mx_noise_float(uv().mul(vec2(3.2, 4.5))).mul(0.15).add(0.42);
+  material.opacityNode = halo.mul(approach).mul(density);
+  return material;
+}
+
+function createGlowGeometry(vertices) {
+  const geometry = new ShapeGeometry(new Shape(vertices));
+  geometry.computeBoundingBox();
+  const { min, max } = geometry.boundingBox;
+  const uvs = geometry.getAttribute("uv");
+  for (let index = 0; index < uvs.count; index++) {
+    uvs.setXY(index,
+      MathUtils.inverseLerp(min.x, max.x, uvs.getX(index)),
+      MathUtils.inverseLerp(min.y, max.y, uvs.getY(index)),
+    );
+  }
+  return geometry;
+}
+
+function createWall(width, height, contour) {
+  const angle = MathUtils.randFloat(-PLAYER_ROLL_LIMIT, PLAYER_ROLL_LIMIT);
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const rotated = contour.map(([x, y]) => [x * cos - y * sin, x * sin + y * cos]);
+  const extentX = Math.max(...rotated.map(([x]) => Math.abs(x)));
+  const extentY = Math.max(...rotated.map(([, y]) => Math.abs(y)));
+  const border = 0.14;
+  const maxScale = Math.min(PLAYER_MAX_SCALE, (width / 2 - border) / extentX, (height / 2 - border) / extentY);
+  if (maxScale < PLAYER_MIN_SCALE) throw new Error("Opening does not fit inside the obstacle.");
+  const scale = MathUtils.randFloat(PLAYER_MIN_SCALE, maxScale);
+  const points = rotated.map(([x, y]) => [x * scale, y * scale]);
+
+  const wall = new Shape();
+  wall.moveTo(-width / 2, -height / 2);
+  wall.lineTo(width / 2, -height / 2);
+  wall.lineTo(width / 2, height / 2);
+  wall.lineTo(-width / 2, height / 2);
+  wall.closePath();
+
+
+  const opening = new Path();
+  opening.moveTo(...points[0]);
+  for (const point of points.slice(1)) opening.lineTo(...point);
+  opening.closePath();
+  wall.holes.push(opening);
+  const vertices = points.map(([x, y]) => new Vector2(x, y));
+
+  const geometry = new ExtrudeGeometry(wall, { depth: OBSTACLE_THICKNESS, bevelEnabled: false });
+  geometry.translate(0, 0, -OBSTACLE_THICKNESS / 2);
+  const minY = Math.min(...points.map(([, y]) => y));
+  const maxY = Math.max(...points.map(([, y]) => y));
+  const glowGeometry = createGlowGeometry(vertices);
+  return { geometry, glowGeometry, angle, scale, minY, maxY, center: openingCenter(vertices) };
+}
+
+function openingCenter(vertices) {
+  const triangles = ShapeUtils.triangulateShape(vertices, []);
+  const center = new Vector2();
+  let bestRadius = 0;
+
+  // Chercher un point intérieur au contour avec assez de place pour la caméra.
+  for (const [i, j, k] of triangles) {
+    const a = vertices[i], b = vertices[j], c = vertices[k];
+    const ab = a.distanceTo(b), bc = b.distanceTo(c), ca = c.distanceTo(a);
+    const perimeter = ab + bc + ca;
+    const area2 = Math.abs((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
+    const radius = area2 / perimeter;
+    if (radius <= bestRadius) continue;
+
+    bestRadius = radius;
+    center.copy(a).multiplyScalar(bc).addScaledVector(b, ca).addScaledVector(c, ab).divideScalar(perimeter);
+  }
+  return center;
+}
