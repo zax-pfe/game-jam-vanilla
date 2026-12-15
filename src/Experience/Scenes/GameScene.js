@@ -9,6 +9,7 @@ import Decorations from "../World/Decorations.js";
 import Environment from "../World/Environment.js";
 import Obstacles from "../World/Obstacle.js";
 import Santa from "../World/Santa.js";
+import Cookie from "../World/Collectible/Cookie.js";
 import { applyCurve } from "../Rendering/WorldCurve.js";
 import { applyFade } from "../Rendering/DistanceFade.js";
 import KeyboardInput from "../Input/KeyboardInput.js";
@@ -60,6 +61,7 @@ export default class GameScene extends BaseScene {
       MathUtils.degToRad(1),
     );
     this.environment.lightSanta(this.santa.root);
+    this.cookie = new Cookie(this.instance, items.get("cookie"));
     this.obstacles = new Obstacles(
       this.instance,
       this.chimney,
@@ -136,6 +138,7 @@ export default class GameScene extends BaseScene {
     this.decorations.update(distance, this.camera.instance);
     this.decorations.updateLights(this.camera.instance);
     this.santa.update(delta);
+    this.cookie.update(delta);
     this.updatePassageDebug?.();
   }
 
@@ -166,6 +169,7 @@ export default class GameScene extends BaseScene {
     walls.add(chimney.parallax, "value").name("Parallax");
 
     this.santa.setDebug(this.addDebugFolder(debug, "Santa"));
+    this.cookie.setDebug(this.addDebugFolder(debug, "Cookie"));
     this.bar.setDebug(this.addDebugFolder(debug, "Barre (Axis)"));
     this.setPassageDebug(this.addDebugFolder(debug, "Passage"));
 
