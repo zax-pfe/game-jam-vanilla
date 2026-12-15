@@ -13,6 +13,7 @@ export const fade = {
   color: uniform(new Color("#9a6f47")),
   near: uniform(38.2),
   far: uniform(60),
+  enabled: uniform(1), // 1 : fondu actif, 0 : couleurs d'origine (interrupteur du debug)
 };
 
 const warmHaze = color("#321d1c");
@@ -96,7 +97,8 @@ function beamGlow(vents, fadeFactor) {
 function fadedOutput(surface, vents) {
   const depth = positionView.z.negate(); // la caméra regarde vers -Z
   const factor = smoothstep(fade.near, fade.far, depth);
-  const surfaceColor = mix(surface.rgb, distanceFog(depth), factor);
+  // L'interrupteur ne coupe que le brouillard : les faisceaux gardent leur atténuation.
+  const surfaceColor = mix(surface.rgb, distanceFog(depth), factor.mul(fade.enabled));
   const rgb = vents.length ? surfaceColor.add(beamGlow(vents, factor)) : surfaceColor;
   // On garde l'alpha d'origine : la transparence (fumée) n'est pas touchée.
   return vec4(rgb, surface.a);

@@ -40,11 +40,13 @@ export default class Debug {
     }
 
     const bend = this.addFolder("World curve");
+    bend.add(toggle(curve.enabled), "enabled").name("Enabled");
     bend.add(curve.bend.value, "x", -0.02, 0.02, 0.0001).name("Bend X");
     bend.add(curve.bend.value, "y", -0.02, 0.02, 0.0001).name("Bend Y");
     bend.add(curve.start, "value", 0, 30, 0.1).name("Start distance");
 
     const distanceFade = this.addFolder("Distance fade");
+    distanceFade.add(toggle(fade.enabled), "enabled").name("Enabled");
     distanceFade.addColor(fade.color, "value").name("Color");
     distanceFade.add(fade.near, "value", 0, 60, 0.1).name("Start distance");
     distanceFade.add(fade.far, "value", 0, 60, 0.1).name("End distance");
@@ -71,6 +73,29 @@ export default class Debug {
     const render = this.addFolder("Renderer");
     render.add(renderer.instance, "toneMappingExposure", 0, 3, 0.01).name("Exposure");
     render.add(renderer.uniforms.pixelSize, "value", 1, 16, 0.1).name("Pixel size");
+
+    // Effets de vitesse : zoom blur et speed lines (même centre, réglé dans Zoom blur).
+    const speedVfx = this.addFolder("Speed VFX");
+    const { zoomBlur, speedLines } = renderer;
+
+    const zoom = speedVfx.addFolder("Zoom blur");
+    zoom.add(toggle(zoomBlur.enabled), "enabled").name("Enabled");
+    zoom.add(zoomBlur.strength, "value", 0, 0.6, 0.005).name("Strength");
+    zoom.add(zoomBlur.radius, "value", 0, 0.8, 0.01).name("Sharp radius");
+    zoom.add(zoomBlur.falloff, "value", 0, 1, 0.01).name("Falloff");
+    zoom.add(zoomBlur.center.value, "x", 0, 1, 0.01).name("Center X");
+    zoom.add(zoomBlur.center.value, "y", 0, 1, 0.01).name("Center Y");
+
+    const lines = speedVfx.addFolder("Speed lines");
+    lines.add(toggle(speedLines.enabled), "enabled").name("Enabled");
+    lines.add(speedLines.intensity, "value", 0, 1, 0.01).name("Intensity");
+    lines.add(speedLines.density, "value", 5, 200, 1).name("Density");
+    lines.add(speedLines.thickness, "value", 0, 0.5, 0.005).name("Presence");
+    lines.add(speedLines.length, "value", 0, 10, 0.1).name("Breakup");
+    lines.add(speedLines.speed, "value", 0, 15, 0.1).name("Speed");
+    lines.add(speedLines.radius, "value", 0, 1, 0.01).name("Clear radius");
+    lines.add(speedLines.falloff, "value", 0, 1, 0.01).name("Falloff");
+    lines.addColor(speedLines.color, "value").name("Color");
 
     const bloomControls = this.addFolder("Bloom");
     const { bloomSettings } = renderer;
@@ -115,4 +140,16 @@ export default class Debug {
       setConsoleFunction(null);
     }
   }
+}
+
+/** Case à cocher du debug pour un uniform 0/1 (les uniforms TSL sont des nombres). */
+function toggle(uniformNode) {
+  return {
+    get enabled() {
+      return uniformNode.value > 0;
+    },
+    set enabled(value) {
+      uniformNode.value = value ? 1 : 0;
+    },
+  };
 }

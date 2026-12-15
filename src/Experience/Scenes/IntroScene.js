@@ -23,33 +23,39 @@ import BaseScene from "./BaseScene.js";
 const SANTA_X = 2.4;
 const SANTA_Z = 0;
 const SANTA_SCALE = 1.35; // taille sur le toit, avant le saut
-const IDLE_ANIMATION = "Fist Pump"; // pose d'attente sur le toit
+const IDLE_ANIMATION = "Fist Pump"; // attente sur le toit, face caméra (le fichier n'a pas de clip "idle")
 const TURN_ANIMATION = "turning"; // demi-tour vers la cheminée, joué au clic
 const START_ANIMATION = "Jump Into Chimney"; // saut dans la cheminée (joué une fois)
-const IDLE_ROTATION_Y = -0.3; // orientation pendant la pose d'attente (radians)
-const START_ROTATION_Y = MathUtils.degToRad(-90); // orientation pendant le saut, atteinte pendant le premier fondu
+const START_ROTATION_Y = MathUtils.degToRad(-90); // orientation pendant le saut : face à la cheminée (-X)
 // Repères du saut (visibles seulement en debug) : départ en rouge, arrivée en vert.
 const JUMP_MARKERS = {
   start: { color: 0xff2a2a, position: [0.76, 2.34, 0] }, // sommet du saut
   end: { color: 0x2aff4a, position: [-0.14, -0.31, 0] }, // au fond de la cheminée
 };
 const MARKER_SIZE = 0.12;
-// Timings de la séquence « Start anim », en secondes (réglables dans le debug, dossier Santa).
-// Les moments du saut sont calés sur l'animation "Jump Into Chimney" (comptés depuis son début) :
-// accroupi 0.55-0.8 s, décollage ~0.85 s, sommet ~1.2 s, réception ~1.63 s.
-// "turning" ne pivote pas le personnage : il fait deux pas sur place (0.2-0.8 s et 1.15-1.45 s),
-// c'est la rotation du groupe qui fait le demi-tour pendant ces pas.
+// Séquence « Start anim » : ~2.7 s au total avec les valeurs par défaut (réglables dans le debug).
+// Calée sur les animations du Père Noël :
+// - "turning" ne pivote pas le personnage, il fait deux pas sur place (0.2-0.8 s et 1.15-1.45 s) :
+//   c'est la rotation du groupe qui le tourne vers la cheminée ; on enchaîne après le premier pas ;
+// - "Jump Into Chimney" : accroupi 0.55-0.8 s, décollage ~0.85 s, sommet ~1.2 s, réception ~1.63 s.
+// Les temps ci-dessous sont à vitesse 1 ; `speed` accélère tout (timeline et animations) d'un bloc.
+// Les temps marqués « saut » sont comptés depuis le lancement de "Jump Into Chimney".
+//   0.00  fondu attente -> turning          0.95  fondu turning -> saut (jumpAt)
+//   0.05-0.95  rotation vers la cheminée     1.80  décollage   2.25  sommet (rouge)
+//   2.20 -> arrivée  rétrécissement          arrivée au point vert : calculée (même gravité
+//   qu'à la montée), plus tard si le point vert est plus bas ; il est caché à l'arrivée.
 const SEQUENCE = {
-  fade: 0.35, // durée de chaque fondu entre deux animations
-  rotationStart: 0.1, // début du demi-tour (depuis le clic)
-  rotationDuration: 1.35, // durée du demi-tour, le temps des deux pas de "turning"
-  jumpAt: 1.45, // lancement de "Jump Into Chimney" (depuis le clic), après le second pas
-  takeoff: 0.85, // le Père Noël quitte le toit (depuis le début du saut)
-  apex: 1.25, // il passe par le point rouge, sommet du saut
-  landing: 1.95, // il atteint le point vert, au fond de la cheminée
-  endScale: 0.5, // taille à l'arrivée dans la cheminée (part de SANTA_SCALE)
-  scaleStart: 1.2, // début du rétrécissement (depuis le début du saut), quand il retombe
-  scaleDuration: 0.75, // durée du rétrécissement
+  speed: 1.2, // accélère toute la séquence (1 : vitesse des animations Blender)
+  fade: 0.3, // fondu attente -> turning
+  jumpFade: 0.3, // fondu turning -> saut
+  rotationStart: 0.05, // début de la rotation vers la cheminée (depuis le clic)
+  rotationDuration: 0.9, // durée de la rotation, le temps du premier pas de "turning"
+  jumpAt: 0.95, // lancement de "Jump Into Chimney" (depuis le clic), après le premier pas
+  takeoff: 0.85, // saut : il quitte le toit
+  apex: 1.3, // saut : il passe par le point rouge, sommet de la trajectoire
+  stretch: 0.08, // étirement vertical au décollage (0 : aucun)
+  endScale: 0.5, // taille finale dans la cheminée (part de SANTA_SCALE)
+  scaleStart: 1.25, // saut : début du rétrécissement (il finit à l'arrivée au point vert)
 };
 
 const BOTTLES = [
@@ -84,15 +90,18 @@ export default class IntroScene extends BaseScene {
     const { root } = this.santa;
     root.position.set(SANTA_X, 0, SANTA_Z);
     root.scale.setScalar(SANTA_SCALE);
-    root.rotation.y = IDLE_ROTATION_Y;
+    // Face caméra : le modèle regarde +Z, on l'oriente vers la position de la caméra de l'intro.
+    const [cameraX, , cameraZ] = this.cameraPosition;
+    this.idleRotationY = Math.atan2(cameraX - SANTA_X, cameraZ - SANTA_Z);
+    root.rotation.y = this.idleRotationY;
     this.santa.update(0);
 
     roof.updateMatrixWorld(true);
     const pose = new Box3().setFromObject(root, true);
     root.position.y = snowHeightAt(roof, root.position.x, root.position.z) - pose.min.y - 0.045;
-    root.rotation.x = 0.1;
     this.santaHome = root.position.clone(); // point de départ, pour rejouer la séquence
     this.sequence = { ...SEQUENCE };
+    this.shadowStrength = this.santaShadow.strength.value; // rétablie à chaque relance
     this.addBottles(roof, items.get("bottle")?.scene);
     this.addJumpMarkers();
   }
@@ -133,28 +142,33 @@ export default class IntroScene extends BaseScene {
   }
 
   /**
-   * Séquence d'entrée dans la cheminée, en timeline gsap (voir SEQUENCE) :
-   * - demi-tour : "turning" en fondu, le groupe pivote vers START_ROTATION_Y pendant les pas ;
-   * - saut : "Jump Into Chimney" en fondu ; le déplacement ne démarre qu'au décollage
+   * Entrée dans la cheminée, en timeline gsap (voir SEQUENCE) :
+   * - il se tourne vers la cheminée pendant les deux pas de "turning" (sine.inOut) ;
+   * - "Jump Into Chimney" démarre juste après ; le déplacement n'attend que le décollage
    *   de l'animation, pour que les pieds ne glissent pas pendant l'appel ;
-   * - vertical : trajectoire en cloche, ralentit en montant vers le point rouge
-   *   (power2.out) puis accélère en tombant vers le point vert (power2.in) ;
-   * - horizontal : suit la courbe toit -> rouge -> vert sans à-coup, en passant
-   *   par le rouge au sommet ;
-   * - rétrécissement pendant la chute dans la cheminée.
+   * - au décollage, léger étirement vertical qui se relâche jusqu'au sommet ;
+   * - vertical en cloche : ralentit en montant vers le point rouge (power2.out),
+   *   accélère en tombant vers le point vert (power2.in) ;
+   * - horizontal : suit la courbe toit -> rouge -> vert sans à-coup ;
+   * - l'ombre sur la neige s'efface quand il s'élève ;
+   * - il rétrécit à l'entrée dans la cheminée, puis est caché à la fin.
    * Chaque clic repart de la pose d'attente et relit les réglages et les repères.
    */
   startAnimation() {
     this.timeline?.kill();
-    const { santa, sequence: timing } = this;
-    const { root } = santa;
+    const { santa, sequence: timing, santaShadow: shadow } = this;
+    const { root, model } = santa;
     const { start: apexPoint, end: landingPoint } = this.markers;
 
-    // Retour à la pose d'attente.
+    // Retour à l'attente, face caméra.
+    santa.mixer.timeScale = timing.speed; // animations et timeline à la même vitesse
     santa.play(IDLE_ANIMATION, 0);
+    root.visible = true;
     root.position.copy(this.santaHome);
-    root.rotation.y = IDLE_ROTATION_Y;
+    root.rotation.y = this.idleRotationY;
     root.scale.setScalar(SANTA_SCALE);
+    model.scale.setScalar(1);
+    shadow.strength.value = this.shadowStrength;
 
     // Trajet horizontal : courbe lisse qui passe par le point rouge (milieu de la courbe).
     const path = new CatmullRomCurve3(
@@ -173,21 +187,29 @@ export default class IntroScene extends BaseScene {
     const jumpAt = timing.jumpAt;
     const takeoff = jumpAt + timing.takeoff;
     const apex = jumpAt + Math.max(timing.apex, timing.takeoff + 0.01);
-    const landing = jumpAt + Math.max(timing.landing, timing.apex + 0.01);
     const rise = apex - takeoff;
-    const fall = landing - apex;
+    // Même gravité à la descente qu'à la montée : la durée de chute dépend de sa hauteur.
+    const fall = fallDuration(this.santaHome.y, apexPoint.position.y, landingPoint.position.y, rise);
+    const landing = apex + fall;
+    const scaleStart = Math.min(jumpAt + timing.scaleStart, landing - 0.05);
+    const end = landing;
+    // Étirement : allongé en hauteur, un peu affiné, volume à peu près conservé.
+    const stretched = { x: 1 - timing.stretch / 2, y: 1 + timing.stretch, z: 1 - timing.stretch / 2 };
 
     this.timeline = gsap
       .timeline()
-      // Demi-tour
+      // Il se tourne vers la cheminée.
       .call(() => santa.play(TURN_ANIMATION, timing.fade, { once: true }), null, 0)
       .to(
         root.rotation,
         { y: START_ROTATION_Y, duration: timing.rotationDuration, ease: "sine.inOut" },
         timing.rotationStart,
       )
-      // Saut
-      .call(() => santa.play(START_ANIMATION, timing.fade, { once: true }), null, jumpAt)
+      // Il saute.
+      .call(() => santa.play(START_ANIMATION, timing.jumpFade, { once: true }), null, jumpAt)
+      .to(model.scale, { ...stretched, duration: 0.18, ease: "power2.out" }, takeoff - 0.08)
+      .to(model.scale, { x: 1, y: 1, z: 1, duration: rise, ease: "sine.inOut" }, takeoff + 0.1)
+      .to(shadow.strength, { value: 0, duration: rise, ease: "power1.out" }, takeoff)
       .to(root.position, { y: apexPoint.position.y, duration: rise, ease: "power2.out" }, takeoff)
       .to(root.position, { y: landingPoint.position.y, duration: fall, ease: "power2.in" }, apex)
       .to(
@@ -195,18 +217,20 @@ export default class IntroScene extends BaseScene {
         { u: 1, duration: rise + fall, ease: apexEase(rise / (rise + fall)), onUpdate: moveHorizontal },
         takeoff,
       )
-      // Rétrécissement dans la cheminée
+      // Il rétrécit pour entrer dans la cheminée, puis disparaît.
       .to(
         root.scale,
         {
           x: timing.endScale,
           y: timing.endScale,
           z: timing.endScale,
-          duration: timing.scaleDuration,
-          ease: "power1.in",
+          duration: landing - scaleStart,
+          ease: "power2.inOut",
         },
-        jumpAt + timing.scaleStart,
-      );
+        scaleStart,
+      )
+      .call(() => (root.visible = false), null, end)
+      .timeScale(timing.speed);
   }
 
   setDebug(debug) {
@@ -215,17 +239,24 @@ export default class IntroScene extends BaseScene {
     folder.add({ start: () => this.startAnimation() }, "start").name("Start anim");
     // Timings de la séquence (secondes), pris en compte au prochain « Start anim ».
     const timing = this.sequence;
-    folder.add(timing, "fade", 0, 2, 0.01).name("Fade duration");
+    folder.add(timing, "speed", 0.25, 3, 0.05).name("Sequence speed");
+    folder.add(timing, "fade", 0, 2, 0.01).name("Fade idle → turn");
+    folder.add(timing, "jumpFade", 0, 2, 0.01).name("Fade turn → jump");
     folder.add(timing, "rotationStart", 0, 3, 0.01).name("Turn start");
     folder.add(timing, "rotationDuration", 0.05, 3, 0.01).name("Turn duration");
     folder.add(timing, "jumpAt", 0, 3, 0.01).name("Jump anim at");
     folder.add(timing, "takeoff", 0, 2.17, 0.01).name("Takeoff");
     folder.add(timing, "apex", 0, 3, 0.01).name("Apex (red)");
-    folder.add(timing, "landing", 0, 4, 0.01).name("Landing (green)");
+    folder.add(timing, "stretch", 0, 0.3, 0.01).name("Takeoff stretch");
     folder.add(timing, "endScale", 0.05, 3, 0.01).name("End scale");
     folder.add(timing, "scaleStart", 0, 3, 0.01).name("Scale start");
-    folder.add(timing, "scaleDuration", 0.05, 3, 0.01).name("Scale duration");
-    const logTiming = () => console.log("Santa sequence", { ...timing });
+    const logTiming = () => {
+      const { start, end } = this.markers;
+      const rise = Math.max(timing.apex - timing.takeoff, 0.01);
+      const fall = fallDuration(this.santaHome.y, start.position.y, end.position.y, rise);
+      const total = timing.jumpAt + timing.takeoff + rise + fall;
+      console.log("Santa sequence", { ...timing }, `durée totale : ${(total / timing.speed).toFixed(2)} s`);
+    };
     folder.add({ logTiming }, "logTiming").name("Log timings");
     this.santa.setDebug(folder);
 
@@ -238,7 +269,10 @@ export default class IntroScene extends BaseScene {
     shadowFolder.add(shadow.outer, "value", 0.01, 3, 0.01).name("Outer radius");
     shadowFolder.add(shadow.stretch.value, "x", 0.2, 4, 0.01).name("Squash X");
     shadowFolder.add(shadow.stretch.value, "y", 0.2, 4, 0.01).name("Squash Z");
-    shadowFolder.add(shadow.strength, "value", 0, 1, 0.01).name("Strength");
+    shadowFolder
+      .add(shadow.strength, "value", 0, 1, 0.01)
+      .name("Strength")
+      .onChange((value) => (this.shadowStrength = value));
     const logShadow = () =>
       console.log("Santa shadow", {
         center: shadow.center.value.toArray(),
@@ -266,7 +300,7 @@ export default class IntroScene extends BaseScene {
       ["End (green)", end],
     ]) {
       for (const axis of ["x", "y", "z"]) {
-        jump.add(marker.position, axis, -4, 4, 0.01).name(`${label} ${axis.toUpperCase()}`);
+        jump.add(marker.position, axis, -10, 10, 0.01).name(`${label} ${axis.toUpperCase()}`);
       }
     }
     // Pour recopier les valeurs trouvées dans JUMP_MARKERS.
@@ -315,4 +349,14 @@ function apexEase(apexRatio) {
   const b = MathUtils.clamp((0.5 - s) / (s * s - s), -1, 1);
   const a = 1 - b;
   return (t) => a * t + b * t * t;
+}
+
+/**
+ * Durée de la chute du sommet au point d'arrivée, avec la même gravité qu'à la montée
+ * (montée de `rise` secondes du toit au sommet) : t = rise · √(hauteur de chute / hauteur de montée).
+ */
+function fallDuration(startY, apexY, landingY, rise) {
+  const up = Math.max(apexY - startY, 0.05);
+  const down = Math.max(apexY - landingY, 0.05);
+  return rise * Math.sqrt(down / up);
 }

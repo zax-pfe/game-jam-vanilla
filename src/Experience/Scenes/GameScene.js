@@ -11,7 +11,13 @@ import Santa from "../World/Santa.js";
 import { applyCurve } from "../Rendering/WorldCurve.js";
 import { applyFade } from "../Rendering/DistanceFade.js";
 
-import { OBSTACLE_THICKNESS, PLAYER_MAX_SCALE, PLAYER_MIN_SCALE, PLAYER_ROLL_LIMIT } from "../Game/config.js";
+import {
+  OBSTACLE_EFFECTS,
+  OBSTACLE_THICKNESS,
+  PLAYER_MAX_SCALE,
+  PLAYER_MIN_SCALE,
+  PLAYER_ROLL_LIMIT,
+} from "../Game/config.js";
 
 /** Courbure + fondu de distance : à appeler sur tout objet ajouté à la scène. */
 function applyWorldEffects(object, vents) {
@@ -32,6 +38,14 @@ export default class GameScene extends BaseScene {
     this.environment = new Environment(this.instance, this.chimney);
     this.smoke = new ChimneySmoke(this.instance, this.chimney);
     this.elapsed = 0; // temps passé dans la scène (animation de la fumée)
+    // Ralenti pendant la traversée d'un mur (réglable dans le debug).
+    this.slowMotion = {
+      enabled: OBSTACLE_EFFECTS.slowMotion,
+      factor: OBSTACLE_EFFECTS.slowFactor,
+      range: OBSTACLE_EFFECTS.slowRange,
+      core: OBSTACLE_EFFECTS.slowCore,
+    };
+    this.timeScale = 1;
   }
 
   async load(items) {
@@ -69,7 +83,10 @@ export default class GameScene extends BaseScene {
     }
   }
 
-  update(delta) {
+  update(realDelta) {
+    // Tout le jeu avance au rythme du ralenti : défilement, obstacles, animations.
+    this.timeScale = this.computeTimeScale();
+    const delta = realDelta * this.timeScale;
     this.elapsed += delta;
     this.chimney.update(delta);
     const distance = this.chimney.scroll.value;
@@ -82,6 +99,23 @@ export default class GameScene extends BaseScene {
     this.decorations.updateLights(this.camera.instance);
     this.santa.update(delta);
     this.updatePassageDebug?.();
+  }
+
+  /**
+   * Vitesse du temps : 1 loin des murs, `factor` au cœur de la traversée.
+   * Calculée d'après la position du mur le plus proche du Père Noël : le ralenti
+   * s'installe et se relâche en douceur, sans saut de vitesse.
+   */
+  computeTimeScale() {
+    const { enabled, factor, range, core } = this.slowMotion;
+    if (!enabled || !this.obstacles) return 1;
+    const santaZ = this.santa.root.position.z;
+    let nearest = Infinity;
+    for (const { mesh } of this.obstacles.walls) {
+      if (mesh.visible) nearest = Math.min(nearest, Math.abs(mesh.position.z - santaZ));
+    }
+    const slow = 1 - MathUtils.smoothstep(nearest, Math.min(core, range - 0.01), range);
+    return MathUtils.lerp(1, factor, slow);
   }
 
   updatePassageCamera() {
@@ -109,6 +143,17 @@ export default class GameScene extends BaseScene {
 
     this.santa.setDebug(this.addDebugFolder(debug, "Santa"));
     this.setPassageDebug(this.addDebugFolder(debug, "Passage"));
+
+    const effects = this.addDebugFolder(debug, "Obstacle effects");
+    const { fadeOut } = this.obstacles;
+    effects.add(fadeOut, "enabled").name("Wall fade out");
+    effects.add(fadeOut, "start", 0, 15, 0.1).name("Fade out start (m)");
+    effects.add(fadeOut, "end", 0, 15, 0.1).name("Fade out end (m)");
+    const slow = this.slowMotion;
+    effects.add(slow, "enabled").name("Slow motion");
+    effects.add(slow, "factor", 0.05, 1, 0.01).name("Slow factor");
+    effects.add(slow, "range", 0.2, 10, 0.1).name("Slow range (m)");
+    effects.add(slow, "core", 0, 5, 0.05).name("Full slow range (m)");
 
     const cross = this.addDebugFolder(debug, "X cross light");
     const { yellowColor, blueColor, yellowIntensity, blueIntensity } = this.obstacles.crossLights;

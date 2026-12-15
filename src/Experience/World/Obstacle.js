@@ -6,6 +6,7 @@ import {
   color, materialOpacity, mx_noise_float, positionGeometry, positionView, reference, smoothstep, uniform, uv, vec2,
 } from "three/tsl";
 import {
+  OBSTACLE_EFFECTS,
   OBSTACLE_SPACING,
   OBSTACLE_THICKNESS,
   PLAYER_MAX_SCALE,
@@ -75,6 +76,12 @@ export default class Obstacles {
         this.decorations?.mountOnObstacle(wall, chimney.width, chimney.height, OBSTACLE_THICKNESS);
         return wall;
       });
+    // Fondu de sortie à l'approche de la caméra (réglable dans le debug).
+    this.fadeOut = {
+      enabled: OBSTACLE_EFFECTS.fadeOut,
+      start: OBSTACLE_EFFECTS.fadeOutStart,
+      end: OBSTACLE_EFFECTS.fadeOutEnd,
+    };
     this.fallRotation = new Quaternion().setFromEuler(fallRotation);
     this.active = undefined;
     this.rotationTarget = null;
@@ -159,9 +166,10 @@ export default class Obstacles {
         if (result) grade = result;
       }
       wall.mesh.position.z = wall.startZ + scroll;
-      const opacity = MathUtils.smoothstep(
+      const reveal = MathUtils.smoothstep(
         wall.mesh.position.z, this.revealZ.value, this.revealZ.value + REVEAL_LENGTH,
       );
+      const opacity = reveal * this.fadeOutOpacity(cameraZ - wall.mesh.position.z);
       wall.mesh.visible = opacity > 0;
       this.updateReveal(wall, opacity);
 
@@ -184,6 +192,13 @@ export default class Obstacles {
       }
     }
     return grade;
+  }
+
+  /** Opacité du fondu de sortie selon la distance mur -> caméra (1 : opaque). */
+  fadeOutOpacity(distanceToCamera) {
+    const { enabled, start, end } = this.fadeOut;
+    if (!enabled) return 1;
+    return MathUtils.smoothstep(distanceToCamera, Math.min(end, start - 0.01), start);
   }
 
   gradeCrossing(wall, previousZ, z, roll) {
