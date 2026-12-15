@@ -3,11 +3,9 @@ import {
   color,
   materialColor,
   materialEmissive,
-  materialOpacity,
   mix,
   normalGeometry,
   positionGeometry,
-  positionWorld,
   reference,
   smoothstep,
 } from "three/tsl";
@@ -113,7 +111,6 @@ export default class Decorations {
     this.obstacleRevealZ = revealZ;
     this.obstacleRevealLength = revealLength;
     this.obstacleGarland = this.garland.clone(true);
-    const appearance = smoothstep(revealZ, revealZ.add(revealLength), positionWorld.z);
     const materials = new Map();
     this.obstacleGarland.traverse((mesh) => {
       if (!mesh.material) return;
@@ -121,8 +118,6 @@ export default class Decorations {
       if (!materials.has(original)) {
         const material = original.clone();
         material.emissiveNode = original.emissiveNode;
-        material.opacityNode = materialOpacity.mul(appearance);
-        material.alphaHash = true;
         materials.set(original, material);
       }
       mesh.material = materials.get(original);

@@ -63,6 +63,7 @@ export default class SceneManager {
     this.current = next;
     this.camera.setPosition(next.cameraPosition, next.cameraTarget);
     this.renderer.setScene(next.instance, this.camera.instance);
+    this.debug.updateBloomControls(this.renderer.bloomSettings);
     this.menu.setOpen(name === "intro");
     if (this.debug.axes) next.instance.add(this.debug.axes); // le déplace hors de l'ancienne scène
 

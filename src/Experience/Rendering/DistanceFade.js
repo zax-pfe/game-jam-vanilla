@@ -10,12 +10,12 @@ import { Fn, If, color, float, mix, output, positionView, select, smoothstep, st
  * le fondu suit donc ce que voit le joueur.
  */
 export const fade = {
-  color: uniform(new Color("#ea591a")),
-  near: uniform(31.5),
-  far: uniform(49.8),
+  color: uniform(new Color("#9a6f47")),
+  near: uniform(38.2),
+  far: uniform(60),
 };
 
-const warmHaze = color("#75442d");
+const warmHaze = color("#321d1c");
 
 const nonZero = Fn(([value]) => value.abs().max(0.0001).mul(select(value.lessThan(0), -1, 1)));
 

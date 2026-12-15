@@ -7,6 +7,7 @@ import {
   Matrix3,
   Mesh,
   MeshBasicNodeMaterial,
+  PointLight,
   SpotLight,
   Vector2,
   Vector3,
@@ -15,6 +16,11 @@ import { color, lights, mix, positionGeometry, smoothstep, uniform, vec2 } from 
 import { fade } from "../Rendering/DistanceFade.js";
 import { bendViewPosition } from "../Rendering/WorldCurve.js";
 
+import { OBSTACLE_SPACING, OBSTACLE_THICKNESS } from "../Game/config.js";
+
+const LIGHT_LOOP = 2 * OBSTACLE_SPACING;
+const RECYCLE_Z = 18;
+const WALL_MARGIN = 0.25;
 const VENT_NEAR_Z = 9;
 const VENT_SPACING = 34;
 const VENT_DEPTH = 0.24;
@@ -24,7 +30,14 @@ const HALF_LENGTH = 0.2;
 export default class Environment {
   constructor(scene, chimney) {
     scene.background = fade.color.value;
-    this.ambient = new AmbientLight("#866b65", 1.19);
+    this.ambient = new AmbientLight("#c6bed2", 2.8);
+    this.tunnelLights = [
+      createTunnelLight("#ff9b67", 90, -1.85, -1, -6),
+      createTunnelLight("#ff8249", 116, 1.7, -1.05, -16),
+    ];
+    this.coolFill = new PointLight("#a7a9e3", 44, 8);
+    this.coolFill.position.set(1.9, 1.25, 3.2);
+    scene.add(this.coolFill, ...this.tunnelLights.map(({ light }) => light));
     this.santaFill = new SpotLight("#fff1df", 90, 6, 0.5, 0.8);
     this.santaFill.position.set(-1.1, 1.15, 3.25);
     this.santaRim = new SpotLight("#9bbdff", 55, 4.8, 0.58, 0.75);
@@ -32,7 +45,7 @@ export default class Environment {
     this.santaFill.visible = false;
     this.santaRim.visible = false;
 
-    this.fireIntensity = 59;
+    this.fireIntensity = 5;
     this.ventFogIntensity = 0.02;
     this.beamAngle = 75;
     this.ventColor = new Color("#ff9b51");
@@ -96,6 +109,13 @@ export default class Environment {
 
   update(scroll, elapsed, camera) {
     camera.updateWorldMatrix(true, false);
+    for (const { light, origin } of this.tunnelLights) {
+      const travel = origin.z + scroll;
+      const z = RECYCLE_Z - MathUtils.euclideanModulo(RECYCLE_Z - travel, LIGHT_LOOP);
+      const position = light.position.set(origin.x, origin.y, z);
+      bendViewPosition(position.applyMatrix4(camera.matrixWorldInverse));
+      position.applyMatrix4(camera.matrixWorld);
+    }
     // L'angle correspond à l'ouverture totale suivant le côté le plus long de la brique.
     const spread = Math.tan(MathUtils.degToRad(this.beamAngle / 2)) / HALF_HEIGHT;
     this.beam.spread.value = spread;
@@ -164,6 +184,12 @@ export default class Environment {
       emission.value = flicker * visible;
     }
   }
+}
+
+function createTunnelLight(color, intensity, x, y, z) {
+  const phase = MathUtils.euclideanModulo(z, OBSTACLE_SPACING);
+  const reach = Math.min(11, Math.min(phase, OBSTACLE_SPACING - phase) - OBSTACLE_THICKNESS / 2 - WALL_MARGIN);
+  return { light: new PointLight(color, intensity, reach), origin: new Vector3(x, y, z) };
 }
 
 function createRecess() {

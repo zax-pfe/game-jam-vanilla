@@ -55,6 +55,7 @@ export default class GameScene extends BaseScene {
     // Les décors sont clonés au fil du défilement : on traite aussi les modèles sources.
     for (const model of Object.values(this.decorations.models).flat()) applyWorldEffects(model, vents);
     if (this.decorations.obstacleGarland) applyWorldEffects(this.decorations.obstacleGarland, vents);
+    this.obstacles.prepareReveal();
     if (this.canvas) {
       this.mouse = new MouseController(this.canvas, (x, y) => {
         this.santaRoll.rotation.z = MathUtils.lerp(PLAYER_ROLL_LIMIT, -PLAYER_ROLL_LIMIT, x);
@@ -108,6 +109,13 @@ export default class GameScene extends BaseScene {
     this.santa.setDebug(this.addDebugFolder(debug, "Santa"));
     this.setPassageDebug(this.addDebugFolder(debug, "Passage"));
 
+    const cross = this.addDebugFolder(debug, "X cross light");
+    const { yellowColor, blueColor, yellowIntensity, blueIntensity } = this.obstacles.crossLights;
+    cross.add(yellowIntensity, "value", 0, 3, 0.05).name("Yellow intensity");
+    cross.addColor(yellowColor, "value").name("Yellow color");
+    cross.add(blueIntensity, "value", 0, 3, 0.05).name("Blue intensity");
+    cross.addColor(blueColor, "value").name("Blue color");
+
     const beams = this.addDebugFolder(debug, "Light beams");
     beams.add(environment, "beamAngle", 15, 75, 1).name("Beam angle (°)");
     beams.add(environment.beam.length, "value", 1, 9, 0.1).name("Beam length");
@@ -123,6 +131,10 @@ export default class GameScene extends BaseScene {
     const sceneLights = this.addDebugFolder(debug, "Scene lights");
     sceneLights.add(environment.ambient, "intensity", 0, 5, 0.01).name("Ambient");
     sceneLights.addColor(environment.ambient, "color").name("Ambient color");
+    const [nearGlow, deepGlow] = environment.tunnelLights.map(({ light }) => light);
+    sceneLights.add(nearGlow, "intensity", 0, 160, 1).name("Near glow");
+    sceneLights.add(deepGlow, "intensity", 0, 160, 1).name("Deep glow");
+    sceneLights.add(environment.coolFill, "intensity", 0, 120, 1).name("Cool fill");
     sceneLights.add(environment.santaFill, "intensity", 0, 160, 1).name("Santa key");
     sceneLights.addColor(environment.santaFill, "color").name("Key color");
     sceneLights.add(environment.santaRim, "intensity", 0, 120, 1).name("Santa rim");
@@ -163,6 +175,7 @@ export default class GameScene extends BaseScene {
     this.hud?.clearPassage();
     this.mouse?.destroy();
     this.santa?.destroy();
+    this.obstacles?.destroy();
     this.decorations?.destroy();
     this.smoke.destroy();
     this.chimney.destroy();

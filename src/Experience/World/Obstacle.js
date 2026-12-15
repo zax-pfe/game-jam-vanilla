@@ -1,5 +1,10 @@
-import { ExtrudeGeometry, Group, MathUtils, Mesh, MeshStandardNodeMaterial, Path, Quaternion, Shape, ShapeUtils, Euler, Vector2 } from "three/webgpu";
-import { color, mx_noise_float, positionGeometry, positionWorld, smoothstep, uniform } from "three/tsl";
+import {
+  AdditiveBlending, Color, Euler, ExtrudeGeometry, Group, MathUtils, Mesh, MeshBasicNodeMaterial,
+  MeshStandardNodeMaterial, Path, Quaternion, Shape, ShapeGeometry, ShapeUtils, Vector2,
+} from "three/webgpu";
+import {
+  color, materialOpacity, mx_noise_float, positionGeometry, positionView, reference, smoothstep, uniform, uv, vec2,
+} from "three/tsl";
 import {
   OBSTACLE_SPACING,
   OBSTACLE_THICKNESS,
@@ -27,25 +32,40 @@ export default class Obstacles {
     this.root.name = "Pose Obstacles";
     scene.add(this.root);
 
-    const appearance = smoothstep(this.revealZ, this.revealZ.add(REVEAL_LENGTH), positionWorld.z);
     this.decorations?.setupObstacleGarlands(this.revealZ, REVEAL_LENGTH);
-    this.brick = new MeshStandardNodeMaterial({ color: 0x51332e, roughness: 0.9, alphaHash: true });
-    const edge = new MeshStandardNodeMaterial({ color: 0x43302c, roughness: 1, alphaHash: true });
-    this.brick.opacityNode = appearance;
-    edge.opacityNode = appearance;
+    this.brick = new MeshStandardNodeMaterial({ color: 0x51332e, roughness: 0.9 });
+    const edge = new MeshStandardNodeMaterial({ color: 0x43302c, roughness: 1 });
     edge.colorNode = color(0x513832).mul(mx_noise_float(positionGeometry.mul(28)).mul(0.35).add(0.75));
 
+    const interior = positionGeometry.x.abs().lessThan(chimney.width / 2 - 0.05)
+      .and(positionGeometry.y.abs().lessThan(chimney.height / 2 - 0.05));
+    this.crossLights = {
+      yellowColor: uniform(new Color("#ffc16a")),
+      blueColor: uniform(new Color("#b7dcff")),
+      yellowIntensity: uniform(1),
+      blueIntensity: uniform(1),
+    };
+    const crossedLight = crossedOpeningLight(this.crossLights);
+    edge.emissiveNode = crossedLight.mul(interior.select(1.7, 0));
+
+    const glowMaterial = createGlowMaterial(crossedLight);
     this.walls = poses
       .filter(({ clip }) => santa.actions.has(clip))
       .map((pose, index) => {
-        const { geometry, ...opening } = createWall(chimney.width, chimney.height, pose.contour);
+        const { geometry, glowGeometry, ...opening } = createWall(chimney.width, chimney.height, pose.contour);
         const mesh = new Mesh(geometry, [this.brick, edge]);
+        const glow = new Mesh(glowGeometry, glowMaterial);
+        glow.name = "Warm light behind opening";
+        glow.position.z = -HALF_THICKNESS - 0.16;
+        glow.renderOrder = -1;
+        mesh.add(glow);
         mesh.name = `Obstacle ${pose.clip}`;
         this.root.add(mesh);
         const wall = {
           mesh,
           clip: pose.clip,
           contour: pose.contour,
+          glow,
           cheater: cheaterData.poses[pose.clip],
           ...opening,
           passage: {},
@@ -64,10 +84,51 @@ export default class Obstacles {
 
   async loadMaterial(resources) {
     try {
-      await loadChimneyBrickTextures(this.brick, resources);
+      await loadChimneyBrickTextures(this.brick, resources, { weathered: true });
     } catch (error) {
       console.warn("Impossible de charger les textures des obstacles.", error);
     }
+  }
+
+  prepareReveal() {
+    this.revealMaterials = new Map();
+    this.opaqueMaterials = new Map();
+    this.revealOpacity = reference("userData.revealOpacity", "float");
+  }
+
+  updateReveal(wall, opacity) {
+    if (!this.revealMaterials) return;
+    const revealing = opacity > 0 && opacity < 1;
+    if (!revealing && !wall.revealing) return;
+
+    wall.mesh.traverse((mesh) => {
+      if (!mesh.isMesh) return;
+      if (revealing) mesh.userData.revealOpacity = opacity;
+      if (revealing === wall.revealing) return;
+      const swap = (material) => revealing
+        ? this.getRevealMaterial(material)
+        : this.opaqueMaterials.get(material);
+      mesh.material = Array.isArray(mesh.material) ? mesh.material.map(swap) : swap(mesh.material);
+    });
+    wall.revealing = revealing;
+  }
+
+  getRevealMaterial(material) {
+    if (!this.revealMaterials.has(material)) {
+      const fading = material.clone();
+      fading.transparent = true;
+      fading.depthWrite = false;
+      fading.opacityNode = (material.opacityNode ?? materialOpacity).mul(this.revealOpacity);
+      this.revealMaterials.set(material, fading);
+      this.opaqueMaterials.set(fading, material);
+    }
+    return this.revealMaterials.get(material);
+  }
+
+  destroy() {
+    if (!this.revealMaterials) return;
+    for (const wall of this.walls) this.updateReveal(wall, 1);
+    for (const material of this.revealMaterials.values()) material.dispose();
   }
 
   update(scroll, delta, roll) {
@@ -86,9 +147,11 @@ export default class Obstacles {
       const z = wall.startZ + scroll;
       if (z > recycleZ) {
         wall.startZ -= Math.ceil((z - recycleZ) / loop) * loop;
-        const { geometry, ...opening } = createWall(this.chimney.width, this.chimney.height, wall.contour);
+        const { geometry, glowGeometry, ...opening } = createWall(this.chimney.width, this.chimney.height, wall.contour);
         wall.mesh.geometry.dispose();
         wall.mesh.geometry = geometry;
+        wall.glow.geometry.dispose();
+        wall.glow.geometry = glowGeometry;
         Object.assign(wall, opening);
         wall.passage = {};
         this.decorations?.mountOnObstacle(wall, this.chimney.width, this.chimney.height, OBSTACLE_THICKNESS);
@@ -97,7 +160,11 @@ export default class Obstacles {
         if (result) grade = result;
       }
       wall.mesh.position.z = wall.startZ + scroll;
-      wall.mesh.visible = wall.mesh.position.z + OBSTACLE_THICKNESS / 2 >= this.revealZ.value;
+      const opacity = MathUtils.smoothstep(
+        wall.mesh.position.z, this.revealZ.value, this.revealZ.value + REVEAL_LENGTH,
+      );
+      wall.mesh.visible = opacity > 0;
+      this.updateReveal(wall, opacity);
 
       if (wall.mesh.position.z <= passageZ && (!active || wall.mesh.position.z > active.mesh.position.z)) {
         active = wall;
@@ -147,6 +214,39 @@ export default class Obstacles {
   }
 }
 
+function crossedOpeningLight({ yellowColor, blueColor, yellowIntensity, blueIntensity }) {
+  const x = positionGeometry.x.mul(0.82);
+  const y = positionGeometry.y;
+  const yellow = smoothstep(0.05, 0.85, y.sub(x).abs()).oneMinus();
+  const blue = smoothstep(0.05, 0.85, y.add(x).abs()).oneMinus();
+  return yellowColor.mul(yellow).mul(yellowIntensity).add(blueColor.mul(blue).mul(blueIntensity));
+}
+
+function createGlowMaterial(crossedLight) {
+  const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending });
+  material.colorNode = color("#d78640").add(crossedLight.mul(0.23));
+  const radius = uv().sub(vec2(0.48, 0.55)).mul(vec2(1.05, 0.95)).length();
+  const halo = smoothstep(0.07, 0.68, radius).oneMinus();
+  const approach = smoothstep(2.5, 7, positionView.z.negate());
+  const density = mx_noise_float(uv().mul(vec2(3.2, 4.5))).mul(0.15).add(0.42);
+  material.opacityNode = halo.mul(approach).mul(density);
+  return material;
+}
+
+function createGlowGeometry(vertices) {
+  const geometry = new ShapeGeometry(new Shape(vertices));
+  geometry.computeBoundingBox();
+  const { min, max } = geometry.boundingBox;
+  const uvs = geometry.getAttribute("uv");
+  for (let index = 0; index < uvs.count; index++) {
+    uvs.setXY(index,
+      MathUtils.inverseLerp(min.x, max.x, uvs.getX(index)),
+      MathUtils.inverseLerp(min.y, max.y, uvs.getY(index)),
+    );
+  }
+  return geometry;
+}
+
 function createWall(width, height, contour) {
   const angle = MathUtils.randFloat(-PLAYER_ROLL_LIMIT, PLAYER_ROLL_LIMIT);
   const cos = Math.cos(angle);
@@ -173,16 +273,17 @@ function createWall(width, height, contour) {
   for (const point of points.slice(1)) opening.lineTo(...point);
   opening.closePath();
   wall.holes.push(opening);
+  const vertices = points.map(([x, y]) => new Vector2(x, y));
 
   const geometry = new ExtrudeGeometry(wall, { depth: OBSTACLE_THICKNESS, bevelEnabled: false });
   geometry.translate(0, 0, -OBSTACLE_THICKNESS / 2);
   const minY = Math.min(...points.map(([, y]) => y));
   const maxY = Math.max(...points.map(([, y]) => y));
-  return { geometry, angle, scale, minY, maxY, center: openingCenter(points) };
+  const glowGeometry = createGlowGeometry(vertices);
+  return { geometry, glowGeometry, angle, scale, minY, maxY, center: openingCenter(vertices) };
 }
 
-function openingCenter(points) {
-  const vertices = points.map(([x, y]) => new Vector2(x, y));
+function openingCenter(vertices) {
   const triangles = ShapeUtils.triangulateShape(vertices, []);
   const center = new Vector2();
   let bestRadius = 0;

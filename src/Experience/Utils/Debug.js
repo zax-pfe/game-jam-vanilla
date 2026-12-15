@@ -71,6 +71,25 @@ export default class Debug {
     const render = this.addFolder("Renderer");
     render.add(renderer.instance, "toneMappingExposure", 0, 3, 0.01).name("Exposure");
     render.add(renderer.uniforms.pixelSize, "value", 1, 16, 0.1).name("Pixel size");
+
+    const bloomControls = this.addFolder("Bloom");
+    const { bloomSettings } = renderer;
+    this.bloomEditors = {
+      enabled: bloomControls.add(bloomSettings, "enabled").name("Enabled"),
+      strength: bloomControls.add(bloomSettings, "strength", 0, 2, 0.01).name("Strength"),
+      radius: bloomControls.add(bloomSettings, "radius", 0, 1, 0.01).name("Radius"),
+      threshold: bloomControls.add(bloomSettings, "threshold", 0, 3, 0.05).name("Threshold"),
+      resolution: bloomControls.add(bloomSettings, "resolution", 0.25, 1, 0.25).name("Resolution scale"),
+    };
+    for (const editor of Object.values(this.bloomEditors)) {
+      editor.onChange(() => renderer.applyBloomSettings());
+    }
+  }
+
+  updateBloomControls(settings) {
+    for (const [key, editor] of Object.entries(this.bloomEditors ?? {})) {
+      if (editor.getValue() !== settings[key]) editor.setValue(settings[key]);
+    }
   }
 
   addFolder(name) {

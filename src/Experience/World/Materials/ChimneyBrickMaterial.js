@@ -29,8 +29,8 @@ import {
 const BRICK_SCALE = 1.8;
 const TILE_WIDTH = 3.8;
 const TILE_HEIGHT = 3.72;
-const PARALLAX_DEPTH = 0.052;
-const PARALLAX_STEPS = 12;
+const PARALLAX_DEPTH = 0.065;
+const PARALLAX_STEPS = 20;
 
 export default async function loadChimneyBrickTextures(
   material,
@@ -85,7 +85,7 @@ function parallaxOcclusion(heightMap, baseUv, tileSize, dx, dy, enabled) {
     const bitangent = normal.cross(tangent).mul(tangentGeometry.w).normalize();
     const viewCos = positionViewDirection.dot(normal);
     const faceFade = smoothstep(0.08, 0.24, viewCos);
-    const distanceFade = smoothstep(5, 12, positionView.length()).oneMinus();
+    const distanceFade = smoothstep(5, 14, positionView.length()).oneMinus();
     const strength = faceFade.mul(distanceFade).toVar();
 
     // Calculer les gradients avant le branchement pour conserver les bons mipmaps.
