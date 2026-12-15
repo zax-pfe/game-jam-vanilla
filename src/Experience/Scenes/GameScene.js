@@ -11,8 +11,16 @@ import Obstacles from "../World/Obstacle.js";
 import Santa from "../World/Santa.js";
 import { applyCurve } from "../Rendering/WorldCurve.js";
 import { applyFade } from "../Rendering/DistanceFade.js";
+import KeyboardInput from "../Input/KeyboardInput.js";
+import {
+  OBSTACLE_THICKNESS,
+  PLAYER_MAX_SCALE,
+  PLAYER_MIN_SCALE,
+  PLAYER_ROLL_LIMIT,
+} from "../Game/config.js";
 
-import { OBSTACLE_THICKNESS, PLAYER_MAX_SCALE, PLAYER_MIN_SCALE, PLAYER_ROLL_LIMIT } from "../Game/config.js";
+// distance de déplacement dans la cheminée
+const MOVE_RANGE = { x: 2.2, y: 1.1 };
 
 /** Courbure + fondu de distance : à appeler sur tout objet ajouté à la scène. */
 function applyWorldEffects(object, vents) {
@@ -45,33 +53,52 @@ export default class GameScene extends BaseScene {
     this.santaRoll.name = "Santa Roll";
     this.instance.add(this.santaRoll);
     this.santa = new Santa(this.santaRoll, items.get("santa"));
-    this.santa.root.rotation.set(MathUtils.degToRad(-105), 0, MathUtils.degToRad(1));
+    this.santa.root.rotation.set(
+      MathUtils.degToRad(-105),
+      0,
+      MathUtils.degToRad(1),
+    );
     this.environment.lightSanta(this.santa.root);
     this.obstacles = new Obstacles(
-      this.instance, this.chimney, this.santa, this.santa.root.rotation, this.camera.instance, this.decorations,
+      this.instance,
+      this.chimney,
+      this.santa,
+      this.santa.root.rotation,
+      this.camera.instance,
+      this.decorations,
     );
-    await Promise.all([this.chimney.loadMaterial(resources), this.obstacles.loadMaterial(resources)]);
+    await Promise.all([
+      this.chimney.loadMaterial(resources),
+      this.obstacles.loadMaterial(resources),
+    ]);
     const { vents } = this.environment;
     applyWorldEffects(this.instance, vents);
     // Les décors sont clonés au fil du défilement : on traite aussi les modèles sources.
-    for (const model of Object.values(this.decorations.models).flat()) applyWorldEffects(model, vents);
-    if (this.decorations.obstacleGarland) applyWorldEffects(this.decorations.obstacleGarland, vents);
+    for (const model of Object.values(this.decorations.models).flat())
+      applyWorldEffects(model, vents);
+    if (this.decorations.obstacleGarland)
+      applyWorldEffects(this.decorations.obstacleGarland, vents);
     this.obstacles.prepareReveal();
     if (this.canvas) {
       this.mouse = new MouseController(this.canvas, (x, y) => {
-        this.setPlayer(MathUtils.lerp(PLAYER_ROLL_LIMIT, -PLAYER_ROLL_LIMIT, x), y);
+        this.setPlayer(
+          MathUtils.lerp(PLAYER_ROLL_LIMIT, -PLAYER_ROLL_LIMIT, x),
+          y,
+        );
       });
     }
     // La barre de la borne (Axis) : même chose, mais l'angle n'a pas de limite.
     this.bar = new BarController((roll, size) => this.setPlayer(roll, size));
+    this.keyboard = new KeyboardInput();
   }
 
   /** roll : angle en radians. size : 0 = le plus grand, 0.5 = normal, 1 = le plus petit. */
   setPlayer(roll, size) {
     this.santaRoll.rotation.z = roll;
-    const scale = size <= 0.5
-      ? MathUtils.lerp(PLAYER_MAX_SCALE, 1, size * 2)
-      : MathUtils.lerp(1, PLAYER_MIN_SCALE, (size - 0.5) * 2);
+    const scale =
+      size <= 0.5
+        ? MathUtils.lerp(PLAYER_MAX_SCALE, 1, size * 2)
+        : MathUtils.lerp(1, PLAYER_MIN_SCALE, (size - 0.5) * 2);
     this.santa.root.scale.setScalar(scale);
     this.updatePassageDebug?.();
   }
@@ -81,8 +108,18 @@ export default class GameScene extends BaseScene {
     this.chimney.update(delta);
     const distance = this.chimney.scroll.value;
     this.smoke.update(distance, this.elapsed);
-    const grade = this.obstacles.update(distance, delta, this.santaRoll.rotation.z);
+    const grade = this.obstacles.update(
+      distance,
+      delta,
+      this.santaRoll.rotation.z,
+    );
     if (grade) this.hud?.showPassage(grade);
+
+    // Déplacement du père noel
+    const direction = this.keyboard.getDirection();
+    this.santaRoll.position.x = direction.x * MOVE_RANGE.x;
+    this.santaRoll.position.y = direction.y * MOVE_RANGE.y;
+
     this.updatePassageCamera();
     this.environment.update(distance, this.elapsed, this.camera.instance);
     this.decorations.update(distance, this.camera.instance);
@@ -93,7 +130,10 @@ export default class GameScene extends BaseScene {
 
   updatePassageCamera() {
     const passedZ = this.camera.instance.position.z + OBSTACLE_THICKNESS / 2;
-    const returnZ = Math.max(passedZ + 0.1, Math.min(passedZ + 3.8, this.chimney.recycleZ));
+    const returnZ = Math.max(
+      passedZ + 0.1,
+      Math.min(passedZ + 3.8, this.chimney.recycleZ),
+    );
     for (const { mesh, center } of this.obstacles.walls) {
       const z = mesh.position.z;
       const approachZ = z - this.santa.root.position.z;
@@ -119,7 +159,8 @@ export default class GameScene extends BaseScene {
     this.setPassageDebug(this.addDebugFolder(debug, "Passage"));
 
     const cross = this.addDebugFolder(debug, "X cross light");
-    const { yellowColor, blueColor, yellowIntensity, blueIntensity } = this.obstacles.crossLights;
+    const { yellowColor, blueColor, yellowIntensity, blueIntensity } =
+      this.obstacles.crossLights;
     cross.add(yellowIntensity, "value", 0, 3, 0.05).name("Yellow intensity");
     cross.addColor(yellowColor, "value").name("Yellow color");
     cross.add(blueIntensity, "value", 0, 3, 0.05).name("Blue intensity");
@@ -130,30 +171,55 @@ export default class GameScene extends BaseScene {
     beams.add(environment.beam.length, "value", 1, 9, 0.1).name("Beam length");
     beams.add(environment, "ventFogIntensity", 0, 1, 0.01).name("Beam glow");
     beams.addColor(environment.beam.color, "value").name("Beam color");
-    beams.add(environment, "fireIntensity", 0, 250, 1).name("House light intensity");
-    beams.add(environment, "ventDistance", 1, 24, 0.1).name("House light range");
-    beams.add(environment, "ventSpotAngle", 15, 105, 1).name("House spot angle (°)");
-    beams.add(environment, "ventSoftness", 0, 1, 0.01).name("House light softness");
+    beams
+      .add(environment, "fireIntensity", 0, 250, 1)
+      .name("House light intensity");
+    beams
+      .add(environment, "ventDistance", 1, 24, 0.1)
+      .name("House light range");
+    beams
+      .add(environment, "ventSpotAngle", 15, 105, 1)
+      .name("House spot angle (°)");
+    beams
+      .add(environment, "ventSoftness", 0, 1, 0.01)
+      .name("House light softness");
     beams.add(environment, "ventDecay", 1, 3, 0.05).name("House light falloff");
     beams.addColor(environment, "ventColor").name("House light color");
 
     const sceneLights = this.addDebugFolder(debug, "Scene lights");
-    sceneLights.add(environment.ambient, "intensity", 0, 5, 0.01).name("Ambient");
+    sceneLights
+      .add(environment.ambient, "intensity", 0, 5, 0.01)
+      .name("Ambient");
     sceneLights.addColor(environment.ambient, "color").name("Ambient color");
-    const [nearGlow, deepGlow] = environment.tunnelLights.map(({ light }) => light);
+    const [nearGlow, deepGlow] = environment.tunnelLights.map(
+      ({ light }) => light,
+    );
     sceneLights.add(nearGlow, "intensity", 0, 160, 1).name("Near glow");
     sceneLights.add(deepGlow, "intensity", 0, 160, 1).name("Deep glow");
-    sceneLights.add(environment.coolFill, "intensity", 0, 120, 1).name("Cool fill");
-    sceneLights.add(environment.santaFill, "intensity", 0, 160, 1).name("Santa key");
+    sceneLights
+      .add(environment.coolFill, "intensity", 0, 120, 1)
+      .name("Cool fill");
+    sceneLights
+      .add(environment.santaFill, "intensity", 0, 160, 1)
+      .name("Santa key");
     sceneLights.addColor(environment.santaFill, "color").name("Key color");
-    sceneLights.add(environment.santaRim, "intensity", 0, 120, 1).name("Santa rim");
+    sceneLights
+      .add(environment.santaRim, "intensity", 0, 120, 1)
+      .name("Santa rim");
     sceneLights.addColor(environment.santaRim, "color").name("Rim color");
   }
 
   setPassageDebug(folder) {
-    const labels = ["Pose", "Player angle", "Wall angle", "Angle to target", "Player scale", "Wall scale"];
-    const values = Object.fromEntries(labels.map(label => [label, "—"]));
-    const inputs = labels.map(label => {
+    const labels = [
+      "Pose",
+      "Player angle",
+      "Wall angle",
+      "Angle to target",
+      "Player scale",
+      "Wall scale",
+    ];
+    const values = Object.fromEntries(labels.map((label) => [label, "—"]));
+    const inputs = labels.map((label) => {
       const { input } = folder.addString(values, label);
       input.readOnly = true;
       return input;
@@ -189,6 +255,7 @@ export default class GameScene extends BaseScene {
     this.decorations?.destroy();
     this.smoke.destroy();
     this.chimney.destroy();
+    this.keyboard?.destroy();
     super.destroy(debug);
   }
 }
