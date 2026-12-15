@@ -14,6 +14,7 @@ import { applyCurve } from "../Rendering/WorldCurve.js";
 import { applyFade } from "../Rendering/DistanceFade.js";
 import KeyboardInput from "../Input/KeyboardInput.js";
 import {
+  OBSTACLE_SPACING,
   OBSTACLE_THICKNESS,
   PLAYER_MAX_SCALE,
   PLAYER_MIN_SCALE,
@@ -23,6 +24,8 @@ import {
 // distance de déplacement dans la cheminée
 const MOVE_RANGE = { x: 2.2, y: 1.1 };
 const SPRING = { stiffness: 150, damping: 0.83 };
+// 5 cookies entre deux murs
+const COOKIE_GAP = OBSTACLE_SPACING / 5;
 
 /** Courbure + fondu de distance : à appeler sur tout objet ajouté à la scène. */
 function applyWorldEffects(object, vents) {
@@ -61,7 +64,16 @@ export default class GameScene extends BaseScene {
       MathUtils.degToRad(1),
     );
     this.environment.lightSanta(this.santa.root);
-    this.cookie = new Cookie(this.instance, items.get("cookie"));
+    this.cookies = [];
+    for (let i = 0; i < 10; i++) {
+      const cookie = new Cookie(this.instance, {
+        scene: items.get("cookie").scene.clone(),
+      });
+      // Placement en profondeur
+      cookie.startZ = -(i + 0.5) * COOKIE_GAP;
+      cookie.randomize(MOVE_RANGE);
+      this.cookies.push(cookie);
+    }
     this.obstacles = new Obstacles(
       this.instance,
       this.chimney,
@@ -133,12 +145,27 @@ export default class GameScene extends BaseScene {
       position[axis] += this.velocity[axis] * delta;
     }
 
+    // Placement du cookie
+    const loop = COOKIE_GAP * this.cookies.length;
+    for (const cookie of this.cookies) {
+      let z = cookie.startZ + distance;
+      if (z > this.chimney.recycleZ) {
+        // passé derrière la caméra
+        cookie.startZ -= loop;
+        // nouvelle place au hasard
+        cookie.randomize(MOVE_RANGE);
+        z -= loop;
+      }
+      cookie.root.position.x = cookie.home.x;
+      cookie.home.z = z;
+      cookie.update(delta);
+    }
+
     this.updatePassageCamera();
     this.environment.update(distance, this.elapsed, this.camera.instance);
     this.decorations.update(distance, this.camera.instance);
     this.decorations.updateLights(this.camera.instance);
     this.santa.update(delta);
-    this.cookie.update(delta);
     this.updatePassageDebug?.();
   }
 
@@ -169,7 +196,6 @@ export default class GameScene extends BaseScene {
     walls.add(chimney.parallax, "value").name("Parallax");
 
     this.santa.setDebug(this.addDebugFolder(debug, "Santa"));
-    this.cookie.setDebug(this.addDebugFolder(debug, "Cookie"));
     this.bar.setDebug(this.addDebugFolder(debug, "Barre (Axis)"));
     this.setPassageDebug(this.addDebugFolder(debug, "Passage"));
 

@@ -31,6 +31,11 @@ export default class Cookie {
     this.elapsed = 0;
   }
 
+  randomize(range) {
+    this.home.x = (Math.random() * 2 - 1) * range.x;
+    this.home.y = (Math.random() * 2 - 1) * range.y;
+  }
+
   update(delta) {
     this.elapsed += delta;
     const { spin, tilt, bob } = this.settings;
@@ -40,6 +45,7 @@ export default class Cookie {
       0,
     );
     this.root.position.y = this.home.y + Math.sin(this.elapsed * 3) * bob;
+    this.root.position.z = this.home.z;
   }
 
   setDebug(folder) {
