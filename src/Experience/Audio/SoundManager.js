@@ -71,6 +71,16 @@ export default class SoundManager {
     return sound;
   }
 
+  scoreTick(step) {
+    this.play("uiScore", { rate: 1 + step * 0.012 });
+  }
+
+  setWindSpeed(speed) {
+    const wind = this.sounds.wind[0];
+    wind.rate(0.8 + speed * 0.5);
+    wind.volume(0.3 + speed * 0.4);
+  }
+
   fadeOut(sound, duration = 400) {
     if (!sound) return;
     if (!sound.playing()) return sound.stop();
@@ -143,5 +153,14 @@ export default class SoundManager {
     }
     add("Toucher un piège (reset)", () => this.resetSeries());
     add("Perdu", () => this.play("lose"));
+
+    add("Score qui défile", () => {
+      let step = 0;
+      const timer = setInterval(() => {
+        step++;
+        this.scoreTick(step);
+        if (step >= 24) clearInterval(timer);
+      }, 70);
+    });
   }
 }

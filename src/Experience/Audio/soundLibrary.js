@@ -17,6 +17,12 @@ export default {
     files: ["sfx-score"],
     volume: 0.55,
   },
+  uiType: {
+    type: "sfx",
+    folder: "sounds/ui/",
+    files: ["sfx-type"],
+    volume: 0.7,
+  },
 
   jump: {
     type: "voice",
@@ -53,6 +59,20 @@ export default {
     volume: 0.8,
   },
 
+  speedUp: {
+    type: "sfx",
+    folder: "sounds/speedup/",
+    files: ["sfx-speedup"],
+    volume: 0.7,
+  },
+
+  slowMotion: {
+    type: "sfx",
+    folder: "sounds/slowdown/",
+    files: ["sfx-slowmo"],
+    volume: 0.7,
+  },
+
   wallSuccess: {
     type: "voice",
     folder: "sounds/wall/success/",
@@ -66,11 +86,23 @@ export default {
     ],
     volume: 0.8,
   },
+  wallSuccessSfx: {
+    type: "sfx",
+    folder: "sounds/wall/success/",
+    files: ["sfx-whoosh-01", "sfx-whoosh-02"],
+    volume: 0.8,
+  },
   wallHit: {
     type: "voice",
     folder: "sounds/wall/hit/",
     files: ["voice-01", "voice-02", "voice-03", "voice-04", "voice-05"],
     volume: 0.8,
+  },
+  wallHitSfx: {
+    type: "sfx",
+    folder: "sounds/wall/hit/",
+    files: ["sfx-impact-01", "sfx-impact-02"],
+    volume: 0.9,
   },
   wallStuck: {
     type: "voice",
@@ -140,10 +172,23 @@ export default {
     volume: 0.8,
   },
 
+  landing: {
+    type: "sfx",
+    folder: "sounds/end/win",
+    files: ["sfx-landing"],
+    volume: 0.9,
+  },
+
   lose: {
     type: "voice",
     folder: "sounds/end/lose/",
     files: ["voice-01", "voice-02"],
     volume: 0.8,
+  },
+  loseSfx: {
+    type: "sfx",
+    folder: "sounds/end/lose/",
+    files: ["sfx-impact-01"],
+    volume: 0.9,
   },
 };
