@@ -21,6 +21,7 @@ import {
 
 // distance de déplacement dans la cheminée
 const MOVE_RANGE = { x: 2.2, y: 1.1 };
+const SPRING = { stiffness: 150, damping: 0.83 };
 
 /** Courbure + fondu de distance : à appeler sur tout objet ajouté à la scène. */
 function applyWorldEffects(object, vents) {
@@ -90,6 +91,7 @@ export default class GameScene extends BaseScene {
     // La barre de la borne (Axis) : même chose, mais l'angle n'a pas de limite.
     this.bar = new BarController((roll, size) => this.setPlayer(roll, size));
     this.keyboard = new KeyboardInput();
+    this.velocity = { x: 0, y: 0 };
   }
 
   /** roll : angle en radians. size : 0 = le plus grand, 0.5 = normal, 1 = le plus petit. */
@@ -117,8 +119,17 @@ export default class GameScene extends BaseScene {
 
     // Déplacement du père noel
     const direction = this.keyboard.getDirection();
-    this.santaRoll.position.x = direction.x * MOVE_RANGE.x;
-    this.santaRoll.position.y = direction.y * MOVE_RANGE.y;
+    for (const axis of ["x", "y"]) {
+      const target = direction[axis] * MOVE_RANGE[axis];
+      const position = this.santaRoll.position;
+
+      this.velocity[axis] +=
+        (target - position[axis]) * SPRING.stiffness * delta;
+
+      this.velocity[axis] *= SPRING.damping;
+
+      position[axis] += this.velocity[axis] * delta;
+    }
 
     this.updatePassageCamera();
     this.environment.update(distance, this.elapsed, this.camera.instance);
