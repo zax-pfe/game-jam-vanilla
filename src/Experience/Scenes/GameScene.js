@@ -1,4 +1,5 @@
 import { Group, MathUtils } from "three/webgpu";
+import BarController from "../Input/BarController.js";
 import MouseController from "../Input/MouseController.js";
 import { angleToTarget } from "../Game/passage.js";
 import BaseScene from "./BaseScene.js";
@@ -58,14 +59,21 @@ export default class GameScene extends BaseScene {
     this.obstacles.prepareReveal();
     if (this.canvas) {
       this.mouse = new MouseController(this.canvas, (x, y) => {
-        this.santaRoll.rotation.z = MathUtils.lerp(PLAYER_ROLL_LIMIT, -PLAYER_ROLL_LIMIT, x);
-        const scale = y <= 0.5
-          ? MathUtils.lerp(PLAYER_MAX_SCALE, 1, y * 2)
-          : MathUtils.lerp(1, PLAYER_MIN_SCALE, (y - 0.5) * 2);
-        this.santa.root.scale.setScalar(scale);
-        this.updatePassageDebug?.();
+        this.setPlayer(MathUtils.lerp(PLAYER_ROLL_LIMIT, -PLAYER_ROLL_LIMIT, x), y);
       });
     }
+    // La barre de la borne (Axis) : même chose, mais l'angle n'a pas de limite.
+    this.bar = new BarController((roll, size) => this.setPlayer(roll, size));
+  }
+
+  /** roll : angle en radians. size : 0 = le plus grand, 0.5 = normal, 1 = le plus petit. */
+  setPlayer(roll, size) {
+    this.santaRoll.rotation.z = roll;
+    const scale = size <= 0.5
+      ? MathUtils.lerp(PLAYER_MAX_SCALE, 1, size * 2)
+      : MathUtils.lerp(1, PLAYER_MIN_SCALE, (size - 0.5) * 2);
+    this.santa.root.scale.setScalar(scale);
+    this.updatePassageDebug?.();
   }
 
   update(delta) {
@@ -107,6 +115,7 @@ export default class GameScene extends BaseScene {
     walls.add(chimney.parallax, "value").name("Parallax");
 
     this.santa.setDebug(this.addDebugFolder(debug, "Santa"));
+    this.bar.setDebug(this.addDebugFolder(debug, "Barre (Axis)"));
     this.setPassageDebug(this.addDebugFolder(debug, "Passage"));
 
     const cross = this.addDebugFolder(debug, "X cross light");
@@ -174,6 +183,7 @@ export default class GameScene extends BaseScene {
   destroy(debug) {
     this.hud?.clearPassage();
     this.mouse?.destroy();
+    this.bar?.destroy();
     this.santa?.destroy();
     this.obstacles?.destroy();
     this.decorations?.destroy();

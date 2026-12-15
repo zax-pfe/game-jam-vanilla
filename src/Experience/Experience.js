@@ -1,3 +1,4 @@
+import Axis from "../axis/axis.js";
 import Resources from "./Assets/Resources.js";
 import SoundManager from "./Audio/SoundManager.js";
 import Camera from "./Rendering/Camera.js";
@@ -25,6 +26,13 @@ export default class Experience {
     this.ui.menu.onStart = () => this.scenes.goTo("game");
     this.sound = new SoundManager(this.debug);
     this.scenes.onChange = (name) => this.sound.onSceneChange(name);
+
+    // Bouton Home de la borne, "Oui" dans la fenêtre d'Axis : sur l'ordi, retour au menu.
+    this.onExit = () => {
+      if (Axis._exitOverlay) Axis._exitOverlay._active = false; // bug d'Axis : sinon le prochain Échap quitte sans fenêtre
+      this.scenes.goTo("intro").catch((error) => console.error(error));
+    };
+    Axis.addEventListener("exit:completed", this.onExit);
 
     this.resize = this.resize.bind(this);
   }
@@ -56,6 +64,7 @@ export default class Experience {
 
   destroy() {
     window.removeEventListener("resize", this.resize);
+    Axis.removeEventListener("exit:completed", this.onExit);
     this.sound.stopLoop();
     this.scenes.destroy();
     this.debug.destroy();

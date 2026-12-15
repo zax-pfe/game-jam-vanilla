@@ -1,3 +1,5 @@
+import Axis, { barre } from "../../../axis/axis.js";
+
 export default class MenuScreen {
   constructor(root) {
     this.panel = document.createElement("div");
@@ -16,6 +18,19 @@ export default class MenuScreen {
     root.append(this.panel);
 
     this.button.addEventListener("click", () => this.start());
+
+    // Borne : bouton "a" (ou Entrée sur l'ordi), ou appuyer sur le switch de la barre.
+    this.onAxisKey = (event) => {
+      if (event.key === "a" && !this.panel.hidden) this.start();
+    };
+    this.wasPushed = false;
+    this.onBarMessage = (event) => {
+      const isPushed = event.data.switch === "1";
+      if (isPushed && !this.wasPushed && !this.panel.hidden) this.start();
+      this.wasPushed = isPushed;
+    };
+    Axis.addEventListener("keydown", this.onAxisKey);
+    barre.addEventListener("message", this.onBarMessage);
   }
 
   setOpen(open) {
