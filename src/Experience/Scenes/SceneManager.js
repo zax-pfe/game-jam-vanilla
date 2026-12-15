@@ -57,6 +57,7 @@ export default class SceneManager {
       next.destroy(this.debug);
       return;
     }
+    next.onCollect = (type) => this.onCollect?.(type);
     if (this.debug.active) next.setDebug(this.debug);
 
     const previous = this.current;

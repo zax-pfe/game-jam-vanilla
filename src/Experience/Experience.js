@@ -26,6 +26,7 @@ export default class Experience {
     this.ui.menu.onStart = () => this.scenes.goTo("game");
     this.sound = new SoundManager(this.debug);
     this.scenes.onChange = (name) => this.sound.onSceneChange(name);
+    this.scenes.onCollect = (type) => this.sound.collect(type);
 
     // Bouton Home de la borne, "Oui" dans la fenêtre d'Axis : sur l'ordi, retour au menu.
     this.onExit = () => {

@@ -1,4 +1,52 @@
-import { Box3, Group, MathUtils, Vector3 } from "three/webgpu";
+import {
+  BackSide,
+  Box3,
+  Color,
+  Group,
+  MathUtils,
+  Mesh,
+  MeshBasicNodeMaterial,
+  Vector3,
+} from "three/webgpu";
+import {
+  modelWorldMatrix,
+  normalLocal,
+  positionLocal,
+  sin,
+  time,
+  uniform,
+} from "three/tsl";
+
+export const outline = {
+  color: uniform(new Color("#c4692a")),
+  width: uniform(0.01),
+  glow: uniform(0.1),
+  pulse: uniform(0.45),
+};
+
+/**
+ * Coque inversée : une copie du maillage, gonflée le long de ses normales,
+ * dont on ne dessine que l'intérieur (BackSide). Le vrai cookie la cache, sauf sur les bords.
+ */
+function addOutline(model) {
+  const material = new MeshBasicNodeMaterial({ side: BackSide });
+  const scale = modelWorldMatrix.element(0).xyz.length();
+  material.positionNode = positionLocal.add(
+    normalLocal.mul(outline.width.div(scale)),
+  );
+  const pulse = sin(time.mul(5))
+    .mul(0.5)
+    .add(0.5)
+    .mul(outline.pulse)
+    .oneMinus();
+  material.colorNode = outline.color.mul(outline.glow).mul(pulse);
+
+  const meshes = [];
+  model.traverse((child) => {
+    if (child.isMesh) meshes.push(child);
+  });
+  for (const mesh of meshes) mesh.add(new Mesh(mesh.geometry, material));
+}
 
 export default class Cookie {
   constructor(parent, gltf) {
@@ -11,6 +59,7 @@ export default class Cookie {
     const box = new Box3().setFromObject(this.model);
     const fileSize = box.getSize(new Vector3());
     this.model.position.sub(box.getCenter(new Vector3()));
+    addOutline(this.model);
 
     if (fileSize.y < fileSize.x && fileSize.y < fileSize.z)
       this.wrapper.rotation.x = Math.PI / 2;
@@ -29,6 +78,17 @@ export default class Cookie {
     this.home = new Vector3(0, 1, -1);
     this.root.position.copy(this.home);
     this.elapsed = 0;
+    this.eating = null; // { from, t } pendant qu'il est gobé
+  }
+
+  reset() {
+    this.eating = null;
+    this.root.visible = true;
+    this.root.scale.setScalar(this.settings.size * this.baseScale);
+  }
+
+  startEating() {
+    this.eating = { from: this.root.position.clone(), t: 0 };
   }
 
   randomize(range) {
@@ -36,14 +96,32 @@ export default class Cookie {
     this.home.y = (Math.random() * 2 - 1) * range.y;
   }
 
-  update(delta) {
+  update(delta, mouth) {
     this.elapsed += delta;
-    const { spin, tilt, bob } = this.settings;
+    const { spin, tilt, bob, size } = this.settings;
     this.spin.rotation.set(
       MathUtils.degToRad(tilt),
       this.elapsed * spin * Math.PI * 2,
       0,
     );
+
+    if (this.eating) {
+      if (!this.root.visible) return false; // déjà avalé
+      this.eating.t = Math.min(1, this.eating.t + delta / 0.15);
+      const k = this.eating.t;
+      this.root.position.lerpVectors(this.eating.from, mouth, k * k);
+      const base = size * this.baseScale;
+      this.root.scale.set(
+        base * (1 - 0.7 * k),
+        base * (1 + 0.8 * k),
+        base * (1 - 0.7 * k),
+      );
+      if (k < 1) return false;
+      this.root.visible = false;
+      return true;
+    }
+
+    this.root.position.x = this.home.x;
     this.root.position.y = this.home.y + Math.sin(this.elapsed * 3) * bob;
     this.root.position.z = this.home.z;
   }
