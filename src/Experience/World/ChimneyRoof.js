@@ -153,7 +153,7 @@ export default function addChimneyRoof(scene, santaX, santaZ, items) {
     roof.add(glow);
   }
 
-  if (applyChimneyBrickTextures(brick, items, { brickScale: 0.33, weathered: true })) {
+  if (applyChimneyBrickTextures(brick, items, { brickScale: 0.33 })) {
     brick.colorNode = brick.colorNode.mul(2.8);
   } else {
     console.warn("Textures de la cheminée d’intro indisponibles : couleur unie.");

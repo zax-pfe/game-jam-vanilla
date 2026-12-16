@@ -1,7 +1,8 @@
 import { DoubleSide, Group, MathUtils, Mesh, MeshBasicNodeMaterial, PlaneGeometry } from "three/webgpu";
-import { mx_noise_float, positionWorld, smoothstep, uniform, uv, vec2, vec3 } from "three/tsl";
+import { mx_noise_float, positionWorld, reference, smoothstep, uniform, uv, vec2, vec3 } from "three/tsl";
 
 const LOOP_LENGTH = 40;
+const LOOP_FADE = 6;
 const SMOKE_RISE_SPEED = 1.2;
 const LAYER_ANGLES = [0, Math.PI / 3, -Math.PI / 3];
 const PUFFS = [
@@ -50,7 +51,13 @@ export default class ChimneySmoke {
         group.scale.set(size, size * heightRatio, size);
         puff.cycle = cycle;
       }
-      group.position.z = travelZ - cycle * LOOP_LENGTH;
+      const z = travelZ - cycle * LOOP_LENGTH;
+      const progress = this.frontZ - z;
+      const opacity = MathUtils.smoothstep(progress, 0, LOOP_FADE)
+        * (1 - MathUtils.smoothstep(progress, LOOP_LENGTH - LOOP_FADE, LOOP_LENGTH));
+      group.position.z = z;
+      group.visible = opacity > 0;
+      for (const layer of group.children) layer.userData.loopOpacity = opacity;
     }
   }
 
@@ -76,6 +83,7 @@ function createLayer(elapsed, index) {
     side: DoubleSide,
     forceSinglePass: true,
   });
-  material.opacityNode = edges.mul(smoothstep(-0.42, 0.38, noise)).mul(index === 0 ? 0.18 : 0.13);
+  material.opacityNode = edges.mul(smoothstep(-0.42, 0.38, noise))
+    .mul(index === 0 ? 0.18 : 0.13).mul(reference("userData.loopOpacity", "float"));
   return material;
 }

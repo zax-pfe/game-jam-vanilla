@@ -6,18 +6,18 @@ import Santa from "../src/Experience/World/Santa.js";
 
 const MODEL = new URL("../static/models/Santa/Santa Animated.glb", import.meta.url);
 const OUTPUT = new URL("../src/Experience/Game/obstacle-poses.json", import.meta.url);
-const CHEATER_OUTPUT = new URL("../src/Experience/Game/cheater-poses.json", import.meta.url);
+const CLEARANCE_OUTPUT = new URL("../src/Experience/Game/pose-clearance.json", import.meta.url);
 const ROTATION = [0, 0, 0];
-const PIXELS_PER_UNIT = 84;
 const CLEARANCE = 0.13;
-const ANGLE_STEP = 2;
+const ANGLE_STEP = 0.5;
 const MAX_SCALE_RATIO = PLAYER_MAX_SCALE / PLAYER_MIN_SCALE;
 const args = process.argv.slice(2);
-const cheaterOnly = args.includes("--cheater-only");
-const SIZE = cheaterOnly ? 448 : 320;
-const names = args.filter((arg) => arg !== "--cheater-only");
+const clearanceOnly = args.includes("--clearance") || args.includes("--cheater-only");
+const PIXELS_PER_UNIT = clearanceOnly ? 168 : 84;
+const SIZE = clearanceOnly ? 768 : 320;
+const names = args.filter((arg) => !["--clearance", "--cheater-only"].includes(arg));
 
-if (!cheaterOnly && !names.length) throw Error("Provide pose names or use --cheater-only.");
+if (!clearanceOnly && !names.length) throw Error("Provide pose names or use --clearance.");
 
 // Les textures ne sont pas nécessaires pour extraire le contour dans Node.
 const file = await readFile(MODEL);
@@ -38,10 +38,10 @@ const model = Buffer.concat([header, bytes, file.subarray(jsonEnd)]);
 const asset = await new GLTFLoader().parseAsync(Uint8Array.from(model).buffer, "");
 const santa = new Santa(new Group(), asset);
 
-if (cheaterOnly) {
+if (clearanceOnly) {
   const poses = JSON.parse(await readFile(OUTPUT, "utf8"));
   const tables = poses.map((pose) => {
-    const table = cheaterTable(pose);
+    const table = clearanceTable(pose);
     console.log(pose.clip, table.scaleRanges.length, "angles");
     const rows = [];
     for (let i = 0; i < table.scaleRanges.length; i += 12) {
@@ -57,7 +57,7 @@ if (cheaterOnly) {
       "    }",
     ].join("\n");
   });
-  await writeFile(CHEATER_OUTPUT, `{\n  "angleStepDegrees": ${ANGLE_STEP},\n  "poses": {\n${tables.join(",\n")}\n  }\n}\n`);
+  await writeFile(CLEARANCE_OUTPUT, `{\n  "angleStepDegrees": ${ANGLE_STEP},\n  "poses": {\n${tables.join(",\n")}\n  }\n}\n`);
 } else {
   const poses = names.map((clip) => {
     const { mask } = rasterizePose(clip, ROTATION);
@@ -80,10 +80,10 @@ function rasterizePose(clip, rotation) {
   return rasterize(santa.root);
 }
 
-function cheaterTable({ clip, rotation, contour }) {
+function clearanceTable({ clip, rotation, contour }) {
   const { mask, radius, minZ, maxZ } = rasterizePose(clip, rotation);
   // Cover rotation within each bucket and the uncertainty from rasterizing the silhouette.
-  const padding = Math.ceil(radius * PIXELS_PER_UNIT * MathUtils.degToRad(ANGLE_STEP / 2) + 2);
+  const padding = Math.ceil(radius * PIXELS_PER_UNIT * MathUtils.degToRad(ANGLE_STEP / 2));
   const outlines = traceLoops(expand(mask, padding)).map((loop) => simplifyLoop(loop, 0.008));
   if (!outlines.length) throw Error(`Silhouette vide pour ${clip}`);
   const openingEdges = edgesOf(contour);
@@ -114,16 +114,25 @@ function findScaleRanges(outlines, contour, openingEdges) {
 
   const ranges = [];
   let start = 0;
+  let clearFrom = null;
   for (const end of contacts) {
     if (end - start < 1e-8) continue;
-    const min = Math.ceil(start * 1000) / 1000;
-    const max = Math.floor(end * 1000) / 1000;
-    if (max > min && fitsOpening(outlines, modelEdges, openingEdges, (start + end) / 2)) {
-      ranges.push([min, max]);
+    if (fitsOpening(outlines, modelEdges, openingEdges, (start + end) / 2)) {
+      clearFrom ??= start;
+    } else if (clearFrom !== null) {
+      addRange(clearFrom, start);
+      clearFrom = null;
     }
     start = end;
   }
+  if (clearFrom !== null) addRange(clearFrom, start);
   return ranges;
+
+  function addRange(from, to) {
+    const min = Math.ceil(from * 1000) / 1000;
+    const max = Math.floor(to * 1000) / 1000;
+    if (max > min) ranges.push([min, max]);
+  }
 }
 
 function addContacts(contacts, edges, x, y, inverse) {

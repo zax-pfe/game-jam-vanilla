@@ -1,3 +1,5 @@
+import clearance from "./pose-clearance.json" with { type: "json" };
+
 const GRADES = [
   ["Excellent", 6, 0.04],
   ["Perfect", 12, 0.08],
@@ -6,15 +8,15 @@ const GRADES = [
 ];
 const NUMBER_TOLERANCE = 1e-9;
 
-export function isUndersized(scale, obstacle) {
+function isUndersized(scale, obstacle) {
   const maximumScaleError = GRADES.at(-1)[2];
   return scale / obstacle.scale < 1 - maximumScaleError - NUMBER_TOLERANCE;
 }
 
-export function fitsOpening(angle, scale, obstacle, angleStepDegrees) {
-  const { scaleRanges } = obstacle.cheater;
+export function fitsOpening(angle, scale, obstacle) {
+  const { scaleRanges } = clearance.poses[obstacle.clip];
   const degrees = angleToTarget(obstacle.angle, angle) * 180 / Math.PI;
-  const index = (Math.round(degrees / angleStepDegrees) + scaleRanges.length) % scaleRanges.length;
+  const index = (Math.round(degrees / clearance.angleStepDegrees) + scaleRanges.length) % scaleRanges.length;
   const ratio = scale / obstacle.scale;
   return scaleRanges[index].some(([min, max]) => ratio > min && ratio < max);
 }
@@ -27,6 +29,8 @@ export function angleToTarget(angle, target) {
 export function measurePassage(angle, scale, obstacle) {
   const angleError = Math.abs(angleToTarget(angle, obstacle.angle)) * 180 / Math.PI;
   const scaleError = Math.abs(scale / obstacle.scale - 1);
+  if (!fitsOpening(angle, scale, obstacle)) return { grade: "Not passed", angleError, scaleError };
+  if (isUndersized(scale, obstacle)) return { grade: "Cheater", angleError, scaleError };
   for (const [label, angleLimit, scaleLimit] of GRADES) {
     if (angleError <= angleLimit + NUMBER_TOLERANCE && scaleError <= scaleLimit + NUMBER_TOLERANCE) {
       return { grade: label, angleError, scaleError };

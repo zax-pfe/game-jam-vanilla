@@ -22,19 +22,24 @@ export default class Experience {
     this.resources = new Resources(import.meta.env.BASE_URL);
     this.ui = new UI(uiRoot);
     this.scenes = new SceneManager(this);
-    this.ui.menu.onStart = () => this.scenes.goTo("game");
+    this.ui.menu.onStart = () => this.scenes.startGame();
 
     this.resize = this.resize.bind(this);
+    this.resetFrame = () => this.time.resetFrame();
   }
 
   async start() {
     // Tous les assets du jeu sont chargés une fois ici, avant la première scène.
     await Promise.all([this.debug.start(this), this.resources.load(sources)]);
+    if (this.destroyed) return;
     await this.scenes.goTo(START_SCENE);
+    if (this.destroyed) return;
     await this.renderer.start((timestamp) => this.update(timestamp));
+    if (this.destroyed) return;
 
     this.resize();
     window.addEventListener("resize", this.resize);
+    document.addEventListener("visibilitychange", this.resetFrame);
   }
 
   resize() {
@@ -44,15 +49,19 @@ export default class Experience {
   }
 
   update(timestamp) {
+    if (document.hidden) return;
     this.debug.stats?.begin();
     this.time.tick(timestamp);
-    this.scenes.update(this.time.delta);
-    if (this.scenes.current) this.renderer.render(this.scenes.current.instance, this.camera.instance);
+    this.scenes.update(this.time.delta, this.time.realDelta);
+    const scene = this.scenes.current;
+    if (scene) this.renderer.render(scene.instance, this.camera.instance, scene.speedEffect);
     this.debug.stats?.end();
   }
 
   destroy() {
+    this.destroyed = true;
     window.removeEventListener("resize", this.resize);
+    document.removeEventListener("visibilitychange", this.resetFrame);
     this.scenes.destroy();
     this.debug.destroy();
     this.resources.destroy();

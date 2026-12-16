@@ -23,5 +23,7 @@ export const OBSTACLE_EFFECTS = Object.freeze({
 export const GAME_CONFIG = Object.freeze({
   maxLives: 5,
   duration: 90,
+  speedStepSeconds: 15,
+  speedStepIncrease: 0.05,
   warningSpeedMultiplier: 1.2,
 });

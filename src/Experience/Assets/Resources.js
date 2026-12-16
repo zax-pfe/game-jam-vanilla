@@ -2,7 +2,7 @@ import { TextureLoader } from "three/webgpu";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
-import { markSharedAsset } from "./disposeAssets.js";
+import { disposeAssets, markSharedAsset } from "./disposeAssets.js";
 
 /**
  * Charge tous les assets au lancement (voir sources.js) et les garde pour toute la partie.
@@ -20,6 +20,7 @@ export default class Resources {
     this.textureLoader = new TextureLoader().setPath(baseUrl);
     this.items = new Map();
     this.ownedAssets = new Set();
+    this.destroyed = false;
   }
 
   /** Charge toutes les sources en parallèle. Échoue si une source obligatoire manque. */
@@ -29,9 +30,15 @@ export default class Resources {
         const item = type === "texture"
           ? await this.textureLoader.loadAsync(path)
           : await this.gltf.loadAsync(path);
+        if (this.destroyed) {
+          if (item.isTexture) item.dispose();
+          else disposeAssets(item.scenes);
+          return;
+        }
         this.ownItem(item);
         this.items.set(name, item);
       } catch (error) {
+        if (this.destroyed) return;
         if (!optional) throw error;
         console.warn("Ressource optionnelle indisponible :", path, error);
         this.items.set(name, null);
@@ -92,6 +99,7 @@ export default class Resources {
   }
 
   destroy() {
+    this.destroyed = true;
     this.items.clear();
     for (const asset of this.ownedAssets) asset.dispose();
     this.ownedAssets.clear();

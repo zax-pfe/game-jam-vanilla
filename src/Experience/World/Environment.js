@@ -30,7 +30,7 @@ const HALF_LENGTH = 0.2;
 export default class Environment {
   constructor(scene, chimney) {
     scene.background = fade.color.value;
-    this.ambient = new AmbientLight("#c6bed2", 2.8);
+    this.ambient = new AmbientLight("#c6bed2", 0.43);
     this.tunnelLights = [
       createTunnelLight("#ff9b67", 90, -1.85, -1, -6),
       createTunnelLight("#ff8249", 116, 1.7, -1.05, -16),

@@ -4,7 +4,7 @@ import ControllerAbuse from "../Input/ControllerAbuse.js";
 import MouseController from "../Input/MouseController.js";
 import { angleToTarget } from "../Game/passage.js";
 import BaseScene from "./BaseScene.js";
-import Chimney from "../World/Chimney.js";
+import Chimney, { DEFAULT_FALL_SPEED } from "../World/Chimney.js";
 import ChimneySmoke from "../World/ChimneySmoke.js";
 import Decorations from "../World/Decorations.js";
 import Environment from "../World/Environment.js";
@@ -39,6 +39,10 @@ const END_FADE_DURATION = 0.55;
 const END_FOG = new Color("#0a0b0d");
 const END_SHAFT_WIDTH_IN_FRAME = 0.52;
 const SHAFT_UP = new Vector3(0, 0, 1);
+const MAX_PLAY_STEP = 0.1;
+const CLOCK_EPSILON = 1e-9;
+const INITIAL_SPEED_EFFECT = 0.15;
+const FULL_SPEED_EFFECT_RATIO = 1.25;
 
 /** Scène de jeu : la cheminée qui défile et le Père Noël qui tombe. */
 export default class GameScene extends BaseScene {
@@ -64,6 +68,7 @@ export default class GameScene extends BaseScene {
       core: OBSTACLE_EFFECTS.slowCore,
     };
     this.timeScale = 1;
+    this.warningSpeedMultiplier = 1;
   }
 
   async load(items) {
@@ -118,7 +123,32 @@ export default class GameScene extends BaseScene {
     this.updatePassageDebug?.();
   }
 
-  update(delta) {
+  async prepareRender(renderer) {
+    const view = this.camera.instance.clone();
+    view.position.set(...this.cameraPosition);
+    view.lookAt(...this.cameraTarget);
+    this.environment.update(0, 0, view);
+    this.decorations.update(0, view);
+    this.decorations.updateLights(view);
+    this.obstacleWarmup = this.obstacles.getWarmupMeshes();
+    this.instance.add(this.obstacleWarmup);
+    try {
+      await renderer.warmScene(this.instance, view);
+    } finally {
+      this.obstacleWarmup.removeFromParent();
+    }
+  }
+
+  get speedEffect() {
+    if (this.run.status !== "playing") return 0;
+
+    const speedRatio = this.chimney.fallSpeed / DEFAULT_FALL_SPEED;
+    const progress = MathUtils.smoothstep(speedRatio, 1, FULL_SPEED_EFFECT_RATIO);
+    const intensity = MathUtils.lerp(INITIAL_SPEED_EFFECT, 1, progress);
+    return intensity * speedRatio * this.timeScale;
+  }
+
+  update(delta, realDelta = delta) {
     if (this.run.status === "paused") {
       this.santa.root.quaternion.rotateTowards(this.warningFacing, delta * 6);
       this.santaRoll.rotation.z = MathUtils.damp(this.santaRoll.rotation.z, 0, 8, delta);
@@ -126,7 +156,7 @@ export default class GameScene extends BaseScene {
       if (now - this.warningStarted >= 1800 && this.controller.isQuiet(now)) {
         this.santaRoll.rotation.z = this.previousRoll;
         this.obstacles.rotationTarget = this.obstacles.active?.rotation ?? this.obstacles.fallRotation;
-        this.chimney.speed *= GAME_CONFIG.warningSpeedMultiplier;
+        this.warningSpeedMultiplier = GAME_CONFIG.warningSpeedMultiplier;
         this.controller.reset();
         this.run.resume();
         this.hud?.resume();
@@ -138,12 +168,15 @@ export default class GameScene extends BaseScene {
       return;
     }
 
-    delta = Math.min(delta, this.run.remaining);
-    this.run.elapsed += delta;
+    const activeTime = Math.min(realDelta, this.run.remaining);
+    this.run.elapsed += activeTime;
+    if (this.run.remaining < CLOCK_EPSILON) this.run.elapsed = GAME_CONFIG.duration;
+    const steps = Math.floor((this.run.elapsed + CLOCK_EPSILON) / GAME_CONFIG.speedStepSeconds);
+    this.chimney.speedMultiplier = this.warningSpeedMultiplier * (1 + steps * GAME_CONFIG.speedStepIncrease);
     // Ralenti : le monde (défilement, obstacles, animations) avance plus lentement pendant
     // la traversée d'un mur ; le chrono de la partie, lui, reste en temps réel.
     this.timeScale = this.computeTimeScale();
-    const passage = this.advanceTunnel(delta * this.timeScale);
+    const passage = this.advanceTunnel(Math.min(activeTime, MAX_PLAY_STEP) * this.timeScale);
     if (passage) this.hud?.showPassage(this.run.pass(passage));
     this.updatePassageDebug?.();
     this.hud?.update(this.run, GAME_CONFIG.maxLives);
@@ -311,6 +344,7 @@ export default class GameScene extends BaseScene {
     const walls = this.addDebugFolder(debug, "Chimney");
     walls.add(chimney, "speed", 0, 16, 0.1).name("Fall speed");
     walls.add(chimney.parallax, "value").name("Parallax");
+    walls.add(chimney.wallStains, "value", 0, 0.6, 0.01).name("Wall stains");
 
     this.santa.setDebug(this.addDebugFolder(debug, "Santa"));
     this.setPassageDebug(this.addDebugFolder(debug, "Passage"));

@@ -71,7 +71,14 @@ export default class HUD {
     this.passageAnimation = this.passage.animate([
       { opacity: 0 }, { opacity: 1, offset: 0.1 }, { opacity: 1, offset: 0.76 }, { opacity: 0 },
     ], { duration: 1700, easing: "ease-out" });
+    this.passageAnimation.onfinish = () => this.clearPassage();
     if (points > 0) this.showPoints(points);
+  }
+
+  clearPassage() {
+    this.passageAnimation?.cancel();
+    this.passageGrade.textContent = "";
+    this.passageStatus.textContent = "";
   }
 
   showPoints(points) {
@@ -110,7 +117,7 @@ export default class HUD {
 
   showEnding() {
     this.statsBar.hidden = true;
-    this.passageAnimation?.cancel();
+    this.clearPassage();
     this.pointsAnimation?.cancel();
     this.points.textContent = "";
   }
@@ -158,7 +165,7 @@ export default class HUD {
     this.root.hidden = true;
     this.overlay.hidden = true;
     this.endingFade.style.opacity = "";
-    this.passageAnimation?.cancel();
+    this.clearPassage();
     this.noticeAnimation?.cancel();
     this.pointsAnimation?.cancel();
     this.points.textContent = "";

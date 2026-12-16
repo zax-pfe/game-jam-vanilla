@@ -14,8 +14,8 @@ import {
   PLAYER_ROLL_LIMIT,
 } from "../Game/config.js";
 import poses from "../Game/obstacle-poses.json";
-import cheaterData from "../Game/cheater-poses.json";
-import { fitsOpening, isUndersized, measurePassage } from "../Game/passage.js";
+import clearance from "../Game/pose-clearance.json";
+import { fitsOpening, measurePassage } from "../Game/passage.js";
 import applyChimneyBrickTextures from "./Materials/ChimneyBrickMaterial.js";
 
 const REVEAL_DELAY = 1;
@@ -67,7 +67,7 @@ export default class Obstacles {
           clip: pose.clip,
           contour: pose.contour,
           glow,
-          cheater: cheaterData.poses[pose.clip],
+          depth: clearance.poses[pose.clip],
           ...opening,
           passage: {},
           startZ: -(index + 1) * OBSTACLE_SPACING,
@@ -91,7 +91,7 @@ export default class Obstacles {
 
   /** Habille les obstacles avec les textures de briques préchargées (`items` : Resources). */
   applyTextures(items) {
-    if (!applyChimneyBrickTextures(this.brick, items, { weathered: true })) {
+    if (!applyChimneyBrickTextures(this.brick, items, { grey: true, stains: this.chimney.wallStains })) {
       console.warn("Textures des obstacles indisponibles : couleur unie.");
     }
   }
@@ -100,6 +100,36 @@ export default class Obstacles {
     this.revealMaterials = new Map();
     this.opaqueMaterials = new Map();
     this.revealOpacity = reference("userData.revealOpacity", "float");
+  }
+
+  getWarmupMeshes() {
+    const warmup = new Group();
+    const wall = this.walls[0];
+    if (!wall) return warmup;
+
+    // On garde ces objets hors scène pour conserver les pipelines des deux états du mur.
+    for (const revealing of [false, true]) {
+      const sample = wall.mesh.clone(false);
+      sample.position.set(0, 0, 0);
+      sample.visible = true;
+      sample.add(wall.glow.clone(false));
+      const garland = this.decorations?.obstacleGarland;
+      if (garland) sample.add(garland.clone(true));
+      sample.traverse((mesh) => {
+        if (!mesh.isMesh) return;
+        mesh.frustumCulled = false;
+        if (mesh.userData.accentColor !== undefined) {
+          mesh.userData.accentColor = new Color(mesh.userData.accentColor);
+        }
+        if (!revealing) return;
+        mesh.userData.revealOpacity = 0.5;
+        mesh.material = Array.isArray(mesh.material)
+          ? mesh.material.map((material) => this.getRevealMaterial(material))
+          : this.getRevealMaterial(mesh.material);
+      });
+      warmup.add(sample);
+    }
+    return warmup;
   }
 
   updateReveal(wall, opacity) {
@@ -122,6 +152,9 @@ export default class Obstacles {
   getRevealMaterial(material) {
     if (!this.revealMaterials.has(material)) {
       const fading = material.clone();
+      fading.positionNode = material.positionNode;
+      fading.outputNode = material.outputNode;
+      fading.emissiveNode = material.emissiveNode;
       fading.transparent = true;
       fading.depthWrite = false;
       fading.opacityNode = (material.opacityNode ?? materialOpacity).mul(this.revealOpacity);
@@ -142,11 +175,10 @@ export default class Obstacles {
     const loop = OBSTACLE_SPACING * walls.length;
     const recycleZ = this.chimney.recycleZ;
     const playerZ = santa.root.position.z;
-    const passageZ = playerZ + 1.2;
     const previousScroll = this.scroll;
     this.scroll = scroll;
     const cameraZ = this.camera.position.z;
-    this.revealZ.value = cameraZ + OBSTACLE_THICKNESS / 2 - OBSTACLE_SPACING + this.chimney.speed * REVEAL_DELAY;
+    this.revealZ.value = cameraZ + OBSTACLE_THICKNESS / 2 - OBSTACLE_SPACING + this.chimney.fallSpeed * REVEAL_DELAY;
     let active;
     let grade;
     for (const wall of walls) {
@@ -173,7 +205,8 @@ export default class Obstacles {
       wall.mesh.visible = opacity > 0;
       this.updateReveal(wall, opacity);
 
-      if (wall.mesh.position.z <= passageZ && (!active || wall.mesh.position.z > active.mesh.position.z)) {
+      const poseEnd = playerZ + Math.max(1.2, wall.depth.maxZ * santa.root.scale.x + HALF_THICKNESS);
+      if (wall.mesh.position.z <= poseEnd && (!active || wall.mesh.position.z > active.mesh.position.z)) {
         active = wall;
       }
     }
@@ -202,28 +235,20 @@ export default class Obstacles {
   }
 
   gradeCrossing(wall, previousZ, z, roll) {
-    const { passage, cheater } = wall;
+    const { passage, depth } = wall;
     if (passage.scored) return;
     const { z: playerZ } = this.santa.root.position;
     const scale = this.santa.root.scale.x;
-    const crossedCenter = previousZ < playerZ && z >= playerZ;
-    if (crossedCenter && (!cheater || !isUndersized(scale, wall))) {
-      passage.scored = true;
-      return measurePassage(roll, scale, wall);
-    }
-    if (!cheater) return;
-    if (crossedCenter) passage.awaitingClearance = true;
-
-    // The baked silhouette assumes the centered pose and the player's Z roll.
-    const front = playerZ + cheater.minZ * scale;
-    const back = playerZ + cheater.maxZ * scale;
+    // On vérifie le passage tant que le mur et la pose se chevauchent sur Z.
+    const front = playerZ + depth.minZ * scale;
+    const back = playerZ + depth.maxZ * scale;
     if (z + HALF_THICKNESS >= front && previousZ - HALF_THICKNESS <= back && !passage.blocked) {
-      passage.checked = true;
-      passage.blocked = !fitsOpening(roll, scale, wall, cheaterData.angleStepDegrees);
+      passage.blocked = !fitsOpening(roll, scale, wall);
     }
-    if (passage.awaitingClearance && (passage.blocked || z - HALF_THICKNESS > back)) {
+    if (previousZ < playerZ && z >= playerZ) passage.result = measurePassage(roll, scale, wall);
+    if (passage.result && (passage.blocked || z - HALF_THICKNESS > back)) {
       passage.scored = true;
-      return { grade: passage.checked && !passage.blocked ? "Cheater" : "Not passed" };
+      return passage.blocked ? { ...passage.result, grade: "Not passed" } : passage.result;
     }
   }
 }

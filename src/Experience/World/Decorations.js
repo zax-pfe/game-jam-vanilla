@@ -15,7 +15,8 @@ import { bendViewPosition } from "../Rendering/WorldCurve.js";
 import { createDecorationModels } from "./DecorationModels.js";
 
 const SECTION_LENGTH = 2.5;
-const SECTION_COUNT = 28;
+// Le retour se fait au-delà du brouillard et de la dernière paroi, même pour une guirlande longue.
+const SECTION_COUNT = 36;
 const POOL_LENGTH = SECTION_LENGTH * SECTION_COUNT;
 const DECOR_DEPTH_MARGIN = 7;
 const BASE_SCALE = { ledge: 1.1, wall: 1.95, web: 2.3 };
@@ -68,10 +69,8 @@ export default class Decorations {
       const startZ = chimney.entranceZ - SECTION_LENGTH * (index + 0.5);
       const section = { group, startZ, instances: new Map(), accents: [] };
       this.root.add(group);
-      this.populate(section);
       return section;
     });
-    this.update(chimney.scroll.value);
   }
 
   setupMetalAccents() {
@@ -211,13 +210,17 @@ export default class Decorations {
       const pastEntrance = section.startZ + distance - this.recycleZ;
       if (pastEntrance > 0) {
         section.startZ -= Math.ceil(pastEntrance / POOL_LENGTH) * POOL_LENGTH;
-        this.populate(section);
+        section.ready = false;
       }
       const z = section.startZ + distance;
       section.group.position.z = z;
       if (view) {
         const depth = -(view[10] * z + view[14]);
         section.group.visible = depth > -DECOR_DEPTH_MARGIN && depth < fade.far.value + DECOR_DEPTH_MARGIN;
+      }
+      if (section.group.visible && !section.ready) {
+        this.populate(section);
+        section.ready = true;
       }
     }
   }

@@ -5,10 +5,9 @@
 // Les scènes les récupèrent dans load(items) avec items.get(name).
 export default [
   // Modèles
-  // Jeu : poses +1 à +9 ajustées pour les obstacles.
+  // Poses +1 à +9 pour les obstacles et clips sur place pour l'intro.
   { name: "santa", path: "models/Santa/Santa Animated.glb" },
-  // Intro : mêmes animations, mais sur place (le déplacement est fait par la timeline).
-  { name: "santaInPlace", path: "models/Santa/Santa Animated - InPlace.glb" },
+  { name: "santaIntro", path: "models/Santa/Santa Intro.glb" },
   { name: "chimneyDecor", path: "models/chimney/decor.glb", optional: true },
   { name: "bottle", path: "models/Collectibles/bottle.glb", optional: true },
 

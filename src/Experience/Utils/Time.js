@@ -3,6 +3,7 @@ export default class Time {
     this.start = null;
     this.previous = null;
     this.delta = 0;
+    this.realDelta = 0;
     this.elapsed = 0;
   }
 
@@ -11,9 +12,14 @@ export default class Time {
     this.start ??= seconds;
     this.previous ??= seconds;
 
-    // Limite le pas de simulation au retour d’un onglet en arrière-plan.
-    this.delta = Math.min(Math.max(0, seconds - this.previous), 0.05);
+    // Le chrono utilise le temps écoulé ; on borne le pas des animations.
+    this.realDelta = Math.max(0, seconds - this.previous);
+    this.delta = Math.min(this.realDelta, 0.05);
     this.elapsed = seconds - this.start;
     this.previous = seconds;
+  }
+
+  resetFrame() {
+    this.previous = null;
   }
 }

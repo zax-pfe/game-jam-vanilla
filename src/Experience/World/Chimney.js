@@ -6,7 +6,7 @@ const WIDTH = 8;
 const HEIGHT = WIDTH * 9 / 16;
 const LENGTH = 76;
 const ENTRANCE_Z = 9;
-const DEFAULT_FALL_SPEED = 4.5;
+export const DEFAULT_FALL_SPEED = 4.5;
 // Subdivisions dans la longueur : la courbure (WorldCurve) déplace les sommets, il en faut assez.
 const LENGTH_SEGMENTS = 152;
 const END_ENTRANCE_EXTENSION = 24;
@@ -22,8 +22,10 @@ export default class Chimney {
     this.entranceZ = ENTRANCE_Z;
     this.recycleZ = ENTRANCE_Z + 3;
     this.speed = DEFAULT_FALL_SPEED;
+    this.speedMultiplier = 1;
     this.scroll = uniform(0);
     this.parallax = uniform(true);
+    this.wallStains = uniform(0.29);
     this.material = new MeshStandardNodeMaterial({ color: 0x51332e, roughness: 0.88 });
     this.material.name = "Chimney Brick";
     this.horizontal = new PlaneGeometry(WIDTH, LENGTH, 1, LENGTH_SEGMENTS);
@@ -72,7 +74,7 @@ export default class Chimney {
   applyTextures(items) {
     this.horizontal.computeTangents();
     this.vertical.computeTangents();
-    const options = { scroll: this.scroll, parallax: this.parallax, weathered: true };
+    const options = { scroll: this.scroll, parallax: this.parallax, grey: true, stains: this.wallStains };
     if (!applyChimneyBrickTextures(this.material, items, options)) {
       console.warn("Textures de la cheminée indisponibles : couleur unie.");
     }
@@ -95,7 +97,11 @@ export default class Chimney {
   }
 
   update(delta) {
-    this.scroll.value += this.speed * delta;
+    this.scroll.value += this.fallSpeed * delta;
+  }
+
+  get fallSpeed() {
+    return this.speed * this.speedMultiplier;
   }
 
   destroy() {
