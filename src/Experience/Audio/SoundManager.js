@@ -38,17 +38,15 @@ export default class SoundManager {
 
   onSceneChange(scene) {
     this.stopLoop();
-    this.stop("wind");
+    // Le vent part déjà dans l'intro (entrée dans la cheminée) : on le garde jusque dans la partie.
+    if (scene !== "game") this.stop("wind");
 
     if (scene === "intro") {
       this.loop("waitingGame", 8);
     }
     if (scene === "game") {
       this.resetSeries();
-      this.fadeIn("wind", 1500);
-      this.play("jumpSfx");
-      setTimeout(() => this.play("jump"), 100);
-      setTimeout(() => this.play("startGame"), 800);
+      if (!this.isPlaying("wind")) this.fadeIn("wind", 1500);
     }
   }
 
@@ -70,6 +68,14 @@ export default class SoundManager {
     const id = sound.play();
     sound.rate(rate, id);
     return sound;
+  }
+
+  isPlaying(name) {
+    return (this.sounds[name] ?? []).some((sound) => sound.playing());
+  }
+
+  isTalking(group = "game") {
+    return !!this.currentVoices[group]?.playing();
   }
 
   scoreTick(step) {
@@ -99,12 +105,16 @@ export default class SoundManager {
     sound.fade(0, sound.baseVolume, duration);
   }
 
-  stop(name) {
-    for (const sound of this.sounds[name] ?? []) this.fadeOut(sound);
+  stop(name, duration = 400) {
+    for (const sound of this.sounds[name] ?? []) this.fadeOut(sound, duration);
   }
 
   loop(name, delay = 3) {
     this.stopLoop();
+    if (this.isTalking()) {
+      this.loopTimer = setTimeout(() => this.loop(name, delay), 300);
+      return;
+    }
     this.loopSound = this.play(name);
     this.loopSound?.once("end", () => {
       this.loopTimer = setTimeout(() => this.loop(name, delay), delay * 1000);
@@ -153,7 +163,7 @@ export default class SoundManager {
     add("Mur percuté", () => this.play("wallHit"));
     add("Coincé", () => this.play("wallStuck"));
     for (const type of ["cookie", "shot", "letter", "fire", "coal"]) {
-      add(`Ramasser : ${type}`, () => this.collect(type, 1)); // la voix à chaque appui
+      add(`Ramasser : ${type}`, () => this.collect(type, 1));
     }
     add("Toucher un piège (reset)", () => this.resetSeries());
     add("Perdu", () => this.play("lose"));

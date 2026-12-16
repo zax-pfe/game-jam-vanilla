@@ -82,6 +82,7 @@ export default class SceneManager {
       return;
     }
     next.onCollect = (Item) => this.onCollect?.(Item);
+    next.onSound = (name, options) => this.onSound?.(name, options);
     if (this.debug.active) next.setDebug(this.debug);
 
     const previous = this.current;

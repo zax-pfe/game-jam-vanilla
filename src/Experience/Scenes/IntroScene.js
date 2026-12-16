@@ -51,6 +51,16 @@ const SEQUENCE = {
   apex: 1.3, // saut : il passe par le point rouge, sommet de la trajectoire
   endWidth: 0.28, // largeur et profondeur finales ; la hauteur reste inchangée
   scaleStart: 0.95, // saut : début de l'amincissement avant la descente
+  // Sons (secondes depuis Start), calés sur les clips :
+  drinkAt: 1.7, // glouglou : la main arrive à la bouche à 1,65 s de « Intro Sitting Drinking »
+  startVoiceDelay: 0.5, // la réplique de départ (start/) 0,5 s après le bruit du saut
+  hopAt: 0.68, // « hop » : les hanches commencent à monter dans « Intro Stand Up » (0,71 s)
+  getUpAt: 1.45, // réplique « get up », juste après le « hop »
+  bottleFall: 0.35, // la bouteille touche la neige 0,35 s après avoir quitté sa main
+  // Pas dans la neige : le 1er quand il finit de se lever, puis un tous les 0,4 s pendant qu'il avance vers la cheminée
+  steps: [1.62, 2.05, 2.45, 2.85],
+  enterChimney: -0.15, // whoosh : un peu avant de disparaître dans le conduit
+  windFade: 0.8, // le vent de la chute monte dès l'entrée dans la cheminée (secondes)
 };
 
 const BOTTLES = [
@@ -83,7 +93,11 @@ export default class IntroScene extends BaseScene {
     this.addCityBackdrop(items.get("nightCity"));
     const asset = items.get("santa");
     const intro = items.get("santaIntro");
-    this.santa = new Santa(this.instance, { ...asset, animations: [...asset.animations, ...intro.animations] }, IDLE_ANIMATION);
+    this.santa = new Santa(
+      this.instance,
+      { ...asset, animations: [...asset.animations, ...intro.animations] },
+      IDLE_ANIMATION,
+    );
     const { root } = this.santa;
     root.position.set(SANTA_X, 0, SANTA_Z);
     root.scale.setScalar(SANTA_SCALE);
@@ -95,7 +109,8 @@ export default class IntroScene extends BaseScene {
 
     roof.updateMatrixWorld(true);
     const pose = new Box3().setFromObject(root, true);
-    root.position.y = snowHeightAt(roof, root.position.x, root.position.z) - pose.min.y - 0.045;
+    root.position.y =
+      snowHeightAt(roof, root.position.x, root.position.z) - pose.min.y - 0.045;
     this.santaHome = root.position.clone(); // point de départ, pour rejouer la séquence
     this.roof = roof;
     this.phase = "idle";
@@ -147,10 +162,17 @@ export default class IntroScene extends BaseScene {
     const wood = new MeshStandardMaterial({ color: 0x412c24, roughness: 0.95 });
     const crate = new Mesh(new BoxGeometry(0.56, height, 0.5), wood);
     crate.name = "Santa's seat";
-    crate.position.set(position.x + 0.07, ground + height / 2, position.z - 0.1);
+    crate.position.set(
+      position.x + 0.07,
+      ground + height / 2,
+      position.z - 0.1,
+    );
     crate.rotation.y = this.idleRotationY;
     this.instance.add(crate);
-    const snow = new Mesh(new BoxGeometry(0.58, 0.035, 0.52), new MeshStandardMaterial({ color: 0xd8e5ee, roughness: 1 }));
+    const snow = new Mesh(
+      new BoxGeometry(0.58, 0.035, 0.52),
+      new MeshStandardMaterial({ color: 0xd8e5ee, roughness: 1 }),
+    );
     snow.position.y = height / 2;
     crate.add(snow);
   }
@@ -160,7 +182,9 @@ export default class IntroScene extends BaseScene {
     const hand = this.santa.model.getObjectByName("mixamorigRightHand");
     if (!hand) return;
     bottle.scale.setScalar(0.62);
-    const center = new Box3().setFromObject(bottle, true).getCenter(new Vector3());
+    const center = new Box3()
+      .setFromObject(bottle, true)
+      .getCenter(new Vector3());
     bottle.position.sub(center);
     // Un groupe au niveau de la main : le modèle de bouteille est centré autour de la prise.
     const grip = new Group();
@@ -172,18 +196,42 @@ export default class IntroScene extends BaseScene {
     grip.quaternion.copy(hand.getWorldQuaternion(new Quaternion()).invert());
     this.handBottle = grip;
     this.bottleHand = hand;
-    this.bottleHome = { position: grip.position.clone(), quaternion: grip.quaternion.clone() };
-    this.bottleGroundY = snowHeightAt(this.roof, this.santaHome.x, this.santaHome.z) + 0.06;
+    this.bottleHome = {
+      position: grip.position.clone(),
+      quaternion: grip.quaternion.clone(),
+    };
+    this.bottleGroundY =
+      snowHeightAt(this.roof, this.santaHome.x, this.santaHome.z) + 0.06;
   }
 
   update(delta) {
     // La timeline et le squelette avancent du même pas, même quand le rendu ralentit.
-    const step = delta * (this.timeline && this.phase !== "complete" ? this.sequence.speed : 1);
+    const step =
+      delta *
+      (this.timeline && this.phase !== "complete" ? this.sequence.speed : 1);
     if (this.timeline && this.phase !== "complete") {
-      this.timeline.time(Math.min(this.timeline.duration(), this.timeline.time() + step));
-      this.santaShadow.center.value.set(this.santa.root.position.x + 0.1, this.santa.root.position.z + 0.39);
+      this.timeline.time(
+        Math.min(this.timeline.duration(), this.timeline.time() + step),
+      );
+      this.santaShadow.center.value.set(
+        this.santa.root.position.x + 0.1,
+        this.santa.root.position.z + 0.39,
+      );
     }
     this.santa.update(step);
+    this.updateDrink();
+  }
+
+  /** En attendant Start : glouglou à chaque gorgée (le clip tourne en boucle). */
+  updateDrink() {
+    if (this.phase !== "idle") return;
+    const time = this.santa.actions.get(IDLE_ANIMATION).time;
+    const last = this.lastIdleTime ?? time;
+    const looped = time < last; // le clip est reparti du début
+    if ((last < this.sequence.drinkAt || looped) && time >= this.sequence.drinkAt) {
+      this.onSound?.("drink", { ifQuiet: true }); // pas si le Père Noël parle déjà
+    }
+    this.lastIdleTime = time;
   }
 
   /** Assis -> lever -> pas ivres vers la cheminée -> saut et amincissement magique. */
@@ -208,15 +256,31 @@ export default class IntroScene extends BaseScene {
       this.handBottle.scale.setScalar(1);
     }
 
-    const turnAt = santa.actions.get(STAND_ANIMATION).getClip().duration - timing.standOverlap;
-    const jumpAt = turnAt + santa.actions.get(TURN_ANIMATION).getClip().duration - timing.jumpFade;
+    const turnAt =
+      santa.actions.get(STAND_ANIMATION).getClip().duration -
+      timing.standOverlap;
+    const jumpAt =
+      turnAt +
+      santa.actions.get(TURN_ANIMATION).getClip().duration -
+      timing.jumpFade;
     const takeoff = jumpAt + timing.takeoff;
     const apex = jumpAt + Math.max(timing.apex, timing.takeoff + 0.01);
     const rise = apex - takeoff;
-    const fall = fallDuration(this.santaHome.y, apexPoint.position.y, landingPoint.position.y, rise);
+    const fall = fallDuration(
+      this.santaHome.y,
+      apexPoint.position.y,
+      landingPoint.position.y,
+      rise,
+    );
     const landing = apex + fall;
-    const scaleStart = MathUtils.clamp(jumpAt + timing.scaleStart, takeoff, apex - 0.01);
-    const completed = new Promise((resolve) => (this.resolveSequence = resolve));
+    const scaleStart = MathUtils.clamp(
+      jumpAt + timing.scaleStart,
+      takeoff,
+      apex - 0.01,
+    );
+    const completed = new Promise(
+      (resolve) => (this.resolveSequence = resolve),
+    );
     this.phase = "standing";
     santa.play(STAND_ANIMATION, timing.fade, { once: true, restart: true });
 
@@ -230,27 +294,113 @@ export default class IntroScene extends BaseScene {
       },
     });
     this.timeline
-      .call(() => {
-        this.phase = "turning";
-        santa.play(TURN_ANIMATION, timing.standOverlap, { once: true, restart: true });
-        if (this.handBottle) this.instance.attach(this.handBottle);
-      }, null, turnAt)
-      .to(root.rotation, { y: START_ROTATION_Y, duration: timing.rotationDuration, ease: "sine.inOut" }, turnAt + timing.rotationStart)
-      .to(root.position, { x: JUMP_X, duration: Math.max(0.1, jumpAt - turnAt - timing.stepStart), ease: "none" }, turnAt + timing.stepStart)
-      .call(() => {
-        this.phase = "jumping";
-        santa.play(START_ANIMATION, timing.jumpFade, { once: true, restart: true });
-      }, null, jumpAt)
-      .to(shadow.strength, { value: 0, duration: rise, ease: "power1.out" }, takeoff)
-      .to(root.position, { x: apexPoint.position.x, z: apexPoint.position.z, duration: rise, ease: "sine.inOut" }, takeoff)
-      .to(root.position, { y: apexPoint.position.y, duration: rise, ease: "power2.out" }, takeoff)
-      .to(root.position, { x: landingPoint.position.x, y: landingPoint.position.y, z: landingPoint.position.z, duration: fall, ease: "power2.in" }, apex)
+      .call(
+        () => {
+          this.phase = "turning";
+          santa.play(TURN_ANIMATION, timing.standOverlap, {
+            once: true,
+            restart: true,
+          });
+          if (this.handBottle) this.instance.attach(this.handBottle);
+        },
+        null,
+        turnAt,
+      )
+      .to(
+        root.rotation,
+        {
+          y: START_ROTATION_Y,
+          duration: timing.rotationDuration,
+          ease: "sine.inOut",
+        },
+        turnAt + timing.rotationStart,
+      )
+      .to(
+        root.position,
+        {
+          x: JUMP_X,
+          duration: Math.max(0.1, jumpAt - turnAt - timing.stepStart),
+          ease: "none",
+        },
+        turnAt + timing.stepStart,
+      )
+      .call(
+        () => {
+          this.phase = "jumping";
+          santa.play(START_ANIMATION, timing.jumpFade, {
+            once: true,
+            restart: true,
+          });
+        },
+        null,
+        jumpAt,
+      );
+
+    // Sons de l'intro, calés sur la timeline (onSound : voir Experience.js)
+    for (const at of timing.steps) this.timeline.call(() => this.onSound?.("steps"), null, at);
+    this.timeline
+      .call(() => this.onSound?.("getUpHop"), null, timing.hopAt)
+      .call(() => this.onSound?.("getUp"), null, timing.getUpAt)
+      .call(() => this.onSound?.("bottleSfx"), null, turnAt + timing.bottleFall)
+      .call(() => this.onSound?.("wallSuccessSfx"), null, landing + timing.enterChimney)
+      .call(() => this.onSound?.("wind", { fadeIn: timing.windFade }), null, landing)
+      // Le saut : le bruit, puis la réplique de départ (start/ : « Hiya », « Banzai »…)
+      .call(() => this.onSound?.("jumpSfx"), null, takeoff)
+      .call(() => this.onSound?.("startGame"), null, takeoff + timing.startVoiceDelay)
+      .to(
+        shadow.strength,
+        { value: 0, duration: rise, ease: "power1.out" },
+        takeoff,
+      )
+      .to(
+        root.position,
+        {
+          x: apexPoint.position.x,
+          z: apexPoint.position.z,
+          duration: rise,
+          ease: "sine.inOut",
+        },
+        takeoff,
+      )
+      .to(
+        root.position,
+        { y: apexPoint.position.y, duration: rise, ease: "power2.out" },
+        takeoff,
+      )
+      .to(
+        root.position,
+        {
+          x: landingPoint.position.x,
+          y: landingPoint.position.y,
+          z: landingPoint.position.z,
+          duration: fall,
+          ease: "power2.in",
+        },
+        apex,
+      )
       // Seuls X et Z changent : il garde toute sa hauteur en entrant dans le conduit.
-      .to(root.scale, { x: SANTA_SCALE * timing.endWidth, z: SANTA_SCALE * timing.endWidth, duration: apex - scaleStart, ease: "power2.inOut" }, scaleStart);
+      .to(
+        root.scale,
+        {
+          x: SANTA_SCALE * timing.endWidth,
+          z: SANTA_SCALE * timing.endWidth,
+          duration: apex - scaleStart,
+          ease: "power2.inOut",
+        },
+        scaleStart,
+      );
     if (this.handBottle) {
       this.timeline
-        .to(this.handBottle.position, { y: this.bottleGroundY, duration: 0.35, ease: "power2.in" }, turnAt)
-        .to(this.handBottle.rotation, { x: Math.PI / 2, z: -0.3, duration: 0.35 }, turnAt);
+        .to(
+          this.handBottle.position,
+          { y: this.bottleGroundY, duration: 0.35, ease: "power2.in" },
+          turnAt,
+        )
+        .to(
+          this.handBottle.rotation,
+          { x: Math.PI / 2, z: -0.3, duration: 0.35 },
+          turnAt,
+        );
     }
     return completed;
   }
@@ -258,7 +408,9 @@ export default class IntroScene extends BaseScene {
   setDebug(debug) {
     // Mêmes réglages que dans le jeu : animation, taille, position, rotation...
     const folder = this.addDebugFolder(debug, "Santa");
-    folder.add({ start: () => this.startAnimation() }, "start").name("Start anim");
+    folder
+      .add({ start: () => this.startAnimation() }, "start")
+      .name("Start anim");
     // Timings de la séquence (secondes), pris en compte au prochain « Start anim ».
     const timing = this.sequence;
     folder.add(timing, "speed", 0.25, 3, 0.05).name("Sequence speed");
@@ -270,16 +422,31 @@ export default class IntroScene extends BaseScene {
     folder.add(timing, "stepStart", 0, 1, 0.01).name("Step start");
     folder.add(timing, "takeoff", 0, 2.17, 0.01).name("Takeoff");
     folder.add(timing, "apex", 0, 3, 0.01).name("Apex (red)");
-    folder.add(timing, "endWidth", 0.1, 1, 0.01).name("Chimney width (height kept)");
+    folder
+      .add(timing, "endWidth", 0.1, 1, 0.01)
+      .name("Chimney width (height kept)");
     folder.add(timing, "scaleStart", 0, 3, 0.01).name("Scale start");
     const logTiming = () => {
       const { start, end } = this.markers;
       const rise = Math.max(timing.apex - timing.takeoff, 0.01);
-      const fall = fallDuration(this.santaHome.y, start.position.y, end.position.y, rise);
-      const stand = this.santa.actions.get(STAND_ANIMATION).getClip().duration - timing.standOverlap;
-      const turn = this.santa.actions.get(TURN_ANIMATION).getClip().duration - timing.jumpFade;
+      const fall = fallDuration(
+        this.santaHome.y,
+        start.position.y,
+        end.position.y,
+        rise,
+      );
+      const stand =
+        this.santa.actions.get(STAND_ANIMATION).getClip().duration -
+        timing.standOverlap;
+      const turn =
+        this.santa.actions.get(TURN_ANIMATION).getClip().duration -
+        timing.jumpFade;
       const total = stand + turn + timing.takeoff + rise + fall;
-      console.log("Santa sequence", { ...timing }, `durée totale : ${(total / timing.speed).toFixed(2)} s`);
+      console.log(
+        "Santa sequence",
+        { ...timing },
+        `durée totale : ${(total / timing.speed).toFixed(2)} s`,
+      );
     };
     folder.add({ logTiming }, "logTiming").name("Log timings");
     this.santa.setDebug(folder);
@@ -324,12 +491,19 @@ export default class IntroScene extends BaseScene {
       ["End (green)", end],
     ]) {
       for (const axis of ["x", "y", "z"]) {
-        jump.add(marker.position, axis, -10, 10, 0.01).name(`${label} ${axis.toUpperCase()}`);
+        jump
+          .add(marker.position, axis, -10, 10, 0.01)
+          .name(`${label} ${axis.toUpperCase()}`);
       }
     }
     // Pour recopier les valeurs trouvées dans JUMP_MARKERS.
     const log = () =>
-      console.log("Jump start", start.position.toArray(), "end", end.position.toArray());
+      console.log(
+        "Jump start",
+        start.position.toArray(),
+        "end",
+        end.position.toArray(),
+      );
     jump.add({ log }, "log").name("Log positions");
   }
 
@@ -350,7 +524,10 @@ export default class IntroScene extends BaseScene {
     map.colorSpace = SRGBColorSpace;
 
     const height = 57;
-    const geometry = new PlaneGeometry((height * map.image.width) / map.image.height, height);
+    const geometry = new PlaneGeometry(
+      (height * map.image.width) / map.image.height,
+      height,
+    );
     const material = new MeshBasicMaterial({ map, toneMapped: false });
     const backdrop = new Mesh(geometry, material);
     backdrop.name = "Distant City";

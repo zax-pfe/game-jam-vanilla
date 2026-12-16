@@ -24,10 +24,26 @@ export default class Experience {
     this.resources = new Resources(import.meta.env.BASE_URL);
     this.ui = new UI(uiRoot);
     this.scenes = new SceneManager(this);
-    this.ui.menu.onStart = () => this.scenes.startGame();
+    this.ui.menu.onStart = () => {
+      this.sound.stopLoop(); // la voix du menu s'arrête en fondu
+      return this.scenes.startGame();
+    };
     this.sound = new SoundManager(this.debug);
     this.scenes.onChange = (name) => this.sound.onSceneChange(name);
     this.scenes.onCollect = (Item) => this.sound.collect(Item.sound, Item.voiceChance);
+    // Une scène demande un son à un moment précis (ex. le saut de l'intro).
+    // ifQuiet : seulement si aucune voix ne parle déjà (le glouglou pendant le menu).
+    // fadeIn : le son monte en fondu (secondes), ex. le vent quand il entre dans la cheminée.
+    // fadeOut : le son s'éteint progressivement (secondes), ex. sa voix quand il tombe au fond.
+    // stop : arrête en fondu un son qui joue déjà (secondes), ex. le vent à la fin.
+    // rate : vitesse de lecture (1 = normal, plus haut = plus aigu), pour varier un son répété.
+    this.scenes.onSound = (name, { ifQuiet = false, fadeIn = 0, fadeOut = 0, stop = 0, rate = 1 } = {}) => {
+      if (stop) return this.sound.stop(name, stop * 1000);
+      if (ifQuiet && this.sound.isTalking()) return;
+      if (fadeIn) return this.sound.fadeIn(name, fadeIn * 1000);
+      const sound = this.sound.play(name, { rate });
+      if (fadeOut) this.sound.fadeOut(sound, fadeOut * 1000);
+    };
 
     // Bouton Home de la borne, "Oui" dans la fenêtre d'Axis : sur l'ordi, retour au menu.
     this.onExit = () => {

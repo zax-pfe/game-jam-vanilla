@@ -36,6 +36,8 @@ function applyWorldEffects(object, vents) {
 }
 
 const END_CAMERA_DURATION = 0.7;
+// Son d'un mur traversé : ton du whoosh au hasard (1 = normal)
+const PASSAGE_PITCH = { min: 0.85, max: 1.2 };
 const END_FOLLOW_DURATION = 1.55;
 const END_RELEASE_DURATION = 1.85;
 const END_BRAKE_DURATION = 0.65;
@@ -214,7 +216,10 @@ export default class GameScene extends BaseScene {
     // la traversée d'un mur ; le chrono de la partie, lui, reste en temps réel.
     this.timeScale = this.computeTimeScale();
     const passage = this.advanceTunnel(Math.min(activeTime, MAX_PLAY_STEP) * this.timeScale);
-    if (passage) this.hud?.showPassage(this.run.pass(passage));
+    if (passage) {
+      this.hud?.showPassage(this.run.pass(passage));
+      this.playPassageSound(passage.grade);
+    }
     this.updatePassageDebug?.();
     this.hud?.update(this.run, GAME_CONFIG.maxLives);
 
@@ -254,6 +259,20 @@ export default class GameScene extends BaseScene {
     this.environment.update(distance, this.worldElapsed, camera);
     this.decorations.update(distance, camera);
     this.decorations.updateLights(camera);
+  }
+
+  // Le son du mur, au moment où le Père Noël l'atteint :
+  // - percuté (« Not passed ») : le choc (wall/hit/sfx-impact) + un cri de détresse (wall/hit/voice) ;
+  // - traversé : le whoosh, chaque fois à un ton différent, + sa réplique (wall/success/voice).
+  playPassageSound(grade) {
+    if (grade === "Not passed") {
+      this.onSound?.("wallHitSfx");
+      this.onSound?.("wallHit");
+      return;
+    }
+    const rate = PASSAGE_PITCH.min + Math.random() * (PASSAGE_PITCH.max - PASSAGE_PITCH.min);
+    this.onSound?.("wallSuccessSfx", { rate });
+    this.onSound?.("wallSuccess");
   }
 
   startEndShot() {
@@ -306,6 +325,12 @@ export default class GameScene extends BaseScene {
     }
     delta = Math.min(delta, END_DURATION - shot.elapsed);
     shot.elapsed += delta;
+    // La caméra le lâche : sa voix part, déjà douce, et s'éteint pendant qu'il tombe au fond.
+    if (!shot.fallVoice && shot.elapsed >= END_FOLLOW_DURATION) {
+      shot.fallVoice = true;
+      this.onSound?.("fallOutro", { fadeOut: END_RELEASE_DURATION + END_FADE_DURATION });
+      this.onSound?.("wind", { stop: END_RELEASE_DURATION + END_FADE_DURATION }); // le vent retombe avec lui
+    }
     const framing = MathUtils.smootherstep(shot.elapsed, 0, END_CAMERA_DURATION);
     const followTime = Math.min(shot.elapsed, END_FOLLOW_DURATION);
     const releaseTime = Math.max(0, shot.elapsed - END_FOLLOW_DURATION);

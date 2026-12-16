@@ -30,6 +30,37 @@ export default {
     volume: 0.7,
   },
 
+  drink: {
+    type: "voice",
+    folder: "sounds/animation/",
+    files: ["voice-drink"],
+    volume: MIX.voice,
+  },
+  getUpHop: {
+    type: "voice",
+    folder: "sounds/animation/",
+    files: ["voice-hop"],
+    volume: MIX.voice,
+  },
+  getUp: {
+    type: "voice",
+    folder: "sounds/animation/",
+    files: ["voice-getup-01", "voice-getup-02", "voice-getup-03"],
+    volume: MIX.voice,
+  },
+  steps: {
+    type: "sfx",
+    folder: "sounds/animation/",
+    files: ["sfx-step-01", "sfx-step-02", "sfx-step-03"],
+    volume: MIX.sfx * 0.85,
+  },
+  bottleSfx: {
+    type: "sfx",
+    folder: "sounds/animation/",
+    files: ["sfx-bottle-snow"],
+    volume: MIX.sfx,
+  },
+
   jump: {
     type: "voice",
     folder: "sounds/jump/",
@@ -88,14 +119,13 @@ export default {
       "voice-03",
       "voice-04",
       "voice-05",
-      "voice-06",
     ],
     volume: MIX.voice,
   },
   wallSuccessSfx: {
     type: "sfx",
     folder: "sounds/wall/success/",
-    files: ["sfx-whoosh-01", "sfx-whoosh-02"],
+    files: ["sfx-whoosh-02"], // un seul whoosh : le ton change à chaque mur (voir GameScene)
     volume: MIX.sfx,
   },
   wallHit: {
@@ -133,12 +163,19 @@ export default {
     type: "sfx",
     folder: "sounds/collectible/cookie/",
     files: ["sfx-bite-01"],
-    volume: MIX.sfx,
+    volume: MIX.sfx * 0.55,
   },
   cookie: {
     type: "voice",
     folder: "sounds/collectible/cookie/",
-    files: ["voice-01", "voice-02", "voice-03", "voice-04"],
+    files: [
+      "voice-01",
+      "voice-02",
+      "voice-03",
+      "voice-04",
+      "voice-05",
+      "voice-06",
+    ],
     volume: MIX.voice,
   },
   letterSfx: {
@@ -191,6 +228,12 @@ export default {
     volume: MIX.voice,
   },
 
+  fallOutro: {
+    type: "voice",
+    folder: "sounds/end/fall-outro/",
+    files: ["voice-01", "voice-02", "voice-03"],
+    volume: MIX.voice * 0.6,
+  },
   lose: {
     type: "voice",
     folder: "sounds/end/lose/",
@@ -201,6 +244,13 @@ export default {
     type: "sfx",
     folder: "sounds/end/lose/",
     files: ["sfx-impact-01"],
+    volume: MIX.sfx,
+  },
+
+  bottleSnow: {
+    type: "sfx",
+    folder: "sounds/animation/",
+    files: ["sfx-bottle-snow"],
     volume: MIX.sfx,
   },
 };
