@@ -195,30 +195,6 @@ export default {
     files: ["voice-01", "voice-02"],
     volume: MIX.voice,
   },
-  fireSfx: {
-    type: "sfx",
-    folder: "sounds/collectible/fire/",
-    files: ["sfx-fire"],
-    volume: MIX.sfx,
-  },
-  fire: {
-    type: "voice",
-    folder: "sounds/collectible/fire/",
-    files: ["voice-01", "voice-02", "voice-03", "voice-04"],
-    volume: MIX.voice,
-  },
-  coalSfx: {
-    type: "sfx",
-    folder: "sounds/collectible/coal/",
-    files: ["sfx-stone"],
-    volume: MIX.sfx,
-  },
-  coal: {
-    type: "voice",
-    folder: "sounds/collectible/coal/",
-    files: ["voice-01", "voice-02", "voice-03", "voice-04"],
-    volume: MIX.voice,
-  },
 
   landing: {
     type: "sfx",

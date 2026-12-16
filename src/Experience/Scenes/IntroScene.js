@@ -413,19 +413,18 @@ export default class IntroScene extends BaseScene {
       .name("Start anim");
     // Timings de la séquence (secondes), pris en compte au prochain « Start anim ».
     const timing = this.sequence;
-    folder.add(timing, "speed", 0.25, 3, 0.05).name("Sequence speed");
-    folder.add(timing, "fade", 0, 2, 0.01).name("Fade sitting → stand");
-    folder.add(timing, "standOverlap", 0, 0.8, 0.01).name("Fade stand → steps");
-    folder.add(timing, "jumpFade", 0, 2, 0.01).name("Fade turn → jump");
-    folder.add(timing, "rotationStart", 0, 3, 0.01).name("Turn start");
-    folder.add(timing, "rotationDuration", 0.05, 3, 0.01).name("Turn duration");
-    folder.add(timing, "stepStart", 0, 1, 0.01).name("Step start");
-    folder.add(timing, "takeoff", 0, 2.17, 0.01).name("Takeoff");
-    folder.add(timing, "apex", 0, 3, 0.01).name("Apex (red)");
-    folder
-      .add(timing, "endWidth", 0.1, 1, 0.01)
-      .name("Chimney width (height kept)");
-    folder.add(timing, "scaleStart", 0, 3, 0.01).name("Scale start");
+    const sequence = debug.addFolder("Sequence", folder);
+    sequence.add(timing, "speed", 0.25, 3, 0.05).name("Sequence speed");
+    sequence.add(timing, "fade", 0, 2, 0.01).name("Fade sitting → stand");
+    sequence.add(timing, "standOverlap", 0, 0.8, 0.01).name("Fade stand → steps");
+    sequence.add(timing, "jumpFade", 0, 2, 0.01).name("Fade turn → jump");
+    sequence.add(timing, "rotationStart", 0, 3, 0.01).name("Turn start");
+    sequence.add(timing, "rotationDuration", 0.05, 3, 0.01).name("Turn duration");
+    sequence.add(timing, "stepStart", 0, 1, 0.01).name("Step start");
+    sequence.add(timing, "takeoff", 0, 2.17, 0.01).name("Takeoff");
+    sequence.add(timing, "apex", 0, 3, 0.01).name("Apex (red)");
+    sequence.add(timing, "endWidth", 0.1, 1, 0.01).name("Chimney width (height kept)");
+    sequence.add(timing, "scaleStart", 0, 3, 0.01).name("Scale start");
     const logTiming = () => {
       const { start, end } = this.markers;
       const rise = Math.max(timing.apex - timing.takeoff, 0.01);
@@ -448,12 +447,12 @@ export default class IntroScene extends BaseScene {
         `durée totale : ${(total / timing.speed).toFixed(2)} s`,
       );
     };
-    folder.add({ logTiming }, "logTiming").name("Log timings");
+    sequence.add({ logTiming }, "logTiming").name("Log timings");
     this.santa.setDebug(folder);
 
     // Ombre du Père Noël sur la neige.
     const shadow = this.santaShadow;
-    const shadowFolder = this.addDebugFolder(debug, "Santa shadow");
+    const shadowFolder = debug.addFolder("Shadow", folder);
     shadowFolder.add(shadow.center.value, "x", -4, 4, 0.01).name("Position X");
     shadowFolder.add(shadow.center.value, "y", -3, 3, 0.01).name("Position Z");
     shadowFolder.add(shadow.inner, "value", 0, 2, 0.01).name("Inner radius");
@@ -476,7 +475,7 @@ export default class IntroScene extends BaseScene {
 
     const { start, end } = this.markers;
     start.visible = end.visible = true;
-    const jump = this.addDebugFolder(debug, "Jump markers");
+    const jump = debug.addFolder("Jump markers", folder);
     const visibility = {
       get visible() {
         return start.visible;

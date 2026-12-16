@@ -23,7 +23,7 @@ import {
 } from "three/tsl";
 import { gaussianBlur } from "three/addons/tsl/display/GaussianBlurNode.js";
 
-const DEFAULT_BLOOM = { enabled: true, strength: 0.65, radius: 0, threshold: 0.25, resolution: 0.25 };
+const DEFAULT_BLOOM = { enabled: true, strength: 0.2, radius: 0, threshold: 0.25, resolution: 0.25 };
 const INTRO_BLOOM = { ...DEFAULT_BLOOM, strength: 0.2, threshold: 0.35, resolution: 0.5 };
 const DEFAULT_RENDER = { bloom: DEFAULT_BLOOM, pixelSize: 1.8 };
 const INTRO_RENDER = { bloom: INTRO_BLOOM, pixelSize: 1.6 };

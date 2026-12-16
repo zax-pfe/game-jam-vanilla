@@ -6,7 +6,6 @@ const WIDTH = 8;
 const HEIGHT = WIDTH * 9 / 16;
 const LENGTH = 76;
 const ENTRANCE_Z = 9;
-export const DEFAULT_FALL_SPEED = 4.5;
 // Subdivisions dans la longueur : la courbure (WorldCurve) déplace les sommets, il en faut assez.
 const LENGTH_SEGMENTS = 152;
 const END_ENTRANCE_EXTENSION = 24;
@@ -21,8 +20,7 @@ export default class Chimney {
     this.height = HEIGHT;
     this.entranceZ = ENTRANCE_Z;
     this.recycleZ = ENTRANCE_Z + 3;
-    this.speed = DEFAULT_FALL_SPEED;
-    this.speedMultiplier = 1;
+    this.fallSpeed = 0; // fournie à chaque image par GameManager
     this.scroll = uniform(0);
     this.parallax = uniform(true);
     this.wallStains = uniform(0.29);
@@ -98,10 +96,6 @@ export default class Chimney {
 
   update(delta) {
     this.scroll.value += this.fallSpeed * delta;
-  }
-
-  get fallSpeed() {
-    return this.speed * this.speedMultiplier;
   }
 
   destroy() {
