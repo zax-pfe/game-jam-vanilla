@@ -20,7 +20,7 @@ export default class SoundManager {
     this.sounds = {};
     this.lastIndex = {};
     this.series = {};
-    this.currentVoice = null;
+    this.currentVoices = {}; // une voix à la fois par groupe (le jeu, chaque objet)
     this.loopSound = null;
     this.loopTimer = null;
 
@@ -52,7 +52,8 @@ export default class SoundManager {
     }
   }
 
-  play(name, { rate = 1 } = {}) {
+  /** group : une nouvelle voix coupe seulement la voix du même groupe. */
+  play(name, { rate = 1, group = "game" } = {}) {
     const sounds = this.sounds[name];
     if (!sounds) return null;
 
@@ -62,8 +63,8 @@ export default class SoundManager {
     const sound = sounds[index];
 
     if (soundLibrary[name].type === "voice") {
-      this.fadeOut(this.currentVoice, 120);
-      this.currentVoice = sound;
+      this.fadeOut(this.currentVoices[group], 120);
+      this.currentVoices[group] = sound;
     }
 
     const id = sound.play();
@@ -121,7 +122,8 @@ export default class SoundManager {
   collect(type, voiceChance = 0.2) {
     const note = this.series[type] ?? 0;
     this.play(`${type}Sfx`, { rate: 2 ** (note / 12) });
-    if (Math.random() < voiceChance) setTimeout(() => this.play(type), 200);
+    // Chaque objet a son groupe : un shot ne coupe pas la réplique d'un cookie (et inversement).
+    if (Math.random() < voiceChance) setTimeout(() => this.play(type, { group: type }), 200);
     this.series[type] = (note + 1) % 7;
   }
 
@@ -149,10 +151,11 @@ export default class SoundManager {
     add("Mur percuté", () => this.play("wallHit"));
     add("Coincé", () => this.play("wallStuck"));
     for (const type of ["cookie", "shot", "letter", "fire", "coal"]) {
-      add(`Ramasser : ${type}`, () => this.collect(type));
+      add(`Ramasser : ${type}`, () => this.collect(type, 1)); // la voix à chaque appui
     }
     add("Toucher un piège (reset)", () => this.resetSeries());
     add("Perdu", () => this.play("lose"));
+    add("Gagné", () => this.play("win"));
 
     add("Score qui défile", () => {
       let step = 0;

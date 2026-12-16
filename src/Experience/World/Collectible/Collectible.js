@@ -1,4 +1,5 @@
 import {
+  AnimationMixer,
   BackSide,
   Box3,
   Color,
@@ -31,11 +32,13 @@ export default class Collectible {
   static voiceChance = 0.2; // chance que le Père Noël dise une réplique (1 = à chaque fois)
   // Attrapé s'il passe à moins de `xy` du Père Noël ; aspiré dès qu'il est à `ahead` devant lui.
   static reach = { ahead: 1.5, behind: 0.6, xy: 1.2 };
+  static size = 0.6; // taille à l'écran (le plus grand côté du modèle)
 
   /** Ce que fait l'objet quand il est avalé. Chaque objet écrit le sien. */
   onEat() {}
 
-  constructor(parent, model) {
+  /** animations : celles du fichier .glb (le feu qui frémit…), jouées en boucle. */
+  constructor(parent, model, animations = []) {
     // root (position + flotte) → spin (penché + tourne) → wrapper (face caméra) → modèle
     this.root = new Group();
     this.root.name = this.constructor.type;
@@ -43,6 +46,10 @@ export default class Collectible {
     this.wrapper = new Group();
 
     this.model = model;
+    if (animations.length) {
+      this.mixer = new AnimationMixer(model);
+      for (const clip of animations) this.mixer.clipAction(clip).play();
+    }
     const box = new Box3().setFromObject(model);
     const fileSize = box.getSize(new Vector3());
     model.position.sub(box.getCenter(new Vector3()));
@@ -58,7 +65,7 @@ export default class Collectible {
     parent.add(this.root);
 
     this.baseScale = 1 / Math.max(fileSize.x, fileSize.y, fileSize.z);
-    this.settings = { size: 0.6, spin: 0.6, tilt: 20, bob: 0.12 };
+    this.settings = { size: this.constructor.size, spin: 0.6, tilt: 20, bob: 0.12 };
     this.home = new Vector3();
     this.elapsed = 0;
     this.reset();
@@ -82,6 +89,7 @@ export default class Collectible {
   /** mouth : la bouche du Père Noël. Renvoie true l'image où il a fini d'être avalé. */
   update(delta, mouth) {
     this.elapsed += delta;
+    this.mixer?.update(delta);
     const { spin, tilt, bob, size } = this.settings;
     this.spin.rotation.set(MathUtils.degToRad(tilt), this.elapsed * spin * Math.PI * 2, 0);
 

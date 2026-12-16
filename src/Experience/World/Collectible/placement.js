@@ -2,7 +2,7 @@ import { OBSTACLE_SPACING } from "../../Game/config.js";
 
 /**
  * Où les objets apparaissent : on prépare la cheminée mur par mur.
- * Entre deux murs : quelques lignes de cookies, et parfois des shots.
+ * Entre deux murs : quelques lignes de cookies, parfois des shots, et des malus (feu, charbon).
  */
 
 // Règles d'apparition
@@ -11,6 +11,8 @@ export const RULES = {
   cookiesPerLine: { min: 2, max: 5 },
   shotChance: 0.4,
   shots: { min: 1, max: 2 },
+  malus: { min: 1, max: 2 }, // feu ou charbon, au hasard
+  malusGap: 10, // écart minimum entre deux malus
 };
 
 // Les 8 places possibles, sur les bords de la cheminée (−1 / 0 / 1 = gauche / milieu / droite, bas / milieu / haut).
@@ -50,28 +52,47 @@ export function planSegment(index, range) {
     const y = spot[1] * range.y;
     for (let i = 0; i < count; i++)
       spawns.push({ type: "cookie", x, y, z: first - i * LINE_GAP });
-    taken.push([first - length - 1, first + 1]);
+    taken.push({ from: first - length - 1, to: first + 1, spot });
   }
 
-  // Shots : parfois aucun, parfois 1 ou 2, jamais au milieu d'une ligne de cookies.
+  // Un objet seul (shot, feu, charbon) : jamais sur une place déjà prise à cette profondeur.
+  const malusZ = []; // les profondeurs des malus déjà posés
+  const addSingle = (type, farFrom = []) => {
+    const place = freePlace(start, end, taken, farFrom);
+    if (!place) return;
+    const { z, spot } = place;
+    spawns.push({ type, x: spot[0] * range.x, y: spot[1] * range.y, z });
+    taken.push({ from: z - 1, to: z + 1, spot });
+    return z;
+  };
+
+  // Shots : parfois aucun, parfois 1 ou 2.
   if (Math.random() < RULES.shotChance) {
     const shots = randomInt(RULES.shots);
-    for (let i = 0; i < shots; i++) {
-      const z = freeZ(start, end, taken);
-      if (z === null) break;
-      const [sx, sy] = randomSpot();
-      spawns.push({ type: "shot", x: sx * range.x, y: sy * range.y, z });
-      taken.push([z - 1, z + 1]);
-    }
+    for (let i = 0; i < shots; i++) addSingle("shot");
   }
+
+  // Malus : feu ou charbon, bien espacés entre eux.
+  const malus = randomInt(RULES.malus);
+  for (let i = 0; i < malus; i++) {
+    const z = addSingle(Math.random() < 0.5 ? "fire" : "coal", malusZ);
+    if (z !== undefined) malusZ.push(z);
+  }
+
   return spawns;
 }
 
-/** Un z au hasard entre start et end, en dehors des tranches prises (null si on n'en trouve pas). */
-function freeZ(start, end, taken) {
+/**
+ * Une profondeur au hasard + une place libre à cette profondeur (null si on n'en trouve pas).
+ * farFrom : des profondeurs dont il faut rester à au moins RULES.malusGap.
+ */
+function freePlace(start, end, taken, farFrom = []) {
   for (let tries = 0; tries < 20; tries++) {
     const z = end + Math.random() * (start - end);
-    if (taken.every(([from, to]) => z < from || z > to)) return z;
+    if (farFrom.some((other) => Math.abs(z - other) < RULES.malusGap)) continue;
+    const busy = taken.filter((t) => z >= t.from && z <= t.to).map((t) => t.spot);
+    const spots = SPOTS.filter((spot) => !busy.includes(spot));
+    if (spots.length) return { z, spot: spots[Math.floor(Math.random() * spots.length)] };
   }
   return null;
 }

@@ -120,7 +120,7 @@ export default {
   shot: {
     type: "voice",
     folder: "sounds/collectible/shot/",
-    files: ["voice-01", "voice-02", "voice-03"],
+    files: ["voice-01", "voice-02", "voice-03", "voice-04", "voice-05"],
     volume: 0.8,
   },
   cookieSfx: {
@@ -156,33 +156,39 @@ export default {
   fire: {
     type: "voice",
     folder: "sounds/collectible/fire/",
-    files: ["voice-01", "voice-02"],
+    files: ["voice-01", "voice-02", "voice-03", "voice-04"],
     volume: 0.8,
   },
   coalSfx: {
     type: "sfx",
     folder: "sounds/collectible/coal/",
     files: ["sfx-stone"],
-    volume: 0.9,
+    volume: 1,
   },
   coal: {
     type: "voice",
     folder: "sounds/collectible/coal/",
-    files: ["voice-01", "voice-02"],
+    files: ["voice-01", "voice-02", "voice-03", "voice-04"],
     volume: 0.8,
   },
 
   landing: {
     type: "sfx",
-    folder: "sounds/end/win",
+    folder: "sounds/end/win/",
     files: ["sfx-landing"],
     volume: 0.9,
+  },
+  win: {
+    type: "voice",
+    folder: "sounds/end/win/",
+    files: ["voice-01", "voice-02", "voice-03"],
+    volume: 0.8,
   },
 
   lose: {
     type: "voice",
     folder: "sounds/end/lose/",
-    files: ["voice-01", "voice-02"],
+    files: ["voice-01", "voice-02", "voice-03", "voice-04", "voice-05"],
     volume: 0.8,
   },
   loseSfx: {

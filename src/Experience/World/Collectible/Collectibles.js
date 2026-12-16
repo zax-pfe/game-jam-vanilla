@@ -3,12 +3,14 @@ import { OBSTACLE_SPACING } from "../../Game/config.js";
 import { outline } from "./Collectible.js";
 import Cookie from "./Cookie.js";
 import Shot from "./Shot.js";
+import Fire from "./Fire.js";
+import Coal from "./Coal.js";
 import CookieBurst, { BURST } from "./CookieBurst.js";
 import SantaEffects from "./SantaEffects.js";
 import { RULES, planSegment } from "./placement.js";
 
 // Objets de la partie
-const TYPES = [Cookie, Shot];
+const TYPES = [Cookie, Shot, Fire, Coal];
 
 const MOUTH = { y: 0.25, z: 0.3 };
 const AHEAD = 70;
@@ -57,7 +59,7 @@ export default class Collectibles {
     const kind = this.kinds.get(type);
     let item = kind.pool.find((candidate) => !candidate.active);
     if (!item) {
-      item = new kind.Item(this.parent, kind.gltf.scene.clone());
+      item = new kind.Item(this.parent, kind.gltf.scene.clone(), kind.gltf.animations);
       this.prepare?.(item.root);
       kind.pool.push(item);
     }
@@ -125,6 +127,9 @@ export default class Collectibles {
     folder.add(RULES, "shotChance", 0, 1, 0.05).name("Shots : chance par mur");
     folder.add(RULES.shots, "min", 0, 4, 1).name("Shots : min");
     folder.add(RULES.shots, "max", 0, 4, 1).name("Shots : max");
+    folder.add(RULES.malus, "min", 0, 8, 1).name("Malus (feu, charbon) : min");
+    folder.add(RULES.malus, "max", 0, 8, 1).name("Malus (feu, charbon) : max");
+    folder.add(RULES, "malusGap", 0, 30, 1).name("Malus : écart minimum");
     folder.addColor(outline.color, "value").name("Contour : couleur");
     folder
       .add(outline.width, "value", 0, 0.15, 0.005)
