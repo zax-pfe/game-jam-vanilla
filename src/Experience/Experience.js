@@ -1,5 +1,6 @@
 import Axis from "../axis/axis.js";
 import Resources from "./Assets/Resources.js";
+import sources from "./Assets/sources.js";
 import SoundManager from "./Audio/SoundManager.js";
 import Camera from "./Rendering/Camera.js";
 import Renderer from "./Rendering/Renderer.js";
@@ -23,7 +24,7 @@ export default class Experience {
     this.resources = new Resources(import.meta.env.BASE_URL);
     this.ui = new UI(uiRoot);
     this.scenes = new SceneManager(this);
-    this.ui.menu.onStart = () => this.scenes.goTo("game");
+    this.ui.menu.onStart = () => this.scenes.startGame();
     this.sound = new SoundManager(this.debug);
     this.scenes.onChange = (name) => this.sound.onSceneChange(name);
     this.scenes.onCollect = (Item) => this.sound.collect(Item.sound, Item.voiceChance);
@@ -36,16 +37,22 @@ export default class Experience {
     Axis.addEventListener("exit:completed", this.onExit);
 
     this.resize = this.resize.bind(this);
+    this.resetFrame = () => this.time.resetFrame();
   }
 
   async start() {
-    await this.debug.start(this);
+    // Tous les assets du jeu sont chargés une fois ici, avant la première scène.
+    await Promise.all([this.debug.start(this), this.resources.load(sources)]);
+    if (this.destroyed) return;
     this.sound.setDebug();
     await this.scenes.goTo(START_SCENE);
+    if (this.destroyed) return;
     await this.renderer.start((timestamp) => this.update(timestamp));
+    if (this.destroyed) return;
 
     this.resize();
     window.addEventListener("resize", this.resize);
+    document.addEventListener("visibilitychange", this.resetFrame);
   }
 
   resize() {
@@ -55,16 +62,19 @@ export default class Experience {
   }
 
   update(timestamp) {
+    if (document.hidden) return;
     this.debug.stats?.begin();
     this.time.tick(timestamp);
-    this.scenes.update(this.time.delta);
-    if (this.scenes.current)
-      this.renderer.render(this.scenes.current.instance, this.camera.instance);
+    this.scenes.update(this.time.delta, this.time.realDelta);
+    const scene = this.scenes.current;
+    if (scene) this.renderer.render(scene.instance, this.camera.instance, scene.speedEffect);
     this.debug.stats?.end();
   }
 
   destroy() {
+    this.destroyed = true;
     window.removeEventListener("resize", this.resize);
+    document.removeEventListener("visibilitychange", this.resetFrame);
     Axis.removeEventListener("exit:completed", this.onExit);
     this.sound.stopLoop();
     this.scenes.destroy();

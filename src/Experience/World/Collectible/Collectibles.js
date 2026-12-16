@@ -94,7 +94,7 @@ export default class Collectibles {
       }
     }
 
-    this.crumbs.update(delta, chimney.speed);
+    this.crumbs.update(delta, chimney.fallSpeed);
     this.santaEffects.update(delta);
   }
 

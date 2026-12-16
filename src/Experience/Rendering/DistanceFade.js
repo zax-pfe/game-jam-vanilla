@@ -1,5 +1,5 @@
 import { Color } from "three/webgpu";
-import { Fn, If, color, float, mix, output, positionView, select, smoothstep, step, uniform, vec2, vec3, vec4 } from "three/tsl";
+import { Fn, If, color, float, mix, output, positionView, screenUV, select, smoothstep, step, uniform, vec2, vec3, vec4 } from "three/tsl";
 
 /**
  * Fondu de distance : au-delà de `near`, la couleur finale des objets (éclairage compris)
@@ -13,6 +13,9 @@ export const fade = {
   color: uniform(new Color("#9a6f47")),
   near: uniform(38.2),
   far: uniform(60),
+  enabled: uniform(1), // 1 : fondu actif, 0 : couleurs d'origine (interrupteur du debug)
+  cutaway: uniform(0),
+  cutawayEdge: uniform(0),
 };
 
 const warmHaze = color("#321d1c");
@@ -96,10 +99,18 @@ function beamGlow(vents, fadeFactor) {
 function fadedOutput(surface, vents) {
   const depth = positionView.z.negate(); // la caméra regarde vers -Z
   const factor = smoothstep(fade.near, fade.far, depth);
-  const surfaceColor = mix(surface.rgb, distanceFog(depth), factor);
-  const rgb = vents.length ? surfaceColor.add(beamGlow(vents, factor)) : surfaceColor;
-  // On garde l'alpha d'origine : la transparence (fumée) n'est pas touchée.
-  return vec4(rgb, surface.a);
+  // L'interrupteur ne coupe que le brouillard : les faisceaux gardent leur atténuation.
+  const surfaceColor = mix(surface.rgb, distanceFog(depth), factor.mul(fade.enabled));
+  return Fn(() => {
+    const rgb = (vents.length ? surfaceColor.add(beamGlow(vents, factor)) : surfaceColor).toVar();
+    If(fade.cutaway.greaterThan(0), () => {
+      const horizontal = screenUV.x.sub(0.5).abs().mul(2);
+      const edgeFade = smoothstep(fade.cutawayEdge.sub(0.15), fade.cutawayEdge, horizontal);
+      rgb.assign(mix(rgb, fade.color, edgeFade.mul(fade.cutaway)));
+    });
+    // On garde l'alpha d'origine : la transparence (fumée) n'est pas touchée.
+    return vec4(rgb, surface.a);
+  })();
 }
 
 /**

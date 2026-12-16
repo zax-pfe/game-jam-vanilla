@@ -16,8 +16,11 @@ export default class BaseScene {
     this.debugFolders = [];
   }
 
-  /** Construit la scène. `items` : Map des modèles glTF de la scène (voir sources.js). */
-  async load(items, resources) {}
+  /**
+   * Construit la scène. `items.get(name)` donne un asset déjà chargé (voir sources.js) :
+   * texture partagée, ou copie d'un glTF propre à cette scène.
+   */
+  async load(items) {}
 
   update(delta) {}
 
