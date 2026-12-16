@@ -399,6 +399,9 @@ export default class GameScene extends BaseScene {
       this.onSound?.("wind", {
         stop: END_RELEASE_DURATION + END_FADE_DURATION,
       }); // le vent retombe avec lui
+      this.onSound?.("gameMusic", {
+        stop: END_RELEASE_DURATION + END_FADE_DURATION,
+      });
     }
     const framing = MathUtils.smootherstep(
       shot.elapsed,

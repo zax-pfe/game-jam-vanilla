@@ -38,8 +38,10 @@ export default class SoundManager {
 
   onSceneChange(scene) {
     this.stopLoop();
-    // Le vent part déjà dans l'intro (entrée dans la cheminée) : on le garde jusque dans la partie.
-    if (scene !== "game") this.stop("wind");
+    if (scene !== "game") {
+      this.stop("wind");
+      this.stop("gameMusic", 1500);
+    }
 
     if (scene === "intro") {
       this.loop("waitingGame", 8);
@@ -47,6 +49,7 @@ export default class SoundManager {
     if (scene === "game") {
       this.resetSeries();
       if (!this.isPlaying("wind")) this.fadeIn("wind", 1500);
+      if (!this.isPlaying("gameMusic")) this.fadeIn("gameMusic", 2500);
     }
   }
 

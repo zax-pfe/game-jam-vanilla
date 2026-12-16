@@ -1,7 +1,8 @@
 const MIX = {
-  sfx: 1,
-  voice: 0.75,
-  transition: 0.8,
+  sfx: 0.7,
+  voice: 0.55,
+  transition: 0.6,
+  music: 0.9,
 };
 
 export default {
@@ -74,6 +75,16 @@ export default {
     volume: MIX.sfx,
   },
 
+  // Musique de la partie. game-sound-loop = game-sound.mp3 dont la fin est fondue
+  // dans le début (4 s) : la boucle se raccorde sans coupure ni silence.
+  gameMusic: {
+    type: "music",
+    folder: "sounds/ambience/",
+    files: ["game-sound-loop"],
+    loop: true,
+    volume: MIX.music,
+  },
+
   wind: {
     type: "sfx",
     folder: "sounds/ambience/",
@@ -113,13 +124,7 @@ export default {
   wallSuccess: {
     type: "voice",
     folder: "sounds/wall/success/",
-    files: [
-      "voice-01",
-      "voice-02",
-      "voice-03",
-      "voice-04",
-      "voice-05",
-    ],
+    files: ["voice-01", "voice-02", "voice-03", "voice-04", "voice-05"],
     volume: MIX.voice,
   },
   wallSuccessSfx: {
@@ -163,7 +168,7 @@ export default {
     type: "sfx",
     folder: "sounds/collectible/cookie/",
     files: ["sfx-bite-01"],
-    volume: MIX.sfx * 0.55,
+    volume: MIX.sfx * 0.35,
   },
   cookie: {
     type: "voice",

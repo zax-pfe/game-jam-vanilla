@@ -8,7 +8,7 @@ import { OBSTACLE_SPACING } from "../../Game/config.js";
 // Règles d'apparition
 export const RULES = {
   cookieLines: { min: 3, max: 4 },
-  cookiesPerLine: { min: 2, max: 5 },
+  cookiesPerLine: { min: 3, max: 5 },
   shotChance: 0.4,
   shots: { min: 1, max: 2 },
   malus: { min: 1, max: 2 }, // feu ou charbon, au hasard
@@ -17,9 +17,14 @@ export const RULES = {
 
 // Les 8 places possibles, sur les bords de la cheminée (−1 / 0 / 1 = gauche / milieu / droite, bas / milieu / haut).
 const SPOTS = [
-  [-1, 1], [0, 1], [1, 1],
-  [-1, 0],         [1, 0],
-  [-1, -1], [0, -1], [1, -1],
+  [-1, 1],
+  [0, 1],
+  [1, 1],
+  [-1, 0],
+  [1, 0],
+  [-1, -1],
+  [0, -1],
+  [1, -1],
 ];
 
 const LINE_GAP = 1.4;
@@ -90,9 +95,12 @@ function freePlace(start, end, taken, farFrom = []) {
   for (let tries = 0; tries < 20; tries++) {
     const z = end + Math.random() * (start - end);
     if (farFrom.some((other) => Math.abs(z - other) < RULES.malusGap)) continue;
-    const busy = taken.filter((t) => z >= t.from && z <= t.to).map((t) => t.spot);
+    const busy = taken
+      .filter((t) => z >= t.from && z <= t.to)
+      .map((t) => t.spot);
     const spots = SPOTS.filter((spot) => !busy.includes(spot));
-    if (spots.length) return { z, spot: spots[Math.floor(Math.random() * spots.length)] };
+    if (spots.length)
+      return { z, spot: spots[Math.floor(Math.random() * spots.length)] };
   }
   return null;
 }
