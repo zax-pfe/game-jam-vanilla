@@ -5,6 +5,7 @@
 const santa = { name: "santa", path: "models/chimney/Santa Animated.glb" };
 
 const cookie = { name: "cookie", path: "models/collectible/cookie.glb" };
+const shot = { name: "shot", path: "models/collectible/shot.glb" };
 
 const chimneyDecor = {
   name: "chimneyDecor",
@@ -18,6 +19,6 @@ export default {
     chimneyDecor,
     { name: "bottle", path: "models/chimney/bottle.glb", optional: true },
   ],
-  game: [chimneyDecor, santa, cookie],
+  game: [chimneyDecor, santa, cookie, shot],
   outro: [],
 };

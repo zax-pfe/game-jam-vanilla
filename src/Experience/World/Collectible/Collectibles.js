@@ -1,24 +1,31 @@
 import { Vector3 } from "three/webgpu";
+import { OBSTACLE_SPACING } from "../../Game/config.js";
 import { outline } from "./Collectible.js";
 import Cookie from "./Cookie.js";
+import Shot from "./Shot.js";
 import CookieBurst, { BURST } from "./CookieBurst.js";
 import SantaEffects from "./SantaEffects.js";
-import { layOut, place } from "./placement.js";
+import { RULES, planSegment } from "./placement.js";
 
-const TYPES = [{ Item: Cookie, count: 16 }];
+// Objets de la partie
+const TYPES = [Cookie, Shot];
+
 const MOUTH = { y: 0.25, z: 0.3 };
+const AHEAD = 70;
 
 /**
- * Fait vivre tous les objets à ramasser : les crée, les fait défiler avec la cheminée,
+ * Fait vivre tous les objets à ramasser : les place mur par mur, les fait défiler avec la cheminée,
  * voit quand le Père Noël en touche un, et prévient le jeu avec onCollect(Item).
  */
 export default class Collectibles {
   constructor(parent, items, santaRoll, santa, range) {
+    this.parent = parent;
     this.santaRoll = santaRoll;
     this.santa = santa;
     this.range = range;
     this.mouth = new Vector3();
 
+    // Ce qu'un objet peut déclencher dans onEat().
     this.crumbs = new CookieBurst(parent);
     this.santaEffects = new SantaEffects(santaRoll);
     this.effects = {
@@ -26,33 +33,56 @@ export default class Collectibles {
       santa: this.santaEffects,
     };
 
-    this.lines = TYPES.map(({ Item, count }) => {
-      const gltf = items.get(Item.model);
-      const list = Array.from(
-        { length: count },
-        () => new Item(parent, gltf.scene.clone()),
-      );
-      return { list, loop: layOut(list, range) };
-    });
+    // Une réserve par type : les objets sont réutilisés, on en crée seulement s'il en manque.
+    this.kinds = new Map(
+      TYPES.map((Item) => [
+        Item.type,
+        { Item, gltf: items.get(Item.model), pool: [] },
+      ]),
+    );
+    this.nextSegment = 0;
+    this.fill(0);
+  }
+
+  /** Remplit les espaces entre les murs jusqu'à AHEAD devant. */
+  fill(distance) {
+    while (-this.nextSegment * OBSTACLE_SPACING + distance > -AHEAD) {
+      for (const spawn of planSegment(this.nextSegment, this.range))
+        this.spawn(spawn, distance);
+      this.nextSegment++;
+    }
+  }
+
+  spawn({ type, x, y, z }, distance) {
+    const kind = this.kinds.get(type);
+    let item = kind.pool.find((candidate) => !candidate.active);
+    if (!item) {
+      item = new kind.Item(this.parent, kind.gltf.scene.clone());
+      this.prepare?.(item.root);
+      kind.pool.push(item);
+    }
+    item.reset();
+    item.active = true;
+    item.startZ = z;
+    item.home.set(x, y, z + distance);
   }
 
   /** distance : le défilement de la cheminée. */
   update(delta, distance, chimney) {
+    this.fill(distance);
     const santa = this.santaRoll.position;
     this.mouth.set(santa.x, santa.y + MOUTH.y, santa.z + MOUTH.z);
 
-    for (const { list, loop } of this.lines) {
-      for (const item of list) {
+    for (const { pool } of this.kinds.values()) {
+      for (const item of pool) {
+        if (!item.active) continue;
         const previousZ = item.home.z;
-        let z = item.startZ + distance;
-        if (z > chimney.recycleZ) {
-          // Passé derrière la caméra : il revient au fond, à une nouvelle place.
-          item.startZ -= loop;
-          z -= loop;
-          place(item, this.range);
-          item.reset();
+        item.home.z = item.startZ + distance;
+        if (item.home.z > chimney.recycleZ) {
+          item.active = false;
+          item.root.visible = false;
+          continue;
         }
-        item.home.z = z;
 
         if (item.update(delta, this.mouth)) item.onEat(this.effects);
         if (!item.collected && this.touches(item, previousZ)) {
@@ -80,6 +110,21 @@ export default class Collectibles {
   }
 
   setDebug(folder) {
+    folder
+      .add(RULES.cookieLines, "min", 0, 8, 1)
+      .name("Lignes de cookies : min");
+    folder
+      .add(RULES.cookieLines, "max", 0, 8, 1)
+      .name("Lignes de cookies : max");
+    folder
+      .add(RULES.cookiesPerLine, "min", 1, 8, 1)
+      .name("Cookies par ligne : min");
+    folder
+      .add(RULES.cookiesPerLine, "max", 1, 8, 1)
+      .name("Cookies par ligne : max");
+    folder.add(RULES, "shotChance", 0, 1, 0.05).name("Shots : chance par mur");
+    folder.add(RULES.shots, "min", 0, 4, 1).name("Shots : min");
+    folder.add(RULES.shots, "max", 0, 4, 1).name("Shots : max");
     folder.addColor(outline.color, "value").name("Contour : couleur");
     folder
       .add(outline.width, "value", 0, 0.15, 0.005)

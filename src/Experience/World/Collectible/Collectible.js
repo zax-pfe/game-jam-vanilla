@@ -28,6 +28,7 @@ export default class Collectible {
   static type = "collectible";
   static model = ""; // nom dans sources.js
   static sound = ""; // clé du son (soundLibrary.js)
+  static voiceChance = 0.2; // chance que le Père Noël dise une réplique (1 = à chaque fois)
   // Attrapé s'il passe à moins de `xy` du Père Noël ; aspiré dès qu'il est à `ahead` devant lui.
   static reach = { ahead: 1.5, behind: 0.6, xy: 1.2 };
 
@@ -71,10 +72,6 @@ export default class Collectible {
     this.root.scale.setScalar(this.settings.size * this.baseScale);
   }
 
-  randomize(range) {
-    this.home.x = (Math.random() * 2 - 1) * range.x;
-    this.home.y = (Math.random() * 2 - 1) * range.y;
-  }
 
   /** Attrapé : il va filer dans la bouche du Père Noël (comme Kirby). */
   startEating() {

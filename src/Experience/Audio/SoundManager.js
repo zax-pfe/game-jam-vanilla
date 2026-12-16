@@ -118,10 +118,10 @@ export default class SoundManager {
     this.loopSound = null;
   }
 
-  collect(type) {
+  collect(type, voiceChance = 0.2) {
     const note = this.series[type] ?? 0;
     this.play(`${type}Sfx`, { rate: 2 ** (note / 12) });
-    if (Math.random() < 0.2) setTimeout(() => this.play(type), 200);
+    if (Math.random() < voiceChance) setTimeout(() => this.play(type), 200);
     this.series[type] = (note + 1) % 7;
   }
 

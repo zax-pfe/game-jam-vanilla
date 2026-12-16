@@ -22,7 +22,7 @@ import {
 
 // distance de déplacement dans la cheminée
 const MOVE_RANGE = { x: 2.2, y: 1.1 };
-const SPRING = { stiffness: 100, damping: 0.83 };
+const SPRING = { stiffness: 190, damping: 0.83 };
 
 /** Courbure + fondu de distance : à appeler sur tout objet ajouté à la scène. */
 function applyWorldEffects(object, vents) {
@@ -63,7 +63,7 @@ export default class GameScene extends BaseScene {
     this.environment.lightSanta(this.santa.root);
     this.collectibles = new Collectibles(this.instance, items, this.santaRoll, this.santa, MOVE_RANGE);
     // Item = le type d'objet ramassé (Cookie…) : Item.sound pour le son, plus tard Item.type pour les points.
-    this.collectibles.onCollect = (Item) => this.onCollect?.(Item.sound);
+    this.collectibles.onCollect = (Item) => this.onCollect?.(Item);
     this.obstacles = new Obstacles(
       this.instance,
       this.chimney,
@@ -78,6 +78,7 @@ export default class GameScene extends BaseScene {
     ]);
     const { vents } = this.environment;
     applyWorldEffects(this.instance, vents);
+    this.collectibles.prepare = (object) => applyWorldEffects(object, vents);
     // Les décors sont clonés au fil du défilement : on traite aussi les modèles sources.
     for (const model of Object.values(this.decorations.models).flat())
       applyWorldEffects(model, vents);
@@ -175,7 +176,7 @@ export default class GameScene extends BaseScene {
 
     // Déplacement aux flèches du clavier (le ressort).
     const moveFolder = this.addDebugFolder(debug, "Déplacement (clavier)");
-    moveFolder.add(SPRING, "stiffness", 10, 200, 1).name("Vitesse (raideur)");
+    moveFolder.add(SPRING, "stiffness", 10, 400, 1).name("Vitesse (raideur)");
     moveFolder.add(SPRING, "damping", 0.5, 0.99, 0.01).name("Rebond (amortissement)");
     moveFolder.add(MOVE_RANGE, "x", 0, 3, 0.05).name("Distance gauche / droite");
     moveFolder.add(MOVE_RANGE, "y", 0, 2, 0.05).name("Distance haut / bas");
