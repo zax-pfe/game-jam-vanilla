@@ -29,6 +29,7 @@ export default class Experience {
       return this.scenes.startGame();
     };
     this.sound = new SoundManager(this.debug);
+    this.listenButtons(uiRoot);
     this.scenes.onChange = (name) => this.sound.onSceneChange(name);
     this.scenes.onCollect = (Item) => this.sound.collect(Item.sound, Item.voiceChance);
     // Une scène demande un son à un moment précis (ex. le saut de l'intro).
@@ -54,6 +55,26 @@ export default class Experience {
 
     this.resize = this.resize.bind(this);
     this.resetFrame = () => this.time.resetFrame();
+  }
+
+  /**
+   * Le son de TOUS les boutons de l'interface (menu, fin de partie…), au même endroit :
+   * on écoute la racine de l'UI (délégation d'événements), donc un nouveau bouton a ses sons tout seul.
+   */
+  listenButtons(root) {
+    const button = (event) => event.target.closest?.("button:not(:disabled)");
+    // Survol à la souris (une seule fois en entrant sur le bouton) ou au clavier / joystick (focus).
+    root.addEventListener("pointerover", (event) => {
+      const target = button(event);
+      if (target && !target.contains(event.relatedTarget)) this.sound.play("uiHover");
+    });
+    root.addEventListener("focusin", (event) => {
+      if (button(event) && event.target.matches(":focus-visible")) this.sound.play("uiHover");
+    });
+    // En capture (true) : avant le bouton lui-même, qui peut se désactiver dès le clic (Start, Rejouer…).
+    root.addEventListener("click", (event) => {
+      if (button(event)) this.sound.play("uiClick");
+    }, true);
   }
 
   async start() {

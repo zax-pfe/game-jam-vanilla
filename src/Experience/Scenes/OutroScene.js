@@ -9,7 +9,9 @@ export default class OutroScene extends BaseScene {
   }
 
   showResult(result) {
-    this.hud?.showResult(result);
+    const tick = (step) =>
+      this.onSound?.("uiScore", { rate: 1 + step * 0.012 });
+    this.hud?.showResult(result, tick);
   }
 
   destroy(debug) {

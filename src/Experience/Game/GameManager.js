@@ -22,7 +22,7 @@ const DEFAULT_SETTINGS = JSON.stringify(GAME_SETTINGS);
  *   passage  { grade, points, combo, multiplier }  un mur vient d’être franchi ou percuté
  *   combo    { multiplier, max, grade }            le multiplicateur vient de changer (1 : combo perdu)
  *   damage   { lives }                             le Père Noël a percuté un mur
- *   collect  { type, points }                      un objet vient d’être ramassé
+ *   collect  { type, points, lives }               un objet vient d’être ramassé (lives : vies rendues)
  *   warning                                        contrôleur secoué : partie en pause
  *   resume                                         reprise après l’avertissement
  *   finish   result                                fin de partie
@@ -84,7 +84,10 @@ export default class GameManager extends EventEmitter {
   updateTimeScale(distance) {
     const { enabled, factor, range, core } = GAME_SETTINGS.slowMotion;
     const start = Math.min(core, range - 0.01);
-    const ratio = Math.min(1, Math.max(0, (distance - start) / (range - start)));
+    const ratio = Math.min(
+      1,
+      Math.max(0, (distance - start) / (range - start)),
+    );
     const away = ratio * ratio * (3 - 2 * ratio);
     this.timeScale = enabled ? factor + (1 - factor) * away : 1;
   }
@@ -97,7 +100,12 @@ export default class GameManager extends EventEmitter {
     this.score += points;
     if (grade === "Not passed") this.hit();
     else this.rewardStreak(grade, angleError, scaleError);
-    this.emit("passage", { grade, points, combo: this.combo, multiplier: this.multiplier });
+    this.emit("passage", {
+      grade,
+      points,
+      combo: this.combo,
+      multiplier: this.multiplier,
+    });
   }
 
   /** Un objet ramassé : ses points (GAME_SETTINGS.collectibles), sans combo. */
@@ -105,13 +113,21 @@ export default class GameManager extends EventEmitter {
     if (this.status !== "playing") return;
     const points = GAME_SETTINGS.collectibles[Item.type] ?? 0;
     this.score = Math.max(0, this.score + points);
-    this.emit("collect", { type: Item.type, points });
+    const before = this.lives;
+    if (Item.lives)
+      this.lives = Math.min(this.maxLives, this.lives + Item.lives);
+    this.emit("collect", {
+      type: Item.type,
+      points,
+      lives: this.lives - before,
+    });
   }
 
   setCombo(count, grade) {
     this.combo = count;
     this.bestCombo = Math.max(this.bestCombo, count);
-    const { multiplier = 1, max = false } = GAME_SETTINGS.combos.find(({ from }) => count >= from) ?? {};
+    const { multiplier = 1, max = false } =
+      GAME_SETTINGS.combos.find(({ from }) => count >= from) ?? {};
     if (multiplier === this.multiplier) return;
     this.multiplier = multiplier;
     this.emit("combo", { multiplier, max, grade });
@@ -121,16 +137,19 @@ export default class GameManager extends EventEmitter {
     if (!GAME_SETTINGS.invincible) this.lives--;
     this.streak = 0;
     this.lastLifeStreak = 0;
-    if (this.lives === 0 && this.elapsed < 50) this.achievements.add("Lutin stagiaire");
+    if (this.lives === 0 && this.elapsed < 50)
+      this.achievements.add("Lutin stagiaire");
     this.emit("damage", { lives: this.lives });
   }
 
   rewardStreak(grade, angleError, scaleError) {
     this.streak++;
     if (this.streak >= 10) this.achievements.add("Santa sobre");
-    if (this.lives === 1 && ++this.lastLifeStreak >= 5) this.achievements.add("Miracle de Noël");
+    if (this.lives === 1 && ++this.lastLifeStreak >= 5)
+      this.achievements.add("Miracle de Noël");
     if (grade !== "Cheater") {
-      if (angleError <= 1 + 1e-9) this.achievements.add("Alcoolémie artistique");
+      if (angleError <= 1 + 1e-9)
+        this.achievements.add("Alcoolémie artistique");
       if (scaleError <= 0.01 + 1e-9) this.achievements.add("Santa sur mesure");
     }
   }
@@ -163,20 +182,30 @@ export default class GameManager extends EventEmitter {
     if (this.status === "finished") return;
     this.status = "finished";
     this.score = Math.floor(this.score + CLOCK_EPSILON); // les points de survie tombent rarement juste
-    const cheated = this.cheated || JSON.stringify(GAME_SETTINGS) !== DEFAULT_SETTINGS;
+    const cheated =
+      this.cheated || JSON.stringify(GAME_SETTINGS) !== DEFAULT_SETTINGS;
     let best = 0;
     let newRecord = false;
     try {
       best = Number(globalThis.localStorage?.getItem(RECORD_KEY)) || 0;
       newRecord = !cheated && this.score > best;
-      if (newRecord) globalThis.localStorage?.setItem(RECORD_KEY, String(this.score));
+      if (newRecord)
+        globalThis.localStorage?.setItem(RECORD_KEY, String(this.score));
     } catch {
       // Le bilan reste disponible quand le stockage est désactivé.
     }
-    const [, rank, rankTitle] = RANKS.find(([minimum]) => this.score >= minimum);
+    const [, rank, rankTitle] = RANKS.find(
+      ([minimum]) => this.score >= minimum,
+    );
     this.result = {
-      reason, rank, rankTitle, newRecord, best: cheated ? best : Math.max(best, this.score),
-      score: this.score, bestCombo: this.bestCombo, achievements: [...this.achievements],
+      reason,
+      rank,
+      rankTitle,
+      newRecord,
+      best: cheated ? best : Math.max(best, this.score),
+      score: this.score,
+      bestCombo: this.bestCombo,
+      achievements: [...this.achievements],
     };
     this.emit("finish", this.result);
   }
@@ -189,37 +218,60 @@ export default class GameManager extends EventEmitter {
 
   setDebug(folder) {
     const settings = GAME_SETTINGS;
-    const markCheated = () => { this.cheated = true; };
+    const markCheated = () => {
+      this.cheated = true;
+    };
     folder.add(settings, "invincible").name("Invincible");
-    folder.add(this, "lives", 1, settings.maxLives, 1).name("Lives").listen().onChange(markCheated);
+    folder
+      .add(this, "lives", 1, settings.maxLives, 1)
+      .name("Lives")
+      .listen()
+      .onChange(markCheated);
     folder.add(this, "startTime", 10, 600, 5).name("Start time (s)");
 
     const speed = folder.addFolder("Speed").close();
     speed.add(settings, "fallSpeed", 0.5, 18, 0.1).name("Fall speed");
-    speed.add(settings, "speedStepSeconds", 1, 60, 1).name("Speed up every (s)");
-    speed.add(settings, "speedStepIncrease", 0, 0.5, 0.01).name("Speed up amount");
-    speed.add(settings, "warningSpeedMultiplier", 1, 2, 0.05).name("After warning ×");
+    speed
+      .add(settings, "speedStepSeconds", 1, 60, 1)
+      .name("Speed up every (s)");
+    speed
+      .add(settings, "speedStepIncrease", 0, 0.5, 0.01)
+      .name("Speed up amount");
+    speed
+      .add(settings, "warningSpeedMultiplier", 1, 2, 0.05)
+      .name("After warning ×");
 
     const slow = folder.addFolder("Slow motion").close();
     slow.add(settings.slowMotion, "enabled").name("Enabled");
     slow.add(settings.slowMotion, "factor", 0.05, 1, 0.01).name("Factor");
     slow.add(settings.slowMotion, "range", 0.2, 10, 0.1).name("Range (m)");
-    slow.add(settings.slowMotion, "core", 0, 5, 0.05).name("Full effect range (m)");
+    slow
+      .add(settings.slowMotion, "core", 0, 5, 0.05)
+      .name("Full effect range (m)");
 
     const points = folder.addFolder("Score").close();
     points.add(settings, "pointsPerSecond", 0, 100, 1).name("Per second");
     for (const grade of Object.keys(settings.points)) {
-      if (grade !== "Not passed") points.add(settings.points, grade, 0, 1000, 10).name(grade);
+      if (grade !== "Not passed")
+        points.add(settings.points, grade, 0, 1000, 10).name(grade);
     }
 
     const combo = folder.addFolder("Combo").close();
     combo.add(this, "combo").name("Current combo").listen();
-    for (const step of settings.combos) combo.add(step, "multiplier", 1, 10, 1).name(`From ${step.from} ×`);
+    for (const step of settings.combos)
+      combo.add(step, "multiplier", 1, 10, 1).name(`From ${step.from} ×`);
 
     const simulation = folder.addFolder("Simulate").close();
-    const grades = { Good: "Good", Excellent: "Excellent", "Holy Shit": "Perfect", Hit: "Not passed" };
+    const grades = {
+      Good: "Good",
+      Excellent: "Excellent",
+      "Holy Shit": "Perfect",
+      Hit: "Not passed",
+    };
     for (const [name, grade] of Object.entries(grades)) {
-      simulation.add({ trigger: () => this.simulate(grade) }, "trigger").name(name);
+      simulation
+        .add({ trigger: () => this.simulate(grade) }, "trigger")
+        .name(name);
     }
 
     const comboSimulation = simulation.addFolder("Combo");
@@ -229,8 +281,12 @@ export default class GameManager extends EventEmitter {
       this.setCombo(count);
     };
     for (const { from, multiplier, max } of settings.combos.toReversed()) {
-      comboSimulation.add({ trigger: () => simulateCombo(from) }, "trigger").name(max ? "Max combo" : "Combo x" + multiplier);
+      comboSimulation
+        .add({ trigger: () => simulateCombo(from) }, "trigger")
+        .name(max ? "Max combo" : "Combo x" + multiplier);
     }
-    comboSimulation.add({ trigger: () => simulateCombo(0) }, "trigger").name("Lose combo");
+    comboSimulation
+      .add({ trigger: () => simulateCombo(0) }, "trigger")
+      .name("Lose combo");
   }
 }

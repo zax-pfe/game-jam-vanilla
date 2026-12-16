@@ -14,6 +14,8 @@ export default [
   // Objets à ramasser (World/Collectible/)
   { name: "cookie", path: "models/Collectibles/cookie.glb" },
   { name: "shot", path: "models/Collectibles/shot.glb" },
+  // « Whiskey » d'ansron55 (Sketchfab, licence CC BY : créditer l'auteur), allégé dans Blender.
+  { name: "whiskey", path: "models/Collectibles/whiskey.glb" },
 
   // Textures
   { name: "brickColor", type: "texture", path: "textures/chimney/brick-base-color-dark.webp", optional: true },

@@ -8,11 +8,11 @@ import { BoxGeometry, Color, Group, Mesh, MeshBasicNodeMaterial, Vector3 } from 
  * on ne crée rien pendant la partie.
  */
 export const BURST = {
-  count: 35, // miettes par cookie : beaucoup de petites
+  count: 28, // miettes par cookie (35 avant : un peu moins présentes, on en mange beaucoup)
   speed: 2, // vitesse de départ
   gravity: 9, // elles retombent
-  life: 0.55, // durée, en secondes
-  size: 0.03, // taille moyenne d'une miette (Père Noël à sa taille normale)
+  life: 0.5, // durée, en secondes
+  size: 0.026, // taille moyenne d'une miette (Père Noël à sa taille normale)
 };
 
 const POOL = 80;

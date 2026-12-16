@@ -44,7 +44,10 @@ export default class HUD {
     this.timerLabel = new HudText("hud__label", "TIME:");
     this.combo = new ComboLabel("hud__label hud__combo");
     this.fire = new ScoreFire(this.score);
-    find(".hud__score-title").append(this.scoreLabel.element, this.combo.element);
+    find(".hud__score-title").append(
+      this.scoreLabel.element,
+      this.combo.element,
+    );
     const scoreValue = document.createElement("div");
     scoreValue.className = "hud__score-number";
     scoreValue.append(this.fire.element, this.score.element);
@@ -88,9 +91,17 @@ export default class HUD {
   }
 
   applySizes() {
-    const { scoreLabelSize, scoreSize, timerLabelSize, timerSize, bottleSize, messageSize } = HUD_STYLE;
+    const {
+      scoreLabelSize,
+      scoreSize,
+      timerLabelSize,
+      timerSize,
+      bottleSize,
+      messageSize,
+    } = HUD_STYLE;
     const apply = (size, ...items) => {
-      for (const { element } of items) element.style.setProperty("--size", size);
+      for (const { element } of items)
+        element.style.setProperty("--size", size);
     };
     apply(scoreLabelSize, this.scoreLabel);
     apply(scoreLabelSize * 1.35, this.combo); // un peu plus grand que « SCORE: »
@@ -104,7 +115,16 @@ export default class HUD {
 
   /** Redessine tout : taille d’écran, réglages ou couleurs modifiés. */
   render() {
-    for (const item of [this.scoreLabel, this.combo, this.score, this.points, this.timerLabel, this.timer, this.bottle]) item.render();
+    for (const item of [
+      this.scoreLabel,
+      this.combo,
+      this.score,
+      this.points,
+      this.timerLabel,
+      this.timer,
+      this.bottle,
+    ])
+      item.render();
   }
 
   setDebug(folder) {
@@ -118,32 +138,61 @@ export default class HUD {
       bottleSize: "Bottle size",
       messageSize: "Message size",
     };
-    folder.add(HUD_STYLE, "pixelSize", 0.4, 2.5, 0.1).name("Pixel size").onChange(render);
+    folder
+      .add(HUD_STYLE, "pixelSize", 0.4, 2.5, 0.1)
+      .name("Pixel size")
+      .onChange(render);
     const sizeFolder = folder.addFolder("Sizes").close();
     for (const [key, name] of Object.entries(sizes)) {
-      sizeFolder.add(HUD_STYLE, key, 0.5, 2.5, 0.05).name(name).onChange(applySizes);
+      sizeFolder
+        .add(HUD_STYLE, key, 0.5, 2.5, 0.05)
+        .name(name)
+        .onChange(applySizes);
     }
 
     const colorFolder = folder.addFolder("Colors").close();
     // L’Inspector écrit les couleurs en nombres : on les garde en « #rrggbb ».
     const addColor = (group, target, key, label) => {
       const color = {
-        get value() { return target[key]; },
-        set value(number) { target[key] = "#" + number.toString(16).padStart(6, "0"); },
+        get value() {
+          return target[key];
+        },
+        set value(number) {
+          target[key] = "#" + number.toString(16).padStart(6, "0");
+        },
       };
       group.addColor(color, "value").name(label).onChange(render);
     };
-    const names = { magenta: "Main + Excellent", gold: "Points + Holy Shit", fire: "Max combo", mint: "Good", danger: "Alert" };
+    const names = {
+      magenta: "Main + Excellent",
+      gold: "Points + Holy Shit",
+      fire: "Max combo",
+      mint: "Good",
+      danger: "Alert",
+    };
     for (const [key, name] of Object.entries(names)) {
       const palette = PALETTES[key];
       const colors = colorFolder.addFolder(name).close();
-      const labels = { top: "Gradient top", bottom: "Gradient bottom", outline: "Outline", shadow: "Shadow" };
-      for (const [key, label] of Object.entries(labels)) addColor(colors, palette, key, label);
-      if (key === "danger") colors.add(this, "previewAlert").name("Preview on timer");
+      const labels = {
+        top: "Gradient top",
+        bottom: "Gradient bottom",
+        outline: "Outline",
+        shadow: "Shadow",
+      };
+      for (const [key, label] of Object.entries(labels))
+        addColor(colors, palette, key, label);
+      if (key === "danger")
+        colors.add(this, "previewAlert").name("Preview on timer");
     }
 
-    folder.add(HUD_STYLE, "messageDuration", 1, 4, 0.1).name("Message duration (s)");
-    const log = () => console.log("HUD style", JSON.stringify({ HUD_STYLE, PALETTES }, null, 2));
+    folder
+      .add(HUD_STYLE, "messageDuration", 1, 4, 0.1)
+      .name("Message duration (s)");
+    const log = () =>
+      console.log(
+        "HUD style",
+        JSON.stringify({ HUD_STYLE, PALETTES }, null, 2),
+      );
     folder.add({ log }, "log").name("Log style");
   }
 
@@ -152,9 +201,13 @@ export default class HUD {
     this.root.hidden = false;
     this.statsBar.hidden = false;
     const remaining = Math.ceil(game.remaining);
-    const time = Math.floor(remaining / 60) + ":" + String(remaining % 60).padStart(2, "0");
+    const time =
+      Math.floor(remaining / 60) +
+      ":" +
+      String(remaining % 60).padStart(2, "0");
     const alert = remaining <= LOW_TIME || this.previewAlert;
-    if (remaining <= LOW_TIME && this.timer.text !== time) this.pop(this.timer.element);
+    if (remaining <= LOW_TIME && this.timer.text !== time)
+      this.pop(this.timer.element);
     this.timer.set(time, alert ? "danger" : "magenta");
     this.updateScore(game.score, delta);
     this.fire.update(delta);
@@ -164,12 +217,21 @@ export default class HUD {
   /** Le score affiché rattrape le score réel en défilant. */
   updateScore(score, delta) {
     const gap = score - this.displayedScore;
-    this.displayedScore = gap < 1 ? score : Math.min(score, this.displayedScore + Math.max(gap * 8, 60) * delta);
-    this.score.set(String(Math.floor(this.displayedScore)).replace(/\B(?=(\d{3})+$)/g, " "), this.fire.burning ? "fire" : "magenta");
+    this.displayedScore =
+      gap < 1
+        ? score
+        : Math.min(score, this.displayedScore + Math.max(gap * 8, 60) * delta);
+    this.score.set(
+      String(Math.floor(this.displayedScore)).replace(/\B(?=(\d{3})+$)/g, " "),
+      this.fire.burning ? "fire" : "magenta",
+    );
   }
 
   pop(element) {
-    element.animate([{ transform: "scale(1.18)" }, { transform: "none" }], { duration: 260, easing: "ease-out" });
+    element.animate([{ transform: "scale(1.18)" }, { transform: "none" }], {
+      duration: 260,
+      easing: "ease-out",
+    });
   }
 
   /** Bannière et points pour tout passage réussi : « GOOD! » quand la note n’a pas son propre message. */
@@ -204,35 +266,51 @@ export default class HUD {
   /** Voile rouge sur les bords de l’écran pendant deux secondes. */
   showDamage() {
     this.damageAnimation?.cancel();
-    this.damageAnimation = this.damage.animate([
-      { opacity: 0 }, { opacity: 1, offset: 0.04 }, { opacity: 0.8, offset: 0.45 }, { opacity: 0 },
-    ], { duration: 2000, easing: "linear" });
+    this.damageAnimation = this.damage.animate(
+      [
+        { opacity: 0 },
+        { opacity: 1, offset: 0.04 },
+        { opacity: 0.8, offset: 0.45 },
+        { opacity: 0 },
+      ],
+      { duration: 2000, easing: "linear" },
+    );
   }
 
   showPoints(points) {
     this.pointsAnimation?.cancel();
     this.points.set("+" + points);
     this.pop(this.score.element);
-    this.pointsAnimation = this.points.element.animate([
-      { opacity: 0, transform: "translateY(0.25em)" },
-      { opacity: 1, transform: "translateY(0)", offset: 0.13 },
-      { opacity: 1, transform: "translateY(0)", offset: 0.68 },
-      { opacity: 0, transform: "translateY(-0.2em)" },
-    ], { duration: 1450, easing: "ease-out" });
+    this.pointsAnimation = this.points.element.animate(
+      [
+        { opacity: 0, transform: "translateY(0.25em)" },
+        { opacity: 1, transform: "translateY(0)", offset: 0.13 },
+        { opacity: 1, transform: "translateY(0)", offset: 0.68 },
+        { opacity: 0, transform: "translateY(-0.2em)" },
+      ],
+      { duration: 1450, easing: "ease-out" },
+    );
   }
 
   showNotice(message) {
     this.noticeAnimation?.cancel();
     this.notice.textContent = message;
-    this.noticeAnimation = this.notice.animate([
-      { opacity: 0 }, { opacity: 1, offset: 0.1 }, { opacity: 1, offset: 0.8 }, { opacity: 0 },
-    ], { duration: 2200, easing: "ease-out" });
+    this.noticeAnimation = this.notice.animate(
+      [
+        { opacity: 0 },
+        { opacity: 1, offset: 0.1 },
+        { opacity: 1, offset: 0.8 },
+        { opacity: 0 },
+      ],
+      { duration: 2200, easing: "ease-out" },
+    );
   }
 
   showWarning() {
     this.overlay.hidden = false;
     this.heading.textContent = "Du calme, bordel !";
-    this.details.textContent = "Tu veux aller plus vite ? Très bien. Stabilise le contrôleur pour reprendre à +20 %.";
+    this.details.textContent =
+      "Tu veux aller plus vite ? Très bien. Stabilise le contrôleur pour reprendre à +20 %.";
     this.showNotice("Bad Ass Achievement");
     this.achievements.replaceChildren();
     this.actions.hidden = true;
@@ -254,42 +332,87 @@ export default class HUD {
     this.endingFade.style.opacity = opacity;
   }
 
-  showResult(result) {
+  /** onTick(step) : appelé à chaque pas du score qui défile (pour le son). */
+  showResult(result, onTick) {
+    this.countTimers?.forEach(clearTimeout);
     this.root.hidden = false;
     this.statsBar.hidden = true;
     this.overlay.hidden = false;
     this.heading.textContent = "Fin de partie";
     this.details.textContent = "";
     if (result) {
-      const { reason, rank, rankTitle, newRecord, best, score, bestCombo } = result;
-      this.heading.textContent = reason === "blacklisted" ? "Blacklisté du pôle Nord" : rank + " · " + rankTitle;
-      const summary = score + " pts · Record " + best + " · Meilleur combo " + bestCombo;
-      const message = newRecord ? " · HO HO HOLLY SHIT!" : "";
-      const cause = { time: "Temps écoulé", collision: "Plus de vies", blacklisted: "« Chao. »" };
-      this.details.textContent = cause[reason] + " · " + summary + message;
+      const { reason, rank, rankTitle, newRecord, best, score, bestCombo } =
+        result;
+      this.heading.textContent =
+        reason === "blacklisted"
+          ? "Blacklisté du pôle Nord"
+          : rank + " · " + rankTitle;
+      const cause = {
+        time: "Temps écoulé",
+        collision: "Plus de vies",
+        blacklisted: "« Chao. »",
+      };
+      // Le score part de 0 et défile jusqu’au résultat ; le reste s’affiche une fois arrivé.
+      const value = document.createElement("strong");
+      value.textContent = "0";
+      const rest =
+        " pts · Record " +
+        best +
+        " · Meilleur combo " +
+        bestCombo +
+        (newRecord ? " · HO HO HOLLY SHIT!" : "");
+      this.details.replaceChildren(cause[reason] + " · ", value, " pts");
+      this.countUp(value, score, onTick, () =>
+        this.details.replaceChildren(cause[reason] + " · ", value, rest),
+      );
     }
-    this.achievements.replaceChildren(...(result?.achievements ?? []).map((name) => {
-      const item = document.createElement("li");
-      item.textContent = name;
-      return item;
-    }));
+    this.achievements.replaceChildren(
+      ...(result?.achievements ?? []).map((name) => {
+        const item = document.createElement("li");
+        item.textContent = name;
+        return item;
+      }),
+    );
     this.actions.hidden = false;
     this.replay.focus({ preventScroll: true });
   }
 
+  /**
+   * Score qui défile
+   */
+  countUp(element, target, onTick, onDone) {
+    const STEPS = 24;
+    const COUNT_DURATION = 1700;
+    this.countTimers = [];
+    for (let step = 1; step <= STEPS; step++) {
+      const timer = setTimeout(
+        () => {
+          element.textContent = String(Math.round((target * step) / STEPS));
+          onTick?.(step);
+          if (step === STEPS) onDone?.();
+        },
+        COUNT_DURATION * (step / STEPS) ** 2,
+      );
+      this.countTimers.push(timer);
+    }
+  }
+
   async navigate(action) {
-    for (const button of this.actions.querySelectorAll("button")) button.disabled = true;
+    for (const button of this.actions.querySelectorAll("button"))
+      button.disabled = true;
     try {
       await action();
     } catch (error) {
       this.details.textContent = "Impossible de charger la scène. Réessaie.";
       console.error(error);
     } finally {
-      for (const button of this.actions.querySelectorAll("button")) button.disabled = false;
+      for (const button of this.actions.querySelectorAll("button"))
+        button.disabled = false;
     }
   }
 
   hide() {
+    this.countTimers?.forEach(clearTimeout);
     this.root.hidden = true;
     this.overlay.hidden = true;
     this.endingFade.style.opacity = "";

@@ -11,6 +11,7 @@ export const RULES = {
   cookiesPerLine: { min: 3, max: 5 }, // jamais de cookie seul : toujours une ligne d'au moins 3
   shotChance: 0.4,
   shots: { min: 1, max: 2 },
+  whiskeyChance: 0.25, // une bouteille (une vie) entre deux murs : rare
 };
 
 // Les 8 places possibles, sur les bords de la cheminée (−1 / 0 / 1 = gauche / milieu / droite, bas / milieu / haut).
@@ -67,6 +68,9 @@ export function planSegment(index, range) {
     const shots = randomInt(RULES.shots);
     for (let i = 0; i < shots; i++) addSingle("shot");
   }
+
+  // Bouteille de whisky : rare, une seule.
+  if (Math.random() < RULES.whiskeyChance) addSingle("whiskey");
 
   return spawns;
 }
