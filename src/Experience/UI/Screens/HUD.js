@@ -1,4 +1,6 @@
 import GradeBanner from "../Components/GradeBanner.js";
+import ComboLabel from "../Components/ComboLabel.js";
+import ScoreFire from "../Components/ScoreFire.js";
 import LifeBottle from "../Components/LifeBottle.js";
 import HudText from "../Components/HudText.js";
 import { HUD_STYLE, PALETTES } from "../Components/hudStyle.js";
@@ -16,7 +18,7 @@ export default class HUD {
     this.root.innerHTML = `
       <div class="hud__damage" aria-hidden="true"></div>
       <div class="hud__stats">
-        <div class="hud__score"></div>
+        <div class="hud__score"><div class="hud__score-title"></div></div>
         <div class="hud__timer"></div>
       </div>
       <p class="hud__notice" role="status"></p>
@@ -40,7 +42,13 @@ export default class HUD {
     this.bottle = new LifeBottle("hud__bottle");
     this.scoreLabel = new HudText("hud__label", "SCORE:");
     this.timerLabel = new HudText("hud__label", "TIME:");
-    find(".hud__score").append(this.scoreLabel.element, this.score.element, this.points.element);
+    this.combo = new ComboLabel("hud__label hud__combo");
+    this.fire = new ScoreFire(this.score);
+    find(".hud__score-title").append(this.scoreLabel.element, this.combo.element);
+    const scoreValue = document.createElement("div");
+    scoreValue.className = "hud__score-number";
+    scoreValue.append(this.fire.element, this.score.element);
+    find(".hud__score").append(scoreValue, this.points.element);
     find(".hud__timer").prepend(this.timerLabel.element, this.timer.element);
     this.statsBar.append(this.bottle.element);
     this.banner = new GradeBanner();
@@ -66,6 +74,7 @@ export default class HUD {
   /** S’abonne aux événements d’une partie (voir GameManager). */
   connect(game) {
     game.on("passage", (passage) => this.showPassage(passage));
+    game.on("combo", (combo) => this.showCombo(combo));
     game.on("damage", () => this.showDamage());
     game.on("warning", () => this.showWarning());
     game.on("resume", () => this.resume());
@@ -81,6 +90,7 @@ export default class HUD {
       for (const { element } of items) element.style.setProperty("--size", size);
     };
     apply(scoreLabelSize, this.scoreLabel);
+    apply(scoreLabelSize * 1.35, this.combo); // un peu plus grand que « SCORE: »
     apply(scoreSize, this.score, this.points);
     apply(timerLabelSize, this.timerLabel);
     apply(timerSize, this.timer);
@@ -91,7 +101,7 @@ export default class HUD {
 
   /** Redessine tout : taille d’écran, réglages ou couleurs modifiés. */
   render() {
-    for (const item of [this.scoreLabel, this.score, this.points, this.timerLabel, this.timer, this.bottle]) item.render();
+    for (const item of [this.scoreLabel, this.combo, this.score, this.points, this.timerLabel, this.timer, this.bottle]) item.render();
   }
 
   setDebug(folder) {
@@ -120,7 +130,7 @@ export default class HUD {
       };
       group.addColor(color, "value").name(label).onChange(render);
     };
-    const names = { magenta: "Main + Excellent", gold: "Points + Holy Shit", mint: "Good", danger: "Alert" };
+    const names = { magenta: "Main + Excellent", gold: "Points + Holy Shit", fire: "Max combo", mint: "Good", danger: "Alert" };
     for (const [key, name] of Object.entries(names)) {
       const palette = PALETTES[key];
       const colors = colorFolder.addFolder(name).close();
@@ -144,6 +154,7 @@ export default class HUD {
     if (remaining <= LOW_TIME && this.timer.text !== time) this.pop(this.timer.element);
     this.timer.set(time, alert ? "danger" : "magenta");
     this.updateScore(game.score, delta);
+    this.fire.update(delta);
     this.bottle.update(game.lives, game.maxLives, roll, delta);
   }
 
@@ -151,7 +162,7 @@ export default class HUD {
   updateScore(score, delta) {
     const gap = score - this.displayedScore;
     this.displayedScore = gap < 1 ? score : Math.min(score, this.displayedScore + Math.max(gap * 8, 60) * delta);
-    this.score.set(String(Math.floor(this.displayedScore)).replace(/\B(?=(\d{3})+$)/g, " "));
+    this.score.set(String(Math.floor(this.displayedScore)).replace(/\B(?=(\d{3})+$)/g, " "), this.fire.burning ? "fire" : "magenta");
   }
 
   pop(element) {
@@ -163,6 +174,28 @@ export default class HUD {
     if (grade === "Not passed") this.banner.clear();
     else this.banner.show(GradeBanner.supports(grade) ? grade : "Good");
     if (points > 0) this.showPoints(points);
+  }
+
+  /** Combo à côté du score, et score en feu au maximum. `multiplier` à 1 : combo perdu. */
+  showCombo({ multiplier, max, grade }) {
+    clearTimeout(this.comboTimer);
+    if (multiplier === 1) {
+      this.fire.burning = false;
+      this.combo.lose();
+      return;
+    }
+    // « HOLY SHIT! » assombrit le score : on attend que la lumière revienne.
+    const delay = grade === "Perfect" ? HUD_STYLE.messageDuration * 800 : 0;
+    this.comboTimer = setTimeout(() => {
+      this.combo.show({ multiplier, max });
+      this.fire.burning = max;
+    }, delay);
+  }
+
+  clearCombo() {
+    clearTimeout(this.comboTimer);
+    this.combo.clear();
+    this.fire.clear();
   }
 
   /** Voile rouge sur les bords de l’écran pendant deux secondes. */
@@ -209,6 +242,7 @@ export default class HUD {
 
   showEnding() {
     this.statsBar.hidden = true;
+    this.clearCombo();
     this.banner.clear();
     this.pointsAnimation?.cancel();
   }
@@ -256,6 +290,7 @@ export default class HUD {
     this.root.hidden = true;
     this.overlay.hidden = true;
     this.endingFade.style.opacity = "";
+    this.clearCombo();
     this.banner.clear();
     this.noticeAnimation?.cancel();
     this.damageAnimation?.cancel();

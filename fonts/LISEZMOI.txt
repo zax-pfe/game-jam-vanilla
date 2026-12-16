@@ -1,0 +1,34 @@
+POLICE « CHUTE DE NOËL »
+
+ChuteDeNoel-Pixel.otf   bords pixelisés, comme dans le jeu
+ChuteDeNoel.otf         même dessin, bords nets
+
+INSTALLER
+Windows : clic droit sur le fichier > Installer.
+Mac : double-clic > Installer.
+Redémarrer ensuite Figma, Photoshop, etc.
+Noms dans la liste des polices : « Chute de Noel Pixel » et « Chute de Noel ».
+
+CARACTÈRES
+A-Z (les minuscules s'affichent en majuscules), 0-9
+! ? : + - . , ' /
+É È Ê À Â Ù Û Ô Î Ç
+
+RETROUVER LE STYLE DU JEU
+La police ne contient que la forme des lettres. Les couleurs sont à ajouter :
+- remplissage : dégradé vertical, de « haut » vers « bas »
+- contour extérieur : 6 % de la taille du texte
+- ombre portée sans flou, de la couleur « ombre » : 5 % à droite, 5,5 % en bas
+  (texte de 100 px : contour 6 px, ombre 5 px et 5,5 px)
+
+                              haut      bas       contour   ombre
+Score, temps, EXCELLENT!      #ffffff   #ff9be6   #e72fc8   #4b0b7d
+Points, HOLY SHIT!            #ffffff   #ffc94d   #f0861a   #6a2208
+GOOD!                         #ffffff   #7df5b8   #10b478   #063f4e
+Alerte (temps presque écoulé) #ffffff   #ff9a8c   #f0243a   #5c0722
+
+SUR LE WEB
+@font-face {
+  font-family: "Chute de Noel Pixel";
+  src: url("ChuteDeNoel-Pixel.otf") format("opentype");
+}

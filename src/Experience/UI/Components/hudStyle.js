@@ -9,7 +9,7 @@ const SHADOW_OFFSET = [1.4, 1.6];
 // Réglages modifiables dans le debug du jeu, dossier « Interface ».
 export const HUD_STYLE = {
   pixelSize: 1, // taille des pixels du HUD : 0,5 plus fin, 2 très gros
-  scoreLabelSize: 0.8, // « SCORE: »
+  scoreLabelSize: 0.8, // « SCORE: » et combo
   scoreSize: 1, // chiffres du score et points gagnés
   timerLabelSize: 0.8, // « TIME: »
   timerSize: 1, // chiffres du chrono
@@ -23,6 +23,7 @@ export const PALETTES = {
   magenta: { top: "#ffffff", bottom: "#ff9be6", outline: "#e72fc8", shadow: "#4b0b7d" },
   gold: { top: "#ffffff", bottom: "#ffc94d", outline: "#f0861a", shadow: "#6a2208" },
   mint: { top: "#ffffff", bottom: "#7df5b8", outline: "#10b478", shadow: "#063f4e" },
+  fire: { top: "#fff6c8", bottom: "#ffb01f", outline: "#c81e00", shadow: "#4a0600" },
   danger: { top: "#ffffff", bottom: "#ff9a8c", outline: "#f0243a", shadow: "#5c0722" },
 };
 

@@ -9,6 +9,7 @@ const RANKS = [
   [400, "E", "Honte du pôle Nord"],
   [0, "F", "Erreur de recrutement"],
 ];
+const COMBO_GRADES = ["Excellent", "Perfect"];
 const RECORD_KEY = "hoho-best-score";
 const CLOCK_EPSILON = 1e-9;
 const DEFAULT_SETTINGS = JSON.stringify(GAME_SETTINGS);
@@ -19,6 +20,7 @@ const DEFAULT_SETTINGS = JSON.stringify(GAME_SETTINGS);
  *
  * Événements émis :
  *   passage  { grade, points, combo, multiplier }  un mur vient d’être franchi ou percuté
+ *   combo    { multiplier, max, grade }            le multiplicateur vient de changer (1 : combo perdu)
  *   damage   { lives }                             le Père Noël a percuté un mur
  *   warning                                        contrôleur secoué : partie en pause
  *   resume                                         reprise après l’avertissement
@@ -88,20 +90,22 @@ export default class GameManager extends EventEmitter {
 
   pass({ grade, angleError, scaleError }) {
     if (this.status !== "playing") return;
-    if (grade === "Not passed" || grade === "Cheater") {
-      this.combo = 0;
-      this.multiplier = 1;
-    } else if (grade !== "OK") {
-      this.combo++;
-      this.bestCombo = Math.max(this.bestCombo, this.combo);
-      this.multiplier = GAME_SETTINGS.combos.find(({ from }) => this.combo >= from)?.multiplier ?? 1;
-    }
+    this.setCombo(COMBO_GRADES.includes(grade) ? this.combo + 1 : 0, grade);
 
     const points = Math.round(GAME_SETTINGS.points[grade] * this.multiplier);
     this.score += points;
     if (grade === "Not passed") this.hit();
     else this.rewardStreak(grade, angleError, scaleError);
     this.emit("passage", { grade, points, combo: this.combo, multiplier: this.multiplier });
+  }
+
+  setCombo(count, grade) {
+    this.combo = count;
+    this.bestCombo = Math.max(this.bestCombo, count);
+    const { multiplier = 1, max = false } = GAME_SETTINGS.combos.find(({ from }) => count >= from) ?? {};
+    if (multiplier === this.multiplier) return;
+    this.multiplier = multiplier;
+    this.emit("combo", { multiplier, max, grade });
   }
 
   hit() {
@@ -201,12 +205,23 @@ export default class GameManager extends EventEmitter {
 
     const combo = folder.addFolder("Combo").close();
     combo.add(this, "combo").name("Current combo").listen();
-    for (const step of settings.combos) combo.add(step, "multiplier", 1, 10, 0.5).name(`From ${step.from} ×`);
+    for (const step of settings.combos) combo.add(step, "multiplier", 1, 10, 1).name(`From ${step.from} ×`);
 
     const simulation = folder.addFolder("Simulate").close();
     const grades = { Good: "Good", Excellent: "Excellent", "Holy Shit": "Perfect", Hit: "Not passed" };
     for (const [name, grade] of Object.entries(grades)) {
       simulation.add({ trigger: () => this.simulate(grade) }, "trigger").name(name);
     }
+
+    const comboSimulation = simulation.addFolder("Combo");
+    const simulateCombo = (count) => {
+      if (this.status !== "playing") return;
+      markCheated();
+      this.setCombo(count);
+    };
+    for (const { from, multiplier, max } of settings.combos.toReversed()) {
+      comboSimulation.add({ trigger: () => simulateCombo(from) }, "trigger").name(max ? "Max combo" : "Combo x" + multiplier);
+    }
+    comboSimulation.add({ trigger: () => simulateCombo(0) }, "trigger").name("Lose combo");
   }
 }

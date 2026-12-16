@@ -52,11 +52,12 @@ export const GAME_SETTINGS = {
   pointsPerSecond: 10, // gagnés en continu, tant que la chute dure
   // Points gagnés au passage d’une porte, selon la précision.
   points: { Perfect: 250, Excellent: 200, Good: 150, OK: 100, Cheater: 30, "Not passed": 0 },
-  // Multiplicateur selon le nombre de bons passages d’affilée, du plus long au plus court.
+  // Combo selon le nombre de Excellent et Perfect (« HOLY SHIT! ») d’affilée, du plus long au plus court.
+  // Il multiplie les points des portes. Toute autre note le remet à zéro.
   combos: [
-    { from: 10, multiplier: 3.5 },
-    { from: 8, multiplier: 3 },
-    { from: 5, multiplier: 2 },
-    { from: 3, multiplier: 1.5 },
+    { from: 5, multiplier: 5, max: true },
+    { from: 4, multiplier: 4 },
+    { from: 3, multiplier: 3 },
+    { from: 2, multiplier: 2 },
   ],
 };

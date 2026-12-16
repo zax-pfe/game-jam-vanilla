@@ -34,7 +34,7 @@ static/                     models/, textures/, sounds/, draco/
 
 ### Événements d’une partie
 
-`Obstacles` émet `passage` quand un mur est franchi ou percuté. `GameManager` applique les règles, puis émet `passage`, `damage`, `warning`, `resume` et `finish`, que le HUD écoute dans `HUD.connect()`. Pour réagir à une action du jeu (son, effet...), s’abonner avec `game.on("damage", ...)`. Tous les réglages d’une partie sont dans `GAME_SETTINGS` (`Game/config.js`). L’animation de fin se choisit avec `ENDING_SETTINGS.style` ou dans le debug, dossier « Ending ».
+`Obstacles` émet `passage` quand un mur est franchi ou percuté. `GameManager` applique les règles, puis émet `passage`, `combo`, `damage`, `warning`, `resume` et `finish`, que le HUD écoute dans `HUD.connect()`. Pour réagir à une action du jeu (son, effet...), s’abonner avec `game.on("damage", ...)`. Tous les réglages d’une partie sont dans `GAME_SETTINGS` (`Game/config.js`). L’animation de fin se choisit avec `ENDING_SETTINGS.style` ou dans le debug, dossier « Ending ».
 
 Les conventions de développement sont décrites dans [CLAUDE.md](CLAUDE.md).
 

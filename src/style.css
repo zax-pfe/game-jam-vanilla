@@ -191,6 +191,10 @@ body {
   image-rendering: pixelated;
 }
 
+.hud__score {
+  isolation: isolate;
+}
+
 .hud__score,
 .hud__bottle {
   margin-top: 2.5vh;
@@ -198,6 +202,33 @@ body {
 
 .hud__score {
   position: relative;
+}
+
+.hud__score-title {
+  display: flex;
+  align-items: flex-end;
+  height: max-content;
+}
+
+.hud__combo {
+  margin-top: -4vh; /* ne pousse pas le score vers le bas */
+  transform-origin: 30% 60%;
+}
+
+/* Les flammes passent derrière les chiffres et le titre. */
+.hud__fire {
+  position: absolute;
+  bottom: 0;
+  z-index: -1;
+}
+
+.hud__fire[hidden] {
+  display: none;
+}
+
+.hud__score-number {
+  position: relative;
+  width: max-content;
 }
 
 /* Le titre « SCORE: » est plus petit que le score lui-même. */
