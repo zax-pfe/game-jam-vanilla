@@ -81,6 +81,7 @@ export default class SceneManager {
       next.destroy(this.debug);
       return;
     }
+    next.onCollect = (Item) => this.onCollect?.(Item);
     if (this.debug.active) next.setDebug(this.debug);
 
     const previous = this.current;
@@ -94,6 +95,7 @@ export default class SceneManager {
 
     previous?.destroy(this.debug);
     if (name === "outro") next.showResult(result);
+    this.onChange?.(name);
   }
 
   update(delta, realDelta) {

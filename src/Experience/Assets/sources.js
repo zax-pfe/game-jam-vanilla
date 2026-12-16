@@ -11,6 +11,12 @@ export default [
   { name: "chimneyDecor", path: "models/chimney/decor.glb", optional: true },
   { name: "bottle", path: "models/Collectibles/bottle.glb", optional: true },
 
+  // Objets à ramasser (World/Collectible/)
+  { name: "cookie", path: "models/Collectibles/cookie.glb" },
+  { name: "shot", path: "models/Collectibles/shot.glb" },
+  { name: "fire", path: "models/Collectibles/flame.glb" },
+  { name: "coal", path: "models/Collectibles/coal.glb" },
+
   // Textures
   { name: "brickColor", type: "texture", path: "textures/chimney/brick-base-color-dark.webp", optional: true },
   { name: "brickColorGrey", type: "texture", path: "textures/chimney/brick-base-color-grey.png", optional: true },

@@ -42,6 +42,7 @@ export default class DepthEnding {
       light.target = this.lightTarget;
       return { light, offset: light.position.clone().sub(santa.root.position), intensity: light.intensity };
     });
+    scene.collectibles.enabled = false; // ils défilent encore, mais ne se ramassent plus
     santa.play(ENDING_SETTINGS.santaAnimation, 0.3);
   }
 
@@ -64,7 +65,7 @@ export default class DepthEnding {
   }
 
   advanceTunnel(delta) {
-    const { chimney, smoke, obstacles } = this.scene;
+    const { chimney, smoke, obstacles, collectibles } = this.scene;
     const previousScroll = chimney.scroll.value;
     chimney.fallSpeed = this.startSpeed * this.speedRatio;
     chimney.update(delta);
@@ -77,6 +78,7 @@ export default class DepthEnding {
       wall.mesh.visible = opacity > 0;
       obstacles.updateReveal(wall, startOpacity * opacity);
     }
+    collectibles.update(delta, chimney.scroll.value, chimney);
     this.scene.updateTunnelLighting();
   }
 
@@ -86,6 +88,7 @@ export default class DepthEnding {
     santa.root.position.z = this.startZ - depth;
     santa.root.scale.setScalar(MathUtils.lerp(this.startScale, 1, start));
     santa.root.quaternion.rotateTowards(obstacles.fallRotation, delta * 5);
+    this.scene.moveSanta(delta, { x: 0, y: 0 }); // retour au centre du conduit
     santaRoll.rotation.z += SPIN_SPEED * start * delta;
     santa.update(delta);
   }
@@ -93,7 +96,7 @@ export default class DepthEnding {
   followWithLights() {
     const { santa, camera } = this.scene;
     const { matrixWorldInverse, matrixWorld } = camera.instance;
-    const position = this.lightTarget.position.copy(santa.root.position);
+    const position = santa.root.getWorldPosition(this.lightTarget.position);
     bendViewPosition(position.applyMatrix4(matrixWorldInverse)).applyMatrix4(matrixWorld);
     const boost = MathUtils.lerp(1, LIGHT_BOOST, MathUtils.smoothstep(this.elapsed, 0, ENDING_SETTINGS.duration));
     for (const { light, offset, intensity } of this.lights) {

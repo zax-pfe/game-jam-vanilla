@@ -1,12 +1,15 @@
 import { Color, Group, MathUtils, Matrix4, Quaternion, Vector3 } from "three/webgpu";
+import BarController from "../Input/BarController.js";
 import GameManager from "../Game/GameManager.js";
 import ControllerAbuse from "../Input/ControllerAbuse.js";
+import KeyboardInput from "../Input/KeyboardInput.js";
 import MouseController from "../Input/MouseController.js";
 import { angleToTarget } from "../Game/passage.js";
 import BaseScene from "./BaseScene.js";
 import DepthEnding from "./DepthEnding.js";
 import Chimney from "../World/Chimney.js";
 import ChimneySmoke from "../World/ChimneySmoke.js";
+import Collectibles from "../World/Collectible/Collectibles.js";
 import Decorations from "../World/Decorations.js";
 import Environment from "../World/Environment.js";
 import Obstacles, { getStartScroll } from "../World/Obstacle.js";
@@ -24,6 +27,10 @@ import {
   PLAYER_ROLL_LIMIT,
   REFERENCE_FALL_SPEED,
 } from "../Game/config.js";
+
+// Déplacement dans la cheminée (joystick ou flèches) : distance maximale et ressort.
+const MOVE_RANGE = { x: 2.2, y: 1.1 };
+const SPRING = { stiffness: 190, damping: 0.83 };
 
 /** Courbure + fondu de distance : à appeler sur tout objet ajouté à la scène. */
 function applyWorldEffects(object, vents) {
@@ -80,6 +87,9 @@ export default class GameScene extends BaseScene {
     this.santa = new Santa(this.santaRoll, items.get("santa"));
     this.santa.root.rotation.set(MathUtils.degToRad(-105), 0, MathUtils.degToRad(1));
     this.environment.lightSanta(this.santa.root);
+    this.collectibles = new Collectibles(this.instance, items, this.santaRoll, this.santa, MOVE_RANGE);
+    // Item = le type d’objet ramassé (Cookie…) : Item.sound pour le son, plus tard Item.type pour les points.
+    this.collectibles.onCollect = (Item) => this.onCollect?.(Item);
     this.obstacles = new Obstacles(
       this.instance, this.chimney, this.santa, this.santa.root.rotation, this.camera.instance, this.decorations,
     );
@@ -87,6 +97,7 @@ export default class GameScene extends BaseScene {
     this.obstacles.applyTextures(items);
     const { vents } = this.environment;
     applyWorldEffects(this.instance, vents);
+    this.collectibles.prepare = (object) => applyWorldEffects(object, vents);
     // Les décors sont clonés au fil du défilement : on traite aussi les modèles sources.
     for (const model of Object.values(this.decorations.models).flat()) applyWorldEffects(model, vents);
     if (this.decorations.obstacleGarland) applyWorldEffects(this.decorations.obstacleGarland, vents);
@@ -94,6 +105,21 @@ export default class GameScene extends BaseScene {
     if (this.canvas) {
       this.mouse = new MouseController(this.canvas, (x, y, now) => this.handleInput(x, y, now));
     }
+    // La barre de la borne (Axis) : même chose, mais l’angle n’a pas de limite.
+    this.bar = new BarController((roll, size) => this.setPlayer(roll, size));
+    this.keyboard = new KeyboardInput();
+    this.velocity = { x: 0, y: 0 };
+  }
+
+  /** roll : angle en radians. size : 0 = le plus grand, 0,5 = normal, 1 = le plus petit. */
+  setPlayer(roll, size) {
+    if (this.game.status !== "playing") return;
+    this.santaRoll.rotation.z = roll;
+    const scale = size <= 0.5
+      ? MathUtils.lerp(PLAYER_MAX_SCALE, 1, size * 2)
+      : MathUtils.lerp(1, PLAYER_MIN_SCALE, (size - 0.5) * 2);
+    this.santa.root.scale.setScalar(scale);
+    this.updatePassageDebug?.();
   }
 
   handleInput(x, y, now) {
@@ -109,12 +135,7 @@ export default class GameScene extends BaseScene {
       return;
     }
 
-    this.santaRoll.rotation.z = MathUtils.lerp(PLAYER_ROLL_LIMIT, -PLAYER_ROLL_LIMIT, x);
-    const scale = y <= 0.5
-      ? MathUtils.lerp(PLAYER_MAX_SCALE, 1, y * 2)
-      : MathUtils.lerp(1, PLAYER_MIN_SCALE, (y - 0.5) * 2);
-    this.santa.root.scale.setScalar(scale);
-    this.updatePassageDebug?.();
+    this.setPlayer(MathUtils.lerp(PLAYER_ROLL_LIMIT, -PLAYER_ROLL_LIMIT, x), y);
   }
 
   async prepareRender(renderer) {
@@ -186,9 +207,22 @@ export default class GameScene extends BaseScene {
     const distance = this.chimney.scroll.value;
     this.smoke.update(distance, this.worldElapsed);
     this.obstacles.update(distance, delta, this.santaRoll.rotation.z);
+    this.moveSanta(delta, this.keyboard.getDirection());
+    this.collectibles.update(delta, distance, this.chimney);
     this.updatePassageCamera();
     this.updateTunnelLighting();
     this.santa.update(delta);
+  }
+
+  /** Déplace le Père Noël avec un ressort. direction : de -1 à 1 sur chaque axe. */
+  moveSanta(delta, direction) {
+    const { position } = this.santaRoll;
+    for (const axis of ["x", "y"]) {
+      const target = direction[axis] * MOVE_RANGE[axis];
+      this.velocity[axis] += (target - position[axis]) * SPRING.stiffness * delta;
+      this.velocity[axis] *= SPRING.damping;
+      position[axis] += this.velocity[axis] * delta;
+    }
   }
 
   updateTunnelLighting() {
@@ -225,6 +259,7 @@ export default class GameScene extends BaseScene {
       startSantaRotation: quaternion.clone(),
       startSantaScale: scale.x,
       startRoll: this.santaRoll.rotation.z,
+      startOffset: this.santaRoll.position.clone(),
       santaPosition: new Vector3(0, this.chimney.height * 0.32, position.z + 0.12),
       santaRotation: new Quaternion(Math.SQRT1_2, 0, 0, Math.SQRT1_2),
     };
@@ -292,6 +327,7 @@ export default class GameScene extends BaseScene {
     santa.scale.setScalar(MathUtils.lerp(shot.startSantaScale, 0.82, framing));
     santa.quaternion.slerpQuaternions(shot.startSantaRotation, shot.santaRotation, framing);
     this.santaRoll.rotation.z = MathUtils.lerp(shot.startRoll, 0, framing);
+    this.santaRoll.position.copy(shot.startOffset).multiplyScalar(1 - framing);
     const key = this.environment.santaFill;
     key.position.lerpVectors(shot.startKeyPosition, shot.keyPosition, framing);
     key.position.z -= cameraDrop;
@@ -336,7 +372,14 @@ export default class GameScene extends BaseScene {
     const santa = this.addDebugFolder(debug, "Santa");
     // Échelle, rotation et animation sont pilotées par le jeu : on les lit dans « Passage ».
     this.santa.setDebug(santa, { driven: true });
+    const move = debug.addFolder("Déplacement (clavier)", santa);
+    move.add(SPRING, "stiffness", 10, 400, 1).name("Vitesse (raideur)");
+    move.add(SPRING, "damping", 0.5, 0.99, 0.01).name("Rebond (amortissement)");
+    move.add(MOVE_RANGE, "x", 0, 3, 0.05).name("Distance gauche / droite");
+    move.add(MOVE_RANGE, "y", 0, 2, 0.05).name("Distance haut / bas");
     this.setPassageDebug(debug.addFolder("Passage", santa));
+    this.collectibles.setDebug(this.addDebugFolder(debug, "Collectibles"));
+    this.bar.setDebug(this.addDebugFolder(debug, "Barre (Axis)"));
 
     const walls = this.addDebugFolder(debug, "Chimney", debug.world);
     walls.add(chimney.parallax, "value").name("Parallax");
@@ -445,6 +488,8 @@ export default class GameScene extends BaseScene {
     this.obstacles?.clearListeners();
     this.hud?.hide();
     this.mouse?.destroy();
+    this.bar?.destroy();
+    this.keyboard?.destroy();
     this.santa?.destroy();
     this.obstacles?.destroy();
     this.decorations?.destroy();

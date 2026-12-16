@@ -12,6 +12,7 @@
     "vite": "^8.1.3"
   },
   "dependencies": {
+    "axis-api": "github:gobelins-axis/axis-api",
     "gsap": "^3.14.2",
     "howler": "^2.2.4",
     "three": "^0.185.1"
