@@ -1,4 +1,11 @@
-import { Color, Group, MathUtils, Matrix4, Quaternion, Vector3 } from "three/webgpu";
+import {
+  Color,
+  Group,
+  MathUtils,
+  Matrix4,
+  Quaternion,
+  Vector3,
+} from "three/webgpu";
 import BarController from "../Input/BarController.js";
 import GameManager from "../Game/GameManager.js";
 import ControllerAbuse from "../Input/ControllerAbuse.js";
@@ -97,9 +104,18 @@ export default class GameScene extends BaseScene {
       MathUtils.degToRad(1),
     );
     this.environment.lightSanta(this.santa.root);
-    this.collectibles = new Collectibles(this.instance, items, this.santaRoll, this.santa, MOVE_RANGE);
-    // Item = le type d'objet ramassé (Cookie…) : Item.sound pour le son, plus tard Item.type pour les points.
-    this.collectibles.onCollect = (Item) => this.onCollect?.(Item);
+    this.collectibles = new Collectibles(
+      this.instance,
+      items,
+      this.santaRoll,
+      this.santa,
+      MOVE_RANGE,
+    );
+    // Item = le type d'objet ramassé (Cookie…) : Item.type pour les points, Item.sound pour le son.
+    this.collectibles.onCollect = (Item) => {
+      this.run.collect(Item);
+      this.onCollect?.(Item);
+    };
     this.obstacles = new Obstacles(
       this.instance,
       this.chimney,
@@ -119,7 +135,9 @@ export default class GameScene extends BaseScene {
       applyWorldEffects(this.decorations.obstacleGarland, vents);
     this.obstacles.prepareReveal();
     if (this.canvas) {
-      this.mouse = new MouseController(this.canvas, (x, y, now) => this.handleInput(x, y, now));
+      this.mouse = new MouseController(this.canvas, (x, y, now) =>
+        this.handleInput(x, y, now),
+      );
     }
     // La barre de la borne (Axis) : même chose, mais l'angle n'a pas de limite.
     this.bar = new BarController((roll, size) => this.setPlayer(roll, size));
@@ -154,10 +172,15 @@ export default class GameScene extends BaseScene {
       return;
     }
 
-    this.santaRoll.rotation.z = MathUtils.lerp(PLAYER_ROLL_LIMIT, -PLAYER_ROLL_LIMIT, x);
-    const scale = y <= 0.5
-      ? MathUtils.lerp(PLAYER_MAX_SCALE, 1, y * 2)
-      : MathUtils.lerp(1, PLAYER_MIN_SCALE, (y - 0.5) * 2);
+    this.santaRoll.rotation.z = MathUtils.lerp(
+      PLAYER_ROLL_LIMIT,
+      -PLAYER_ROLL_LIMIT,
+      x,
+    );
+    const scale =
+      y <= 0.5
+        ? MathUtils.lerp(PLAYER_MAX_SCALE, 1, y * 2)
+        : MathUtils.lerp(1, PLAYER_MIN_SCALE, (y - 0.5) * 2);
     this.santa.root.scale.setScalar(scale);
     this.updatePassageDebug?.();
   }
@@ -182,7 +205,11 @@ export default class GameScene extends BaseScene {
     if (this.run.status !== "playing") return 0;
 
     const speedRatio = this.chimney.fallSpeed / DEFAULT_FALL_SPEED;
-    const progress = MathUtils.smoothstep(speedRatio, 1, FULL_SPEED_EFFECT_RATIO);
+    const progress = MathUtils.smoothstep(
+      speedRatio,
+      1,
+      FULL_SPEED_EFFECT_RATIO,
+    );
     const intensity = MathUtils.lerp(INITIAL_SPEED_EFFECT, 1, progress);
     return intensity * speedRatio * this.timeScale;
   }
@@ -190,11 +217,17 @@ export default class GameScene extends BaseScene {
   update(delta, realDelta = delta) {
     if (this.run.status === "paused") {
       this.santa.root.quaternion.rotateTowards(this.warningFacing, delta * 6);
-      this.santaRoll.rotation.z = MathUtils.damp(this.santaRoll.rotation.z, 0, 8, delta);
+      this.santaRoll.rotation.z = MathUtils.damp(
+        this.santaRoll.rotation.z,
+        0,
+        8,
+        delta,
+      );
       const now = performance.now();
       if (now - this.warningStarted >= 1800 && this.controller.isQuiet(now)) {
         this.santaRoll.rotation.z = this.previousRoll;
-        this.obstacles.rotationTarget = this.obstacles.active?.rotation ?? this.obstacles.fallRotation;
+        this.obstacles.rotationTarget =
+          this.obstacles.active?.rotation ?? this.obstacles.fallRotation;
         this.warningSpeedMultiplier = GAME_CONFIG.warningSpeedMultiplier;
         this.controller.reset();
         this.run.resume();
@@ -209,13 +242,19 @@ export default class GameScene extends BaseScene {
 
     const activeTime = Math.min(realDelta, this.run.remaining);
     this.run.elapsed += activeTime;
-    if (this.run.remaining < CLOCK_EPSILON) this.run.elapsed = GAME_CONFIG.duration;
-    const steps = Math.floor((this.run.elapsed + CLOCK_EPSILON) / GAME_CONFIG.speedStepSeconds);
-    this.chimney.speedMultiplier = this.warningSpeedMultiplier * (1 + steps * GAME_CONFIG.speedStepIncrease);
+    if (this.run.remaining < CLOCK_EPSILON)
+      this.run.elapsed = GAME_CONFIG.duration;
+    const steps = Math.floor(
+      (this.run.elapsed + CLOCK_EPSILON) / GAME_CONFIG.speedStepSeconds,
+    );
+    this.chimney.speedMultiplier =
+      this.warningSpeedMultiplier * (1 + steps * GAME_CONFIG.speedStepIncrease);
     // Ralenti : le monde (défilement, obstacles, animations) avance plus lentement pendant
     // la traversée d'un mur ; le chrono de la partie, lui, reste en temps réel.
     this.timeScale = this.computeTimeScale();
-    const passage = this.advanceTunnel(Math.min(activeTime, MAX_PLAY_STEP) * this.timeScale);
+    const passage = this.advanceTunnel(
+      Math.min(activeTime, MAX_PLAY_STEP) * this.timeScale,
+    );
     if (passage) {
       this.hud?.showPassage(this.run.pass(passage));
       this.playPassageSound(passage.grade);
@@ -234,14 +273,19 @@ export default class GameScene extends BaseScene {
     this.chimney.update(delta);
     const distance = this.chimney.scroll.value;
     this.smoke.update(distance, this.worldElapsed);
-    const passage = this.obstacles.update(distance, delta, this.santaRoll.rotation.z);
+    const passage = this.obstacles.update(
+      distance,
+      delta,
+      this.santaRoll.rotation.z,
+    );
 
     // Déplacement du Père Noël (joystick de la borne ou flèches du clavier)
     const direction = this.keyboard.getDirection();
     for (const axis of ["x", "y"]) {
       const target = direction[axis] * MOVE_RANGE[axis];
       const position = this.santaRoll.position;
-      this.velocity[axis] += (target - position[axis]) * SPRING.stiffness * delta;
+      this.velocity[axis] +=
+        (target - position[axis]) * SPRING.stiffness * delta;
       this.velocity[axis] *= SPRING.damping;
       position[axis] += this.velocity[axis] * delta;
     }
@@ -270,7 +314,9 @@ export default class GameScene extends BaseScene {
       this.onSound?.("wallHit");
       return;
     }
-    const rate = PASSAGE_PITCH.min + Math.random() * (PASSAGE_PITCH.max - PASSAGE_PITCH.min);
+    const rate =
+      PASSAGE_PITCH.min +
+      Math.random() * (PASSAGE_PITCH.max - PASSAGE_PITCH.min);
     this.onSound?.("wallSuccessSfx", { rate });
     this.onSound?.("wallSuccess");
   }
@@ -278,9 +324,15 @@ export default class GameScene extends BaseScene {
   startEndShot() {
     const camera = this.camera.instance;
     const { position, quaternion, scale } = this.santa.root;
-    const cameraPosition = new Vector3(0, -this.chimney.height * 2.7, position.z - 0.18);
+    const cameraPosition = new Vector3(
+      0,
+      -this.chimney.height * 2.7,
+      position.z - 0.18,
+    );
     const target = new Vector3(0, 0, cameraPosition.z);
-    const cameraRotation = new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(cameraPosition, target, SHAFT_UP));
+    const cameraRotation = new Quaternion().setFromRotationMatrix(
+      new Matrix4().lookAt(cameraPosition, target, SHAFT_UP),
+    );
     this.endShot = {
       elapsed: 0,
       cameraPosition,
@@ -290,18 +342,29 @@ export default class GameScene extends BaseScene {
       startFov: camera.fov,
       startFog: fade.color.value.clone(),
       startBend: curve.bend.value.clone(),
-      walls: this.obstacles.walls.filter(({ mesh }) => mesh.visible).map((wall) => ({
-        wall, opacity: wall.revealing ? wall.mesh.userData.revealOpacity : 1,
-      })),
+      walls: this.obstacles.walls
+        .filter(({ mesh }) => mesh.visible)
+        .map((wall) => ({
+          wall,
+          opacity: wall.revealing ? wall.mesh.userData.revealOpacity : 1,
+        })),
       startKeyPosition: this.environment.santaFill.position.clone(),
-      keyPosition: new Vector3(0, -this.chimney.height * 0.42, position.z + 0.45),
+      keyPosition: new Vector3(
+        0,
+        -this.chimney.height * 0.42,
+        position.z + 0.45,
+      ),
       startKeyIntensity: this.environment.santaFill.intensity,
       controlsEnabled: this.camera.controls?.enabled,
       startSantaPosition: position.clone(),
       startSantaRotation: quaternion.clone(),
       startSantaScale: scale.x,
       startRoll: this.santaRoll.rotation.z,
-      santaPosition: new Vector3(0, this.chimney.height * 0.32, position.z + 0.12),
+      santaPosition: new Vector3(
+        0,
+        this.chimney.height * 0.32,
+        position.z + 0.12,
+      ),
       santaRotation: new Quaternion(Math.SQRT1_2, 0, 0, Math.SQRT1_2),
     };
     this.instance.background = END_FOG;
@@ -319,7 +382,9 @@ export default class GameScene extends BaseScene {
       const transitionEnd = END_DURATION + END_FADE_DURATION;
       if (shot.elapsed >= transitionEnd) return;
       shot.elapsed = Math.min(shot.elapsed + delta, transitionEnd);
-      this.hud?.setEndingFade(MathUtils.smoothstep(shot.elapsed, END_DURATION, transitionEnd));
+      this.hud?.setEndingFade(
+        MathUtils.smoothstep(shot.elapsed, END_DURATION, transitionEnd),
+      );
       if (shot.elapsed >= transitionEnd) this.onFinish?.(this.run.result);
       return;
     }
@@ -328,27 +393,51 @@ export default class GameScene extends BaseScene {
     // La caméra le lâche : sa voix part, déjà douce, et s'éteint pendant qu'il tombe au fond.
     if (!shot.fallVoice && shot.elapsed >= END_FOLLOW_DURATION) {
       shot.fallVoice = true;
-      this.onSound?.("fallOutro", { fadeOut: END_RELEASE_DURATION + END_FADE_DURATION });
-      this.onSound?.("wind", { stop: END_RELEASE_DURATION + END_FADE_DURATION }); // le vent retombe avec lui
+      this.onSound?.("fallOutro", {
+        fadeOut: END_RELEASE_DURATION + END_FADE_DURATION,
+      });
+      this.onSound?.("wind", {
+        stop: END_RELEASE_DURATION + END_FADE_DURATION,
+      }); // le vent retombe avec lui
     }
-    const framing = MathUtils.smootherstep(shot.elapsed, 0, END_CAMERA_DURATION);
+    const framing = MathUtils.smootherstep(
+      shot.elapsed,
+      0,
+      END_CAMERA_DURATION,
+    );
     const followTime = Math.min(shot.elapsed, END_FOLLOW_DURATION);
     const releaseTime = Math.max(0, shot.elapsed - END_FOLLOW_DURATION);
     const brake = Math.min(releaseTime / END_BRAKE_DURATION, 1);
-    const brakeTime = END_BRAKE_DURATION * (brake - brake ** 3 + brake ** 4 / 2);
+    const brakeTime =
+      END_BRAKE_DURATION * (brake - brake ** 3 + brake ** 4 / 2);
     const cameraDrop = END_FALL_SPEED * (followTime + brakeTime);
     const openingDistance = -this.chimney.height / 2 - shot.cameraPosition.y;
     const halfFrame = this.chimney.width / (2 * END_SHAFT_WIDTH_IN_FRAME);
-    const endFov = Math.min(80, MathUtils.radToDeg(2 * Math.atan(halfFrame / (openingDistance * camera.aspect))));
-    camera.position.lerpVectors(shot.startCameraPosition, shot.cameraPosition, framing);
+    const endFov = Math.min(
+      80,
+      MathUtils.radToDeg(
+        2 * Math.atan(halfFrame / (openingDistance * camera.aspect)),
+      ),
+    );
+    camera.position.lerpVectors(
+      shot.startCameraPosition,
+      shot.cameraPosition,
+      framing,
+    );
     camera.position.z -= cameraDrop;
-    camera.quaternion.slerpQuaternions(shot.startCameraRotation, shot.cameraRotation, framing);
+    camera.quaternion.slerpQuaternions(
+      shot.startCameraRotation,
+      shot.cameraRotation,
+      framing,
+    );
     camera.fov = MathUtils.lerp(shot.startFov, endFov, framing);
     camera.updateProjectionMatrix();
     fade.color.value.copy(shot.startFog).lerp(END_FOG, framing);
     curve.bend.value.copy(shot.startBend).multiplyScalar(1 - framing);
     const verticalSlope = Math.tan(MathUtils.degToRad(endFov / 2));
-    fade.cutawayEdge.value = this.chimney.width / (2 * openingDistance * verticalSlope * camera.aspect);
+    fade.cutawayEdge.value =
+      this.chimney.width /
+      (2 * openingDistance * verticalSlope * camera.aspect);
     fade.cutaway.value = MathUtils.smoothstep(framing, 0.65, 1);
     const wallFade = 1 - MathUtils.smoothstep(framing, 0.15, 0.75);
     for (const { wall, opacity } of shot.walls) {
@@ -357,18 +446,39 @@ export default class GameScene extends BaseScene {
     }
 
     const slow = Math.min(releaseTime / END_SLOW_DURATION, 1);
-    const slowTime = END_SLOW_DURATION * (slow / 2 - Math.sin(2 * Math.PI * slow) / (4 * Math.PI));
+    const slowTime =
+      END_SLOW_DURATION *
+      (slow / 2 - Math.sin(2 * Math.PI * slow) / (4 * Math.PI));
     const fallTime = followTime + releaseTime - 0.6 * slowTime;
     const santaDepth = shot.santaPosition.y - shot.cameraPosition.y;
-    const exitDistance = santaDepth * verticalSlope + 1.5 + END_FALL_SPEED * END_BRAKE_DURATION / 2;
-    const remainingDrop = Math.max(0, exitDistance - END_FALL_SPEED * (END_RELEASE_DURATION - 0.3 * END_SLOW_DURATION));
-    const exit = MathUtils.smoothstep(releaseTime, END_SLOW_DURATION, END_RELEASE_DURATION);
+    const exitDistance =
+      santaDepth * verticalSlope +
+      1.5 +
+      (END_FALL_SPEED * END_BRAKE_DURATION) / 2;
+    const remainingDrop = Math.max(
+      0,
+      exitDistance -
+        END_FALL_SPEED * (END_RELEASE_DURATION - 0.3 * END_SLOW_DURATION),
+    );
+    const exit = MathUtils.smoothstep(
+      releaseTime,
+      END_SLOW_DURATION,
+      END_RELEASE_DURATION,
+    );
 
     const santa = this.santa.root;
-    santa.position.lerpVectors(shot.startSantaPosition, shot.santaPosition, framing);
+    santa.position.lerpVectors(
+      shot.startSantaPosition,
+      shot.santaPosition,
+      framing,
+    );
     santa.position.z -= END_FALL_SPEED * fallTime + remainingDrop * exit;
     santa.scale.setScalar(MathUtils.lerp(shot.startSantaScale, 0.82, framing));
-    santa.quaternion.slerpQuaternions(shot.startSantaRotation, shot.santaRotation, framing);
+    santa.quaternion.slerpQuaternions(
+      shot.startSantaRotation,
+      shot.santaRotation,
+      framing,
+    );
     this.santaRoll.rotation.z = MathUtils.lerp(shot.startRoll, 0, framing);
     const key = this.environment.santaFill;
     key.position.lerpVectors(shot.startKeyPosition, shot.keyPosition, framing);
@@ -389,9 +499,11 @@ export default class GameScene extends BaseScene {
     const santaZ = this.santa.root.position.z;
     let nearest = Infinity;
     for (const { mesh } of this.obstacles.walls) {
-      if (mesh.visible) nearest = Math.min(nearest, Math.abs(mesh.position.z - santaZ));
+      if (mesh.visible)
+        nearest = Math.min(nearest, Math.abs(mesh.position.z - santaZ));
     }
-    const slow = 1 - MathUtils.smoothstep(nearest, Math.min(core, range - 0.01), range);
+    const slow =
+      1 - MathUtils.smoothstep(nearest, Math.min(core, range - 0.01), range);
     return MathUtils.lerp(1, factor, slow);
   }
 
@@ -428,8 +540,12 @@ export default class GameScene extends BaseScene {
     // Déplacement aux flèches du clavier (le ressort).
     const moveFolder = this.addDebugFolder(debug, "Déplacement (clavier)");
     moveFolder.add(SPRING, "stiffness", 10, 400, 1).name("Vitesse (raideur)");
-    moveFolder.add(SPRING, "damping", 0.5, 0.99, 0.01).name("Rebond (amortissement)");
-    moveFolder.add(MOVE_RANGE, "x", 0, 3, 0.05).name("Distance gauche / droite");
+    moveFolder
+      .add(SPRING, "damping", 0.5, 0.99, 0.01)
+      .name("Rebond (amortissement)");
+    moveFolder
+      .add(MOVE_RANGE, "x", 0, 3, 0.05)
+      .name("Distance gauche / droite");
     moveFolder.add(MOVE_RANGE, "y", 0, 2, 0.05).name("Distance haut / bas");
 
     this.collectibles.setDebug(this.addDebugFolder(debug, "Collectibles"));
@@ -543,7 +659,8 @@ export default class GameScene extends BaseScene {
       fade.cutaway.value = 0;
       curve.bend.value.copy(this.endShot.startBend);
       camera.updateProjectionMatrix();
-      if (this.camera.controls) this.camera.controls.enabled = this.endShot.controlsEnabled;
+      if (this.camera.controls)
+        this.camera.controls.enabled = this.endShot.controlsEnabled;
     }
     this.hud?.hide();
     this.mouse?.destroy();

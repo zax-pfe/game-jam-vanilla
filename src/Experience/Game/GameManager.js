@@ -8,6 +8,13 @@ const PASSAGES = {
   Cheater: ["Petit tricheur", 30],
   "Not passed": ["Aïe, champion.", 0],
 };
+
+const COLLECTIBLES = {
+  cookie: 200,
+  coal: -100,
+  shot: 0,
+  fire: 0,
+};
 const COMBOS = [
   [10, 3.5],
   [8, 3],
@@ -61,17 +68,28 @@ export default class GameManager {
       this.lives--;
       this.streak = 0;
       this.lastLifeStreak = 0;
-      if (this.lives === 0 && this.elapsed < 50) this.achievements.add("Lutin stagiaire");
+      if (this.lives === 0 && this.elapsed < 50)
+        this.achievements.add("Lutin stagiaire");
     } else {
       this.streak++;
       if (this.streak >= 10) this.achievements.add("Santa sobre");
-      if (this.lives === 1 && ++this.lastLifeStreak >= 5) this.achievements.add("Miracle de Noël");
+      if (this.lives === 1 && ++this.lastLifeStreak >= 5)
+        this.achievements.add("Miracle de Noël");
       if (grade !== "Cheater") {
-        if (angleError <= 1 + 1e-9) this.achievements.add("Alcoolémie artistique");
-        if (scaleError <= 0.01 + 1e-9) this.achievements.add("Santa sur mesure");
+        if (angleError <= 1 + 1e-9)
+          this.achievements.add("Alcoolémie artistique");
+        if (scaleError <= 0.01 + 1e-9)
+          this.achievements.add("Santa sur mesure");
       }
     }
     return { label, grade, points };
+  }
+
+  collect(Item) {
+    if (this.status !== "playing") return;
+    const points = COLLECTIBLES[Item.type] ?? 0;
+    this.score = Math.max(0, this.score + points);
+    return points;
   }
 
   warn() {
@@ -93,14 +111,23 @@ export default class GameManager {
     try {
       best = Number(globalThis.localStorage?.getItem(RECORD_KEY)) || 0;
       newRecord = this.score > best;
-      if (newRecord) globalThis.localStorage?.setItem(RECORD_KEY, String(this.score));
+      if (newRecord)
+        globalThis.localStorage?.setItem(RECORD_KEY, String(this.score));
     } catch {
       // The result remains available when storage is disabled.
     }
-    const [, rank, rankTitle] = RANKS.find(([minimum]) => this.score >= minimum);
+    const [, rank, rankTitle] = RANKS.find(
+      ([minimum]) => this.score >= minimum,
+    );
     this.result = {
-      reason, rank, rankTitle, newRecord, best: Math.max(best, this.score),
-      score: this.score, bestCombo: this.bestCombo, achievements: [...this.achievements],
+      reason,
+      rank,
+      rankTitle,
+      newRecord,
+      best: Math.max(best, this.score),
+      score: this.score,
+      bestCombo: this.bestCombo,
+      achievements: [...this.achievements],
     };
   }
 }
