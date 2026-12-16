@@ -14,8 +14,6 @@ export default [
   // Objets à ramasser (World/Collectible/)
   { name: "cookie", path: "models/Collectibles/cookie.glb" },
   { name: "shot", path: "models/Collectibles/shot.glb" },
-  { name: "fire", path: "models/Collectibles/flame.glb" },
-  { name: "coal", path: "models/Collectibles/coal.glb" },
 
   // Textures
   { name: "brickColor", type: "texture", path: "textures/chimney/brick-base-color-dark.webp", optional: true },

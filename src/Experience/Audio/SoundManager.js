@@ -150,7 +150,7 @@ export default class SoundManager {
     add("Mur réussi", () => this.play("wallSuccess"));
     add("Mur percuté", () => this.play("wallHit"));
     add("Coincé", () => this.play("wallStuck"));
-    for (const type of ["cookie", "shot", "letter", "fire", "coal"]) {
+    for (const type of ["cookie", "shot", "letter"]) {
       add(`Ramasser : ${type}`, () => this.collect(type, 1)); // la voix à chaque appui
     }
     add("Toucher un piège (reset)", () => this.resetSeries());
