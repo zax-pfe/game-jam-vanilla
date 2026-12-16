@@ -67,91 +67,167 @@ body {
   display: none;
 }
 
-.hud__passage {
+/* Dégâts : vignettage rouge transparent. */
+.hud__damage {
   position: absolute;
-  top: 17%;
-  left: 50%;
-  margin: 0;
-  transform: translateX(-50%);
-  color: #f7f4e9;
+  inset: 0;
+  background: radial-gradient(ellipse farthest-corner, transparent 34%, #ff102070 70%, #e00016c8);
   opacity: 0;
-  white-space: nowrap;
-  font: 800 clamp(1.7rem, 3.5vw, 3.2rem) / 1 system-ui, sans-serif;
-  text-shadow: 0 2px 6px #160e0a, 0 0 16px #160e0a;
 }
 
-.hud__passage[data-grade="Excellent"] {
-  color: #ffdd87;
+.hud__flash {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse farthest-side at 50% 33%, #fff, var(--glow, #fff) 45%, transparent);
+  opacity: 0;
+  z-index: 2;
 }
 
-.hud__passage[data-grade="Cheater"] {
-  color: #e1bdff;
+/* Voile sombre : au-dessus du jeu et du HUD, sous le flash et la bannière. */
+.hud__dim {
+  position: fixed;
+  inset: 0;
+  background: #06020c;
+  opacity: 0;
+  z-index: 1;
 }
 
-.hud__passage[data-grade="Not passed"] {
-  color: #ff9a79;
+.hud__banner,
+.hud__banner .hud__shape {
+  --unit: calc(min(0.2vw, 0.36vh) * var(--grade-scale, 1));
 }
 
-.hud__passage-status {
-  display: block;
-  margin-top: 0.4em;
-  color: #f7f4e9;
-  font-size: max(0.875rem, 0.42em);
-  font-weight: 650;
-  text-align: center;
+.hud__banner {
+  --px: calc(var(--unit) * var(--size, 1));
+  position: absolute;
+  top: calc(100% + 1.5vh);
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: max-content;
+  transform: translateX(-50%);
+  z-index: 2;
+}
+
+.hud__banner[hidden] {
+  display: none;
+}
+
+.hud__banner > * {
+  grid-area: 1 / 1;
+}
+
+.hud__banner-letters {
+  display: flex;
+}
+
+/* Chaque lettre a son canvas : on reprend l’espace pris par l’italique et les contours. */
+.hud__banner-letters > * + * {
+  margin-left: calc(var(--overlap) * -1);
+}
+
+.hud__banner-glow {
+  width: 100%;
+  height: calc(var(--px) * 70);
+  margin-block: calc(var(--px) * -35); /* la lueur ne décale pas la bannière */
+  background: radial-gradient(closest-side, #fff, var(--glow) 35%, transparent);
+  mix-blend-mode: screen;
+  opacity: 0;
+}
+
+.hud__banner-sparks {
+  position: relative;
+  width: 0;
+  height: 0;
+}
+
+.hud__spark {
+  position: absolute;
+  width: calc(var(--px) * 2);
+  height: calc(var(--px) * 2);
+  background: currentcolor;
+}
+
+/* Croix en pixels. */
+.hud__spark--star {
+  box-shadow:
+    calc(var(--px) * 2) 0, calc(var(--px) * -2) 0,
+    0 calc(var(--px) * 2), 0 calc(var(--px) * -2);
+}
+
+/* Étoile à quatre longues branches. */
+.hud__spark--twinkle {
+  box-shadow:
+    calc(var(--px) * 2) 0, calc(var(--px) * -2) 0, calc(var(--px) * 4) 0, calc(var(--px) * -4) 0,
+    0 calc(var(--px) * 2), 0 calc(var(--px) * -2), 0 calc(var(--px) * 4), 0 calc(var(--px) * -4);
 }
 
 .hud__stats {
   position: absolute;
-  top: clamp(2.5rem, 6vh, 4rem);
-  left: 50%;
-  display: flex;
-  gap: clamp(0.65rem, 2.5vw, 2.5rem);
-  max-width: calc(100% - 1rem);
-  padding: 0.55rem clamp(0.8rem, 2vw, 1.6rem);
-  transform: translateX(-50%);
-  border: 1px solid #d5ae7660;
-  border-radius: 0.3rem;
-  background: #191216de;
-  color: #fff3e0;
-  text-align: center;
-  white-space: nowrap;
-  font: 750 clamp(0.8rem, 2vw, 1.15rem) system-ui, sans-serif;
-  font-variant-numeric: tabular-nums;
+  top: max(0.4rem, 1vh);
+  left: max(1.25rem, 2vw, env(safe-area-inset-left));
+  right: max(1.25rem, 2vw, env(safe-area-inset-right));
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: start;
 }
 
 .hud__stats[hidden] {
   display: none;
 }
 
-.hud--debug .hud__stats {
-  left: 1rem;
-  transform: none;
+/* Enregistrée comme longueur pour que le JS puisse lire sa valeur calculée. */
+@property --px {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 1px;
 }
 
-.hud__stats small {
+/* --unit : taille d’une unité de dessin du HUD. --size vient de HUD.applySizes(). */
+.hud__shape {
+  --unit: min(0.2vw, 0.36vh);
+  --px: calc(var(--unit) * var(--size, 1));
   display: block;
-  margin-bottom: 0.12rem;
-  color: #ffcd8b;
-  font-size: 0.68em;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  image-rendering: pixelated;
+}
+
+.hud__score,
+.hud__bottle {
+  margin-top: 2.5vh;
+}
+
+.hud__score {
+  position: relative;
+}
+
+/* Le titre « SCORE: » est plus petit que le score lui-même. */
+.hud__score .hud__label {
+  --unit: min(0.14vw, 0.25vh);
+}
+
+.hud__score-value {
+  transform-origin: left center;
+}
+
+.hud__timer {
+  position: relative;
+  display: grid;
+  justify-items: center;
+}
+
+.hud__timer-value {
+  --unit: min(0.29vw, 0.52vh);
+}
+
+.hud__bottle {
+  justify-self: end;
 }
 
 .hud__points {
   position: absolute;
-  top: clamp(2.5rem, 6vh, 4rem);
-  right: max(1.25rem, env(safe-area-inset-right));
-  margin: 0;
-  color: #ffdc93;
+  top: 100%;
+  left: 0;
   opacity: 0;
-  font: 900 clamp(1.8rem, 5vw, 4.25rem) / 1 system-ui, sans-serif;
-  font-variant-numeric: tabular-nums;
-  text-shadow: 0 2px 6px #160e0a, 0 0 16px #160e0a;
-}
-
-.hud--debug .hud__points {
-  right: min(24rem, 48vw);
 }
 
 .hud__notice {

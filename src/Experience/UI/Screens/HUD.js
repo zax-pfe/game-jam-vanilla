@@ -1,25 +1,24 @@
-const PASSAGE_STATUS = {
-  Excellent: "Précision d’excellence",
-  Perfect: "Sacrément bien visé",
-  Good: "Propre",
-  OK: "Passage de justesse",
-  Cheater: "Malin, le mini-Santa. Ça passe",
-  "Not passed": "La prochaine fois, vise le trou",
-};
+import GradeBanner from "../Components/GradeBanner.js";
+import LifeBottle from "../Components/LifeBottle.js";
+import HudText from "../Components/HudText.js";
+import { HUD_STYLE, PALETTES } from "../Components/hudStyle.js";
+
+const LOW_TIME = 10; // secondes restantes à partir desquelles le chrono passe en alerte
 
 export default class HUD {
+  previewAlert = false;
+
   constructor(root) {
     this.root = document.createElement("section");
     this.root.className = "hud";
     this.root.hidden = true;
     this.root.lang = "fr";
     this.root.innerHTML = `
+      <div class="hud__damage" aria-hidden="true"></div>
       <div class="hud__stats">
-        <div><small>Vies</small><strong data-lives>5 / 5</strong></div>
-        <div><small>Temps</small><strong data-time>1:30</strong></div>
+        <div class="hud__score"></div>
+        <div class="hud__timer"></div>
       </div>
-      <p class="hud__points" role="status"></p>
-      <p class="hud__passage" role="status"><span data-grade-label></span><span class="hud__passage-status"></span></p>
       <p class="hud__notice" role="status"></p>
       <div class="hud__overlay" hidden>
         <section class="hud__card" role="region" aria-label="État de la partie">
@@ -35,11 +34,23 @@ export default class HUD {
     root.append(this.root);
     const find = (selector) => this.root.querySelector(selector);
     this.statsBar = find(".hud__stats");
-    this.stats = ["lives", "time"].map((key) => find("[data-" + key + "]"));
-    this.points = find(".hud__points");
-    this.passage = find(".hud__passage");
-    this.passageGrade = find("[data-grade-label]");
-    this.passageStatus = find(".hud__passage-status");
+    this.score = new HudText("hud__score-value", "0");
+    this.points = new HudText("hud__points", "", "gold");
+    this.timer = new HudText("hud__timer-value", "0:00");
+    this.bottle = new LifeBottle("hud__bottle");
+    this.scoreLabel = new HudText("hud__label", "SCORE:");
+    this.timerLabel = new HudText("hud__label", "TIME:");
+    find(".hud__score").append(this.scoreLabel.element, this.score.element, this.points.element);
+    find(".hud__timer").prepend(this.timerLabel.element, this.timer.element);
+    this.statsBar.append(this.bottle.element);
+    this.banner = new GradeBanner();
+    find(".hud__timer").append(this.banner.element);
+    this.root.prepend(this.banner.flash);
+    this.statsBar.append(this.banner.dim);
+    this.displayedScore = 0;
+    this.applySizes();
+    window.addEventListener("resize", () => this.render());
+    this.damage = find(".hud__damage");
     this.notice = find(".hud__notice");
     this.overlay = find(".hud__overlay");
     this.endingFade = find(".hud__ending-fade");
@@ -52,45 +63,126 @@ export default class HUD {
     find("[data-menu]").onclick = () => this.navigate(this.onMenu);
   }
 
-  update(run, maxLives) {
-    this.root.hidden = false;
-    this.statsBar.hidden = false;
-    const remaining = Math.ceil(run.remaining);
-    const time = Math.floor(remaining / 60) + ":" + String(remaining % 60).padStart(2, "0");
-    const values = [run.lives + " / " + maxLives, time];
-    for (const [index, node] of this.stats.entries()) {
-      if (node.textContent !== values[index]) node.textContent = values[index];
-    }
+  /** S’abonne aux événements d’une partie (voir GameManager). */
+  connect(game) {
+    game.on("passage", (passage) => this.showPassage(passage));
+    game.on("damage", () => this.showDamage());
+    game.on("warning", () => this.showWarning());
+    game.on("resume", () => this.resume());
+    game.on("finish", ({ reason }) => {
+      this.showEnding();
+      if (reason === "blacklisted") this.showNotice("« Chao. »");
+    });
   }
 
-  showPassage({ label, grade, points }) {
-    this.passageAnimation?.cancel();
-    this.passageGrade.textContent = label;
-    this.passageStatus.textContent = PASSAGE_STATUS[grade];
-    this.passage.dataset.grade = grade;
-    this.passageAnimation = this.passage.animate([
-      { opacity: 0 }, { opacity: 1, offset: 0.1 }, { opacity: 1, offset: 0.76 }, { opacity: 0 },
-    ], { duration: 1700, easing: "ease-out" });
-    this.passageAnimation.onfinish = () => this.clearPassage();
+  applySizes() {
+    const { scoreLabelSize, scoreSize, timerLabelSize, timerSize, bottleSize, messageSize } = HUD_STYLE;
+    const apply = (size, ...items) => {
+      for (const { element } of items) element.style.setProperty("--size", size);
+    };
+    apply(scoreLabelSize, this.scoreLabel);
+    apply(scoreSize, this.score, this.points);
+    apply(timerLabelSize, this.timerLabel);
+    apply(timerSize, this.timer);
+    apply(bottleSize, this.bottle);
+    apply(messageSize, this.banner);
+    this.render();
+  }
+
+  /** Redessine tout : taille d’écran, réglages ou couleurs modifiés. */
+  render() {
+    for (const item of [this.scoreLabel, this.score, this.points, this.timerLabel, this.timer, this.bottle]) item.render();
+  }
+
+  setDebug(folder) {
+    const applySizes = () => this.applySizes();
+    const render = () => this.render();
+    const sizes = {
+      scoreLabelSize: "Score text size",
+      scoreSize: "Score number size",
+      timerLabelSize: "Time text size",
+      timerSize: "Time number size",
+      bottleSize: "Bottle size",
+      messageSize: "Message size",
+    };
+    folder.add(HUD_STYLE, "pixelSize", 0.4, 2.5, 0.1).name("Pixel size").onChange(render);
+    const sizeFolder = folder.addFolder("Sizes").close();
+    for (const [key, name] of Object.entries(sizes)) {
+      sizeFolder.add(HUD_STYLE, key, 0.5, 2.5, 0.05).name(name).onChange(applySizes);
+    }
+
+    const colorFolder = folder.addFolder("Colors").close();
+    // L’Inspector écrit les couleurs en nombres : on les garde en « #rrggbb ».
+    const addColor = (group, target, key, label) => {
+      const color = {
+        get value() { return target[key]; },
+        set value(number) { target[key] = "#" + number.toString(16).padStart(6, "0"); },
+      };
+      group.addColor(color, "value").name(label).onChange(render);
+    };
+    const names = { magenta: "Main + Excellent", gold: "Points + Holy Shit", mint: "Good", danger: "Alert" };
+    for (const [key, name] of Object.entries(names)) {
+      const palette = PALETTES[key];
+      const colors = colorFolder.addFolder(name).close();
+      const labels = { top: "Gradient top", bottom: "Gradient bottom", outline: "Outline", shadow: "Shadow" };
+      for (const [key, label] of Object.entries(labels)) addColor(colors, palette, key, label);
+      if (key === "danger") colors.add(this, "previewAlert").name("Preview on timer");
+    }
+
+    folder.add(HUD_STYLE, "messageDuration", 1, 4, 0.1).name("Message duration (s)");
+    const log = () => console.log("HUD style", JSON.stringify({ HUD_STYLE, PALETTES }, null, 2));
+    folder.add({ log }, "log").name("Log style");
+  }
+
+  /** `roll` est l’angle du Père Noël : il fait tanguer le whisky de la bouteille. */
+  update(game, roll, delta) {
+    this.root.hidden = false;
+    this.statsBar.hidden = false;
+    const remaining = Math.ceil(game.remaining);
+    const time = Math.floor(remaining / 60) + ":" + String(remaining % 60).padStart(2, "0");
+    const alert = remaining <= LOW_TIME || this.previewAlert;
+    if (remaining <= LOW_TIME && this.timer.text !== time) this.pop(this.timer.element);
+    this.timer.set(time, alert ? "danger" : "magenta");
+    this.updateScore(game.score, delta);
+    this.bottle.update(game.lives, game.maxLives, roll, delta);
+  }
+
+  /** Le score affiché rattrape le score réel en défilant. */
+  updateScore(score, delta) {
+    const gap = score - this.displayedScore;
+    this.displayedScore = gap < 1 ? score : Math.min(score, this.displayedScore + Math.max(gap * 8, 60) * delta);
+    this.score.set(String(Math.floor(this.displayedScore)).replace(/\B(?=(\d{3})+$)/g, " "));
+  }
+
+  pop(element) {
+    element.animate([{ transform: "scale(1.18)" }, { transform: "none" }], { duration: 260, easing: "ease-out" });
+  }
+
+  /** Bannière et points pour tout passage réussi : « GOOD! » quand la note n’a pas son propre message. */
+  showPassage({ grade, points }) {
+    if (grade === "Not passed") this.banner.clear();
+    else this.banner.show(GradeBanner.supports(grade) ? grade : "Good");
     if (points > 0) this.showPoints(points);
   }
 
-  clearPassage() {
-    this.passageAnimation?.cancel();
-    this.passageGrade.textContent = "";
-    this.passageStatus.textContent = "";
+  /** Voile rouge sur les bords de l’écran pendant deux secondes. */
+  showDamage() {
+    this.damageAnimation?.cancel();
+    this.damageAnimation = this.damage.animate([
+      { opacity: 0 }, { opacity: 1, offset: 0.04 }, { opacity: 0.8, offset: 0.45 }, { opacity: 0 },
+    ], { duration: 2000, easing: "linear" });
   }
 
   showPoints(points) {
     this.pointsAnimation?.cancel();
-    this.points.textContent = "+" + points;
-    this.pointsAnimation = this.points.animate([
+    this.points.set("+" + points);
+    this.pop(this.score.element);
+    this.pointsAnimation = this.points.element.animate([
       { opacity: 0, transform: "translateY(0.25em)" },
       { opacity: 1, transform: "translateY(0)", offset: 0.13 },
       { opacity: 1, transform: "translateY(0)", offset: 0.68 },
       { opacity: 0, transform: "translateY(-0.2em)" },
     ], { duration: 1450, easing: "ease-out" });
-    this.pointsAnimation.onfinish = () => { this.points.textContent = ""; };
   }
 
   showNotice(message) {
@@ -117,9 +209,8 @@ export default class HUD {
 
   showEnding() {
     this.statsBar.hidden = true;
-    this.clearPassage();
+    this.banner.clear();
     this.pointsAnimation?.cancel();
-    this.points.textContent = "";
   }
 
   setEndingFade(opacity) {
@@ -165,10 +256,12 @@ export default class HUD {
     this.root.hidden = true;
     this.overlay.hidden = true;
     this.endingFade.style.opacity = "";
-    this.clearPassage();
+    this.banner.clear();
     this.noticeAnimation?.cancel();
+    this.damageAnimation?.cancel();
     this.pointsAnimation?.cancel();
-    this.points.textContent = "";
     this.notice.textContent = "";
+    this.displayedScore = 0;
+    this.bottle.reset();
   }
 }

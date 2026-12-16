@@ -1,0 +1,131 @@
+// Style commun au texte, à la barre des messages et à la bouteille du HUD.
+// Les formes sont des tracés vectoriels, rendus sur une grille de gros pixels aux bords francs.
+
+export const SLANT = 0.2; // décalage horizontal par unité de hauteur (italique)
+export const MARGIN = 4; // place du contour et de l’ombre autour d’un dessin, en unités
+const OUTLINE_WIDTH = 1.8;
+const SHADOW_OFFSET = [1.4, 1.6];
+
+// Réglages modifiables dans le debug du jeu, dossier « Interface ».
+export const HUD_STYLE = {
+  pixelSize: 1, // taille des pixels du HUD : 0,5 plus fin, 2 très gros
+  scoreLabelSize: 1, // « SCORE: »
+  scoreSize: 1, // chiffres du score et points gagnés
+  timerLabelSize: 1, // « TIME: »
+  timerSize: 1, // chiffres du chrono
+  bottleSize: 1,
+  messageSize: 1, // « EXCELLENT! » et sa barre
+  messageDuration: 1.7, // secondes
+};
+
+// Dégradé vertical du remplissage (haut, bas), contour et ombre portée.
+export const PALETTES = {
+  magenta: { top: "#ffffff", bottom: "#ff9be6", outline: "#e72fc8", shadow: "#4b0b7d" },
+  gold: { top: "#ffffff", bottom: "#ffc94d", outline: "#f0861a", shadow: "#6a2208" },
+  mint: { top: "#ffffff", bottom: "#7df5b8", outline: "#10b478", shadow: "#063f4e" },
+  danger: { top: "#ffffff", bottom: "#ff9a8c", outline: "#f0243a", shadow: "#5c0722" },
+};
+
+/** Côté d’un pixel du HUD en pixels CSS, aligné sur les pixels de l’écran. */
+function getPixelSize() {
+  const ratio = window.devicePixelRatio || 1;
+  const size = Math.min(window.innerWidth * 0.002, window.innerHeight * 0.0036) * HUD_STYLE.pixelSize;
+  return Math.max(1, Math.round(size * ratio)) / ratio;
+}
+
+const scratch = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+
+/**
+ * Peint un tracé sans lissage : chaque pixel est plein ou vide.
+ * `fill` : couleur, ou liste de [position, couleur] pour un dégradé vertical sur `height`.
+ */
+export function paint(context, path, { scale, fill, height = 1, outline = 0, stroke = 0, offset = [0, 0], slant = 0, clip, alpha = 1 }) {
+  const { width, height: rows } = context.canvas;
+  if (scratch.canvas.width !== width || scratch.canvas.height !== rows) {
+    scratch.canvas.width = width;
+    scratch.canvas.height = rows;
+  }
+  scratch.setTransform(1, 0, 0, 1, 0, 0);
+  scratch.clearRect(0, 0, width, rows);
+  scratch.save();
+  const left = MARGIN + offset[0] + slant * height;
+  scratch.setTransform(scale, 0, -slant * scale, scale, left * scale, (MARGIN + offset[1]) * scale);
+  if (clip) scratch.clip(clip);
+  let color = fill;
+  if (Array.isArray(fill)) {
+    color = scratch.createLinearGradient(0, 0, 0, height);
+    for (const [position, value] of fill) color.addColorStop(position, value);
+  }
+  scratch.fillStyle = scratch.strokeStyle = color;
+  scratch.lineJoin = "round";
+  scratch.lineWidth = stroke || outline * 2;
+  if (!stroke) scratch.fill(path);
+  if (stroke || outline) scratch.stroke(path);
+  scratch.restore();
+
+  const image = scratch.getImageData(0, 0, width, rows);
+  const { data } = image;
+  for (let index = 3; index < data.length; index += 4) data[index] = data[index] > 127 ? 255 : 0;
+  scratch.putImageData(image, 0, 0);
+  context.globalAlpha = alpha;
+  context.drawImage(scratch.canvas, 0, 0);
+  context.globalAlpha = 1;
+}
+
+/** Forme pixelisée à trois couches : ombre portée, contour, puis remplissage en dégradé. */
+export class HudShape {
+  palette = "magenta";
+
+  constructor(className, height) {
+    this.height = height;
+    this.element = document.createElement("canvas");
+    this.element.className = ("hud__shape " + className).trim();
+    this.context = this.element.getContext("2d");
+  }
+
+  /** Tracé et largeur du dessin, en unités. `scale` : pixels par unité, pour s’aligner sur la grille. */
+  build(scale) {
+    return { path: this.path, width: this.width };
+  }
+
+  /** Taille des pixels et échelle du dessin, d’après la taille demandée en CSS (--px). */
+  measure() {
+    const unit = parseFloat(getComputedStyle(this.element).getPropertyValue("--px"));
+    const pixel = getPixelSize();
+    // Les traits font 4 unités : un multiple de 0,25 pixel par unité leur donne une épaisseur régulière.
+    const scale = Math.max(2, Math.round((unit / pixel) * 4)) / 4;
+    return { pixel, scale };
+  }
+
+  /** Redimensionne puis redessine. Sans effet tant que l’élément n’est pas dans la page. */
+  render(metrics = this.element.isConnected ? this.measure() : this.metrics) {
+    if (!metrics) return;
+    this.metrics = metrics;
+    const { pixel, scale } = metrics;
+    const { path, width } = this.build(scale);
+    this.path = path;
+    const { element } = this;
+    element.width = Math.ceil((width + MARGIN * 2) * scale);
+    element.height = Math.ceil((this.height + MARGIN * 2) * scale);
+    element.style.width = element.width * pixel + "px";
+    element.style.height = element.height * pixel + "px";
+    this.draw();
+  }
+
+  draw() {
+    if (!this.metrics) return;
+    const { context, path, height, metrics: { scale } } = this;
+    const { top, bottom, outline, shadow } = PALETTES[this.palette];
+    context.clearRect(0, 0, this.element.width, this.element.height);
+    paint(context, path, { scale, fill: shadow, outline: OUTLINE_WIDTH, offset: SHADOW_OFFSET });
+    paint(context, path, { scale, fill: outline, outline: OUTLINE_WIDTH });
+    paint(context, path, { scale, fill: [[0.2, top], [1, bottom]], height });
+  }
+}
+
+/** Ombre et contour d’une silhouette inclinée (bouteille). */
+export function paintSilhouette(context, path, palette, options) {
+  const { outline, shadow } = PALETTES[palette];
+  paint(context, path, { ...options, fill: shadow, outline: OUTLINE_WIDTH, offset: SHADOW_OFFSET });
+  paint(context, path, { ...options, fill: outline, outline: OUTLINE_WIDTH });
+}

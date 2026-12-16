@@ -50,12 +50,13 @@ export default class Experience {
 
   update(timestamp) {
     if (document.hidden) return;
-    this.debug.stats?.begin();
     this.time.tick(timestamp);
     this.scenes.update(this.time.delta, this.time.realDelta);
     const scene = this.scenes.current;
-    if (scene) this.renderer.render(scene.instance, this.camera.instance, scene.speedEffect);
-    this.debug.stats?.end();
+    if (!scene) return;
+    this.camera.withShake(this.time.delta, () => {
+      this.renderer.render(scene.instance, this.camera.instance, scene.speedEffect);
+    });
   }
 
   destroy() {

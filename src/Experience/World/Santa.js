@@ -49,17 +49,12 @@ export default class Santa {
     this.current = name;
   }
 
-  /** Passe à l'animation suivante du fichier (revient à la première après la dernière). */
-  nextAnimation() {
-    const names = [...this.actions.keys()];
-    this.play(names[(names.indexOf(this.current) + 1) % names.length]);
-  }
-
   update(delta) {
     this.mixer.update(delta);
   }
 
-  setDebug(folder) {
+  /** `driven` : le jeu pilote échelle, rotation et animation ; leurs réglages seraient écrasés. */
+  setDebug(folder, { driven = false } = {}) {
     const { root } = this;
     const santa = this;
 
@@ -87,17 +82,17 @@ export default class Santa {
     }
 
     folder.add(root, "visible").name("Visible");
-    folder.add(controls, "scale", 0.1, 3, 0.01).name("Scale");
-    folder.add(root.position, "x", -4, 4, 0.01).name("Position X");
-    folder.add(root.position, "y", -3, 3, 0.01).name("Position Y");
-    folder.add(root.position, "z", -20, 5, 0.01).name("Position Z");
-    folder.add(rotation, "x", -180, 180, 1).name("Rotation X");
-    folder.add(rotation, "y", -180, 180, 1).name("Rotation Y");
-    folder.add(rotation, "z", -180, 180, 1).name("Rotation Z");
-    folder.add(controls, "animation", [...this.actions.keys()]).name("Animation").listen();
-    // L'Inspector appelle la fonction sans `this` : on passe par une fonction fléchée.
-    folder.add({ next: () => this.nextAnimation() }, "next").name("Next animation");
-    folder.add(this.mixer, "timeScale", 0, 3, 0.01).name("Anim speed");
+    const transform = folder.addFolder("Transform").close();
+    if (!driven) transform.add(controls, "scale", 0.1, 3, 0.01).name("Scale");
+    transform.add(root.position, "x", -4, 4, 0.01).name("Position X");
+    transform.add(root.position, "y", -3, 3, 0.01).name("Position Y");
+    transform.add(root.position, "z", -20, 5, 0.01).name("Position Z");
+    if (!driven) transform.add(rotation, "x", -180, 180, 1).name("Rotation X");
+    if (!driven) transform.add(rotation, "y", -180, 180, 1).name("Rotation Y");
+    if (!driven) transform.add(rotation, "z", -180, 180, 1).name("Rotation Z");
+    const animation = folder.addFolder("Animation").close();
+    if (!driven) animation.add(controls, "animation", [...this.actions.keys()]).name("Animation").listen();
+    animation.add(this.mixer, "timeScale", 0, 3, 0.01).name("Anim speed");
   }
 
   destroy() {

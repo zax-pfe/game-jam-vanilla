@@ -13,6 +13,7 @@ import {
   PLAYER_MIN_SCALE,
   PLAYER_ROLL_LIMIT,
 } from "../Game/config.js";
+import EventEmitter from "../Utils/EventEmitter.js";
 import poses from "../Game/obstacle-poses.json";
 import clearance from "../Game/pose-clearance.json";
 import { fitsOpening, measurePassage } from "../Game/passage.js";
@@ -22,8 +23,10 @@ const REVEAL_DELAY = 1;
 const REVEAL_LENGTH = 3;
 const HALF_THICKNESS = OBSTACLE_THICKNESS / 2;
 
-export default class Obstacles {
+/** Murs à franchir. Émet « passage » (note et écarts) dès qu’un mur est franchi ou percuté. */
+export default class Obstacles extends EventEmitter {
   constructor(scene, chimney, santa, fallRotation, camera, decorations) {
+    super();
     this.chimney = chimney;
     this.camera = camera;
     this.revealZ = uniform(0);
@@ -180,7 +183,6 @@ export default class Obstacles {
     const cameraZ = this.camera.position.z;
     this.revealZ.value = cameraZ + OBSTACLE_THICKNESS / 2 - OBSTACLE_SPACING + this.chimney.fallSpeed * REVEAL_DELAY;
     let active;
-    let grade;
     for (const wall of walls) {
       const z = wall.startZ + scroll;
       if (z > recycleZ) {
@@ -195,7 +197,7 @@ export default class Obstacles {
         this.decorations?.mountOnObstacle(wall, this.chimney.width, this.chimney.height, OBSTACLE_THICKNESS);
       } else {
         const result = this.gradeCrossing(wall, wall.startZ + previousScroll, z, roll);
-        if (result) grade = result;
+        if (result) this.emit("passage", result);
       }
       wall.mesh.position.z = wall.startZ + scroll;
       const reveal = MathUtils.smoothstep(
@@ -224,7 +226,6 @@ export default class Obstacles {
         this.rotationTarget = null;
       }
     }
-    return grade;
   }
 
   /** Opacité du fondu de sortie selon la distance mur -> caméra (1 : opaque). */

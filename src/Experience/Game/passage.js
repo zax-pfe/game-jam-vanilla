@@ -1,8 +1,8 @@
 import clearance from "./pose-clearance.json" with { type: "json" };
 
 const GRADES = [
-  ["Excellent", 6, 0.04],
-  ["Perfect", 12, 0.08],
+  ["Perfect", 6, 0.04],
+  ["Excellent", 12, 0.08],
   ["Good", 20, 0.13],
   ["OK", 30, 0.18],
 ];

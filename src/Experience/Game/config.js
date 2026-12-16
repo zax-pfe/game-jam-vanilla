@@ -13,17 +13,34 @@ export const OBSTACLE_EFFECTS = Object.freeze({
   fadeOut: true,
   fadeOutStart: 5, // distance mur -> caméra où il commence à s'effacer
   fadeOutEnd: 1.5, // distance mur -> caméra où il a disparu
-  // Ralenti pendant la traversée d'un mur.
-  slowMotion: true,
-  slowFactor: 0.75, // vitesse du temps au cœur de la traversée (1 : normale)
-  slowRange: 1, // distance mur -> Père Noël où le ralenti commence (et se termine après)
-  slowCore: 0.4, // distance mur -> Père Noël où le ralenti est au maximum
 });
 
-export const GAME_CONFIG = Object.freeze({
+export const REFERENCE_FALL_SPEED = 4.5; // vitesse à partir de laquelle les effets de vitesse montent
+
+// Réglages d’une partie, lus par GameManager. Le debug les modifie et ils sont gardés d’une partie à l’autre.
+export const GAME_SETTINGS = {
+  startTime: 90, // secondes au départ du chrono
   maxLives: 5,
-  duration: 90,
-  speedStepSeconds: 15,
-  speedStepIncrease: 0.05,
+  invincible: false, // les murs ne retirent plus de vie
+  fallSpeed: REFERENCE_FALL_SPEED,
+  speedStepSeconds: 15, // la chute accélère à chaque palier...
+  speedStepIncrease: 0.05, // ... de cette part de la vitesse de départ
   warningSpeedMultiplier: 1.2,
-});
+  // Ralenti pendant la traversée d’un mur (distances mur -> Père Noël).
+  slowMotion: {
+    enabled: true,
+    factor: 0.75, // vitesse du temps au cœur de la traversée (1 : normale)
+    range: 1, // distance où le ralenti commence (et se termine après)
+    core: 0.4, // distance où le ralenti est au maximum
+  },
+  pointsPerSecond: 10, // gagnés en continu, tant que la chute dure
+  // Points gagnés au passage d’une porte, selon la précision.
+  points: { Perfect: 250, Excellent: 200, Good: 150, OK: 100, Cheater: 30, "Not passed": 0 },
+  // Multiplicateur selon le nombre de bons passages d’affilée, du plus long au plus court.
+  combos: [
+    { from: 10, multiplier: 3.5 },
+    { from: 8, multiplier: 3 },
+    { from: 5, multiplier: 2 },
+    { from: 3, multiplier: 1.5 },
+  ],
+};
