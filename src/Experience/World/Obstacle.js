@@ -1,6 +1,6 @@
 import {
   AdditiveBlending, Color, Euler, ExtrudeGeometry, Group, MathUtils, Mesh, MeshBasicNodeMaterial,
-  MeshStandardNodeMaterial, Path, Quaternion, Shape, ShapeGeometry, ShapeUtils, Vector2,
+  MeshStandardNodeMaterial, Path, Quaternion, Shape, ShapeGeometry, ShapeUtils, Vector2, Vector3,
 } from "three/webgpu";
 import {
   color, materialOpacity, mx_noise_float, positionGeometry, positionView, reference, smoothstep, uniform, uv, vec2,
@@ -22,6 +22,16 @@ import applyChimneyBrickTextures from "./Materials/ChimneyBrickMaterial.js";
 const REVEAL_DELAY = 1;
 const REVEAL_LENGTH = 3;
 const HALF_THICKNESS = OBSTACLE_THICKNESS / 2;
+
+/** Profondeur à laquelle un mur commence à apparaître. */
+function getRevealZ(cameraZ, fallSpeed) {
+  return cameraZ + OBSTACLE_THICKNESS / 2 - OBSTACLE_SPACING + fallSpeed * REVEAL_DELAY;
+}
+
+/** Défilement de départ (négatif ou nul) pour que le premier mur n’apparaisse pas avant `seconds`. */
+export function getStartScroll(seconds, cameraZ, fallSpeed) {
+  return Math.min(0, getRevealZ(cameraZ, fallSpeed) - fallSpeed * seconds + OBSTACLE_SPACING);
+}
 
 /** Murs à franchir. Émet « passage » (note et écarts) dès qu’un mur est franchi ou percuté. */
 export default class Obstacles extends EventEmitter {
@@ -87,9 +97,18 @@ export default class Obstacles extends EventEmitter {
     };
     this.fallRotation = new Quaternion().setFromEuler(fallRotation);
     this.active = undefined;
+    // Pendant la chute libre du début, le Père Noël reste en « fall », de dos.
+    this.posing = false;
+    this.backRotation = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI).multiply(this.fallRotation);
+    santa.root.quaternion.copy(this.backRotation);
     this.rotationTarget = null;
     this.scroll = chimney.scroll.value;
     this.update(this.scroll, 0, 0);
+  }
+
+  /** Orientation du Père Noël quand aucun mur ne lui impose sa pose. */
+  get freeRotation() {
+    return this.posing ? this.fallRotation : this.backRotation;
   }
 
   /** Habille les obstacles avec les textures de briques préchargées (`items` : Resources). */
@@ -181,7 +200,7 @@ export default class Obstacles extends EventEmitter {
     const previousScroll = this.scroll;
     this.scroll = scroll;
     const cameraZ = this.camera.position.z;
-    this.revealZ.value = cameraZ + OBSTACLE_THICKNESS / 2 - OBSTACLE_SPACING + this.chimney.fallSpeed * REVEAL_DELAY;
+    this.revealZ.value = getRevealZ(cameraZ, this.chimney.fallSpeed);
     let active;
     for (const wall of walls) {
       const z = wall.startZ + scroll;
@@ -208,7 +227,7 @@ export default class Obstacles extends EventEmitter {
       this.updateReveal(wall, opacity);
 
       const poseEnd = playerZ + Math.max(1.2, wall.depth.maxZ * santa.root.scale.x + HALF_THICKNESS);
-      if (wall.mesh.position.z <= poseEnd && (!active || wall.mesh.position.z > active.mesh.position.z)) {
+      if (this.posing && wall.mesh.position.z <= poseEnd && (!active || wall.mesh.position.z > active.mesh.position.z)) {
         active = wall;
       }
     }
@@ -216,7 +235,7 @@ export default class Obstacles extends EventEmitter {
     if (active !== this.active) {
       this.active = active;
       santa.play(active?.clip ?? "fall", 0.35);
-      this.rotationTarget = active?.rotation ?? this.fallRotation;
+      this.rotationTarget = active?.rotation ?? this.freeRotation;
     }
 
     if (this.rotationTarget) {

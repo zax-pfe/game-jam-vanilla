@@ -4,16 +4,20 @@ import ControllerAbuse from "../Input/ControllerAbuse.js";
 import MouseController from "../Input/MouseController.js";
 import { angleToTarget } from "../Game/passage.js";
 import BaseScene from "./BaseScene.js";
+import DepthEnding from "./DepthEnding.js";
 import Chimney from "../World/Chimney.js";
 import ChimneySmoke from "../World/ChimneySmoke.js";
 import Decorations from "../World/Decorations.js";
 import Environment from "../World/Environment.js";
-import Obstacles from "../World/Obstacle.js";
+import Obstacles, { getStartScroll } from "../World/Obstacle.js";
 import Santa from "../World/Santa.js";
 import { applyCurve, curve } from "../Rendering/WorldCurve.js";
 import { applyFade, fade } from "../Rendering/DistanceFade.js";
 
 import {
+  ENDING_SETTINGS,
+  ENDING_STYLES,
+  INTRO_FALL_DURATION,
   OBSTACLE_THICKNESS,
   PLAYER_MAX_SCALE,
   PLAYER_MIN_SCALE,
@@ -56,6 +60,7 @@ export default class GameScene extends BaseScene {
     this.smoke = new ChimneySmoke(this.instance, this.chimney);
     this.game = new GameManager();
     this.hud?.connect(this.game);
+    this.chimney.scroll.value = getStartScroll(INTRO_FALL_DURATION, this.cameraPosition[2], this.game.fallSpeed);
     this.game.on("damage", () => this.camera.shake());
     this.controller = new ControllerAbuse();
     this.warningFacing = new Quaternion();
@@ -129,12 +134,15 @@ export default class GameScene extends BaseScene {
   }
 
   get speedEffect() {
-    if (this.game.status !== "playing") return 0;
+    if (this.game.status === "paused") return 0;
+    // À la fin, les effets de vitesse retombent avec le défilement.
+    const endRatio = this.game.status === "playing" ? 1 : this.depthEnding?.effectRatio ?? 0;
+    if (endRatio === 0) return 0;
 
     const speedRatio = this.game.fallSpeed / REFERENCE_FALL_SPEED;
     const progress = MathUtils.smoothstep(speedRatio, 1, FULL_SPEED_EFFECT_RATIO);
     const intensity = MathUtils.lerp(INITIAL_SPEED_EFFECT, 1, progress);
-    return intensity * speedRatio * this.game.timeScale;
+    return intensity * speedRatio * this.game.timeScale * endRatio;
   }
 
   update(delta, realDelta = delta) {
@@ -144,7 +152,7 @@ export default class GameScene extends BaseScene {
       const now = performance.now();
       if (now - this.warningStarted >= 1800 && this.controller.isQuiet(now)) {
         this.santaRoll.rotation.z = this.previousRoll;
-        this.obstacles.rotationTarget = this.obstacles.active?.rotation ?? this.obstacles.fallRotation;
+        this.obstacles.rotationTarget = this.obstacles.active?.rotation ?? this.obstacles.freeRotation;
         this.controller.reset();
         this.game.resume();
       }
@@ -156,12 +164,20 @@ export default class GameScene extends BaseScene {
     }
 
     const activeTime = this.game.advance(realDelta);
+    if (this.game.elapsed >= INTRO_FALL_DURATION) this.obstacles.posing = true;
     this.chimney.fallSpeed = this.game.fallSpeed;
     this.game.updateTimeScale(this.nearestWallDistance());
     this.advanceTunnel(Math.min(activeTime, MAX_PLAY_STEP) * this.game.timeScale);
     this.updatePassageDebug?.();
     this.hud?.update(this.game, this.santaRoll.rotation.z, realDelta);
     this.game.checkEnd();
+    if (this.game.status === "finished") this.startEnding();
+  }
+
+  /** Le style choisi dans le debug est lu une seule fois, au début de la fin. */
+  startEnding() {
+    if (ENDING_SETTINGS.style === "depth") this.depthEnding = new DepthEnding(this);
+    else this.startEndShot();
   }
 
   advanceTunnel(delta) {
@@ -219,8 +235,13 @@ export default class GameScene extends BaseScene {
   }
 
   updateEnding(delta) {
+    if (!this.endShot && !this.depthEnding) this.startEnding();
+    if (this.depthEnding) this.depthEnding.update(delta);
+    else this.updateSideEnding(delta);
+  }
+
+  updateSideEnding(delta) {
     const camera = this.camera.instance;
-    if (!this.endShot) this.startEndShot();
     const shot = this.endShot;
     if (shot.elapsed >= END_DURATION) {
       const transitionEnd = END_DURATION + END_FADE_DURATION;
@@ -310,6 +331,8 @@ export default class GameScene extends BaseScene {
     this.game.setDebug(this.addDebugFolder(debug, "Game manager"));
     this.hud?.setDebug(this.addDebugFolder(debug, "Interface"));
 
+    this.setEndingDebug(this.addDebugFolder(debug, "Ending"));
+
     const santa = this.addDebugFolder(debug, "Santa");
     // Échelle, rotation et animation sont pilotées par le jeu : on les lit dans « Passage ».
     this.santa.setDebug(santa, { driven: true });
@@ -360,6 +383,23 @@ export default class GameScene extends BaseScene {
     santaLights.addColor(environment.santaRim, "color").name("Rim color");
   }
 
+  setEndingDebug(folder) {
+    folder.add(ENDING_SETTINGS, "style", ENDING_STYLES).name("Animation");
+    const play = () => {
+      if (this.game.status !== "playing") return;
+      this.game.cheated = true;
+      this.game.finish("time");
+    };
+    folder.add({ play }, "play").name("Play ending");
+    const depth = folder.addFolder("Depth settings").close();
+    depth.add(ENDING_SETTINGS, "santaAnimation", [...this.santa.actions.keys()]).name("Santa animation");
+    depth.add(ENDING_SETTINGS, "distance", 5, 50, 1).name("Distance (m)");
+    depth.add(ENDING_SETTINGS, "easePower", 1, 5, 0.1).name("Ease in-out power");
+    depth.add(ENDING_SETTINGS, "slowDuration", 0.2, 5, 0.1).name("Slow down (s)");
+    depth.add(ENDING_SETTINGS, "duration", 1, 8, 0.1).name("Before black (s)");
+    depth.add(ENDING_SETTINGS, "fadeDuration", 0.1, 3, 0.1).name("Fade to black (s)");
+  }
+
   setPassageDebug(folder) {
     const labels = ["Pose", "Player angle", "Wall angle", "Angle to target", "Player scale", "Wall scale"];
     const values = Object.fromEntries(labels.map(label => [label, "—"]));
@@ -400,6 +440,7 @@ export default class GameScene extends BaseScene {
       camera.updateProjectionMatrix();
       if (this.camera.controls) this.camera.controls.enabled = this.endShot.controlsEnabled;
     }
+    this.depthEnding?.destroy();
     this.game.clearListeners();
     this.obstacles?.clearListeners();
     this.hud?.hide();

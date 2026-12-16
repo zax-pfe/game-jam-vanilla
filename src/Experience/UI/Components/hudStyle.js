@@ -9,9 +9,9 @@ const SHADOW_OFFSET = [1.4, 1.6];
 // Réglages modifiables dans le debug du jeu, dossier « Interface ».
 export const HUD_STYLE = {
   pixelSize: 1, // taille des pixels du HUD : 0,5 plus fin, 2 très gros
-  scoreLabelSize: 1, // « SCORE: »
+  scoreLabelSize: 0.8, // « SCORE: »
   scoreSize: 1, // chiffres du score et points gagnés
-  timerLabelSize: 1, // « TIME: »
+  timerLabelSize: 0.8, // « TIME: »
   timerSize: 1, // chiffres du chrono
   bottleSize: 1,
   messageSize: 1, // « EXCELLENT! » et sa barre

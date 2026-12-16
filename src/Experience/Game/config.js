@@ -17,6 +17,22 @@ export const OBSTACLE_EFFECTS = Object.freeze({
 
 export const REFERENCE_FALL_SPEED = 4.5; // vitesse à partir de laquelle les effets de vitesse montent
 
+// Chute libre en début de partie, en secondes : le Père Noël est de dos et aucun obstacle n’est visible.
+export const INTRO_FALL_DURATION = 3;
+
+// Animation de fin (chrono à zéro ou plus de vies). Réglable dans le debug, dossier « Ending ».
+export const ENDING_STYLES = { "Fall into the depth": "depth", "Side view": "side" };
+export const ENDING_SETTINGS = {
+  style: "depth",
+  // Réglages de la fin « depth » : le Père Noël s’éloigne dans la profondeur du conduit.
+  santaAnimation: "fall",
+  duration: 2.1, // secondes avant le fondu noir
+  fadeDuration: 0.9, // durée du fondu noir
+  slowDuration: 1.8, // temps que met le décor à ralentir
+  distance: 20, // distance parcourue par le Père Noël jusqu’au noir complet
+  easePower: 3, // courbe « power in out » du ralentissement et de la chute : 1 linéaire, 3 cubique
+};
+
 // Réglages d’une partie, lus par GameManager. Le debug les modifie et ils sont gardés d’une partie à l’autre.
 export const GAME_SETTINGS = {
   startTime: 90, // secondes au départ du chrono
