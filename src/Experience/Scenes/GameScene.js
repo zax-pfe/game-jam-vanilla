@@ -1,4 +1,4 @@
-import { Group, MathUtils, Vector3 } from "three/webgpu";
+import { Group, MathUtils } from "three/webgpu";
 import BarController from "../Input/BarController.js";
 import MouseController from "../Input/MouseController.js";
 import { angleToTarget } from "../Game/passage.js";
@@ -9,8 +9,7 @@ import Decorations from "../World/Decorations.js";
 import Environment from "../World/Environment.js";
 import Obstacles from "../World/Obstacle.js";
 import Santa from "../World/Santa.js";
-import Cookie, { outline as cookieOutline } from "../World/Collectible/Cookie.js";
-import CookieBurst, { BURST } from "../World/Collectible/CookieBurst.js";
+import Collectibles from "../World/Collectible/Collectibles.js";
 import { applyCurve } from "../Rendering/WorldCurve.js";
 import { applyFade } from "../Rendering/DistanceFade.js";
 import KeyboardInput from "../Input/KeyboardInput.js";
@@ -23,14 +22,7 @@ import {
 
 // distance de déplacement dans la cheminée
 const MOVE_RANGE = { x: 2.2, y: 1.1 };
-const SPRING = { stiffness: 100, damping: 0.83 }; 
-const COOKIE_COUNT = 16;
-const COOKIE_LINE_GAP = 1.4; 
-const COOKIE_GROUP_GAP = { min: 5, max: 10 }; 
-
-const COOKIE_REACH = { ahead: 1.5, behind: 0.6, xy: 1.2 };
-const EAT_SCALE = { amount: 0.18, duration: 0.22 };
-const MOUTH = { y: 0.25, z: 0.3 };
+const SPRING = { stiffness: 100, damping: 0.83 };
 
 /** Courbure + fondu de distance : à appeler sur tout objet ajouté à la scène. */
 function applyWorldEffects(object, vents) {
@@ -69,29 +61,9 @@ export default class GameScene extends BaseScene {
       MathUtils.degToRad(1),
     );
     this.environment.lightSanta(this.santa.root);
-    this.cookies = [];
-    let z = -5;
-    while (this.cookies.length < COOKIE_COUNT) {
-      const size = Math.random() < 0.5 ? 1 : 3 + Math.floor(Math.random() * 2);
-      let leader = null; // le 1er cookie du groupe choisit la place, les autres le suivent
-      for (let i = 0; i < size && this.cookies.length < COOKIE_COUNT; i++) {
-        const cookie = new Cookie(this.instance, {
-          scene: items.get("cookie").scene.clone(),
-        });
-        cookie.startZ = z - i * COOKIE_LINE_GAP;
-        cookie.leader = leader ?? cookie;
-        leader = cookie.leader;
-        this.placeCookie(cookie);
-        this.cookies.push(cookie);
-      }
-      const gap = COOKIE_GROUP_GAP.min + Math.random() * (COOKIE_GROUP_GAP.max - COOKIE_GROUP_GAP.min);
-      z -= (size - 1) * COOKIE_LINE_GAP + gap;
-    }
-    this.cookieLoop = -5 - z; 
-    this.score = 0; 
-    this.cookieBurst = new CookieBurst(this.instance);
-    this.eatTime = 1; 
-    this.mouth = new Vector3();
+    this.collectibles = new Collectibles(this.instance, items, this.santaRoll, this.santa, MOVE_RANGE);
+    // Item = le type d'objet ramassé (Cookie…) : Item.sound pour le son, plus tard Item.type pour les points.
+    this.collectibles.onCollect = (Item) => this.onCollect?.(Item.sound);
     this.obstacles = new Obstacles(
       this.instance,
       this.chimney,
@@ -163,32 +135,7 @@ export default class GameScene extends BaseScene {
       position[axis] += this.velocity[axis] * delta;
     }
 
-    // Placement du cookie
-    const loop = this.cookieLoop;
-    const santa = this.santaRoll.position;
-    const mouth = this.mouth.set(santa.x, santa.y + MOUTH.y, santa.z + MOUTH.z);
-    for (const cookie of this.cookies) {
-      const previousZ = cookie.home.z;
-      let z = cookie.startZ + distance;
-      if (z > this.chimney.recycleZ) {
-        // passé derrière la caméra
-        cookie.startZ -= loop;
-        // nouvelle place au hasard
-        this.placeCookie(cookie);
-        z -= loop;
-        cookie.collected = false;
-        cookie.reset();
-      }
-      cookie.home.z = z;
-      if (cookie.update(delta, mouth)) {
-        this.cookieBurst.emit(mouth, this.santa.root.scale.x);
-        this.eatTime = 0;
-      }
-      if (!cookie.collected && this.touchesSanta(cookie, previousZ))
-        this.collect(cookie);
-    }
-    this.cookieBurst.update(delta, this.chimney.speed);
-    this.updateEatScale(delta);
+    this.collectibles.update(delta, distance, this.chimney);
 
     this.updatePassageCamera();
     this.environment.update(distance, this.elapsed, this.camera.instance);
@@ -196,40 +143,6 @@ export default class GameScene extends BaseScene {
     this.decorations.updateLights(this.camera.instance);
     this.santa.update(delta);
     this.updatePassageDebug?.();
-  }
-
-  /** Le 1er cookie d'un groupe tire une place au hasard ; les suivants se mettent derrière lui. */
-  placeCookie(cookie) {
-    if (cookie.leader === cookie) cookie.randomize(MOVE_RANGE);
-    else cookie.home.copy(cookie.leader.home);
-  }
-
-  /** Les joues gonflent : plus large que haut, puis il revient (sur santaRoll, pas sur sa taille de jeu). */
-  updateEatScale(delta) {
-    if (this.eatTime >= 1) return;
-    this.eatTime = Math.min(1, this.eatTime + delta / EAT_SCALE.duration);
-    const k = EAT_SCALE.amount * Math.sin(this.eatTime * Math.PI);
-    this.santaRoll.scale.set(1 + k, 1 + k * 0.5, 1 + k);
-  }
-
-  /** Le cookie est passé à la profondeur du Père Noël (cette image), assez près de lui. */
-  touchesSanta(cookie, previousZ) {
-    const santa = this.santaRoll.position;
-    const z = cookie.home.z;
-    const crossed =
-      z >= santa.z - COOKIE_REACH.ahead && previousZ <= santa.z + COOKIE_REACH.behind;
-    if (!crossed) return false;
-    const dx = cookie.root.position.x - santa.x;
-    const dy = cookie.root.position.y - santa.y;
-    const reach = COOKIE_REACH.xy * this.santa.root.scale.x;
-    return Math.hypot(dx, dy) < reach;
-  }
-
-  collect(cookie) {
-    cookie.collected = true;
-    cookie.startEating(); // il file dans la bouche (miettes + joues à l'arrivée)
-    this.score += 1;
-    this.onCollect?.("cookie");
   }
 
   updatePassageCamera() {
@@ -267,20 +180,7 @@ export default class GameScene extends BaseScene {
     moveFolder.add(MOVE_RANGE, "x", 0, 3, 0.05).name("Distance gauche / droite");
     moveFolder.add(MOVE_RANGE, "y", 0, 2, 0.05).name("Distance haut / bas");
 
-    const cookieFolder = this.addDebugFolder(debug, "Cookie : contour");
-    cookieFolder.addColor(cookieOutline.color, "value").name("Couleur");
-    cookieFolder.add(cookieOutline.width, "value", 0, 0.15, 0.005).name("Épaisseur");
-    cookieFolder.add(cookieOutline.glow, "value", 0, 5, 0.1).name("Brillance");
-    cookieFolder.add(cookieOutline.pulse, "value", 0, 1, 0.05).name("Clignote");
-    cookieFolder.add(COOKIE_REACH, "xy", 0.2, 3, 0.05).name("Ramassage : rayon");
-    cookieFolder.add(COOKIE_REACH, "ahead", 0, 5, 0.1).name("Aspiré à (devant)");
-    cookieFolder.add(BURST, "count", 0, 40, 1).name("Miettes : nombre");
-    cookieFolder.add(BURST, "speed", 0, 6, 0.1).name("Miettes : vitesse");
-    cookieFolder.add(BURST, "gravity", 0, 20, 0.5).name("Miettes : gravité");
-    cookieFolder.add(BURST, "life", 0.1, 1.5, 0.05).name("Miettes : durée");
-    cookieFolder.add(BURST, "size", 0.01, 0.2, 0.005).name("Miettes : taille");
-    cookieFolder.add(EAT_SCALE, "amount", 0, 0.5, 0.01).name("Père Noël : grossit de");
-    cookieFolder.add(EAT_SCALE, "duration", 0.05, 0.5, 0.01).name("Père Noël : durée (s)");
+    this.collectibles.setDebug(this.addDebugFolder(debug, "Collectibles"));
     this.bar.setDebug(this.addDebugFolder(debug, "Barre (Axis)"));
     this.setPassageDebug(this.addDebugFolder(debug, "Passage"));
 
