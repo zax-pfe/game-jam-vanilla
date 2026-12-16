@@ -32,7 +32,7 @@ export default class BarController {
     };
     barre.addEventListener("message", this.onMessage);
 
-    this.zero(); // une partie commence toujours barre à zéro
+    this.zero();
   }
 
   emit() {
@@ -50,14 +50,20 @@ export default class BarController {
   }
 
   setDebug(folder) {
-    folder.add(barreState, "x", 0, 200, 1).name("x (enfoncer / tirer)").listen();
+    folder
+      .add(barreState, "x", 0, 200, 1)
+      .name("x (enfoncer / tirer)")
+      .listen();
     folder.add(barreState, "r", -2000, 2000, 1).name("r total (°)").listen();
-    folder.add(this.settings, "turnRatio", -3, 3, 0.1).name("° Père Noël / ° barre");
+    folder
+      .add(this.settings, "turnRatio", -3, 3, 0.1)
+      .name("° Père Noël / ° barre");
     folder.add(this.settings, "xMax", 50, 400, 1).name("x tirée au max");
     folder.add(this.settings, "pushShrinks").name("Enfoncer = rapetisser");
     folder.add(this, "zero").name("Remettre à zéro");
     const actions = {
-      usb: () => connectUSB().catch((error) => console.warn("[USB]", error.message)),
+      usb: () =>
+        connectUSB().catch((error) => console.warn("[USB]", error.message)),
     };
     folder.add(actions, "usb").name("Brancher la barre USB");
   }

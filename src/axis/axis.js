@@ -14,8 +14,8 @@ barre.addEventListener("connected", () => {
 });
 barre.addEventListener("message", (e) => {
   if (e.data.key !== "barre") return;
-  barreState.x = parseInt(e.data.x); // translation : une position (0 a 200)
-  barreState.r += parseInt(e.data.r); // rotation : la carte envoie un mouvement, on affiche le total en degres
+  barreState.x = parseInt(e.data.x);
+  barreState.r += parseInt(e.data.r);
 });
 
 export default Axis;
