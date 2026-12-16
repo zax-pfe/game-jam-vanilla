@@ -1,3 +1,9 @@
+const MIX = {
+  sfx: 1,
+  voice: 0.75,
+  transition: 0.8,
+};
+
 export default {
   uiHover: {
     type: "sfx",
@@ -28,13 +34,13 @@ export default {
     type: "voice",
     folder: "sounds/jump/",
     files: ["voice-01", "voice-02"],
-    volume: 0.8,
+    volume: MIX.voice,
   },
   jumpSfx: {
     type: "sfx",
     folder: "sounds/jump/",
     files: ["sfx-jump"],
-    volume: 0.8,
+    volume: MIX.sfx,
   },
 
   wind: {
@@ -49,28 +55,28 @@ export default {
     type: "voice",
     folder: "sounds/menu/",
     files: ["voice-01", "voice-02", "voice-03", "voice-04"],
-    volume: 0.8,
+    volume: MIX.voice,
   },
 
   startGame: {
     type: "voice",
     folder: "sounds/start/",
     files: ["voice-01", "voice-02", "voice-03", "voice-04", "voice-05"],
-    volume: 0.8,
+    volume: MIX.voice,
   },
 
   speedUp: {
     type: "sfx",
     folder: "sounds/speedup/",
     files: ["sfx-speedup"],
-    volume: 0.7,
+    volume: MIX.transition,
   },
 
   slowMotion: {
     type: "sfx",
     folder: "sounds/slowdown/",
     files: ["sfx-slowmo"],
-    volume: 0.7,
+    volume: MIX.transition,
   },
 
   wallSuccess: {
@@ -84,117 +90,117 @@ export default {
       "voice-05",
       "voice-06",
     ],
-    volume: 0.8,
+    volume: MIX.voice,
   },
   wallSuccessSfx: {
     type: "sfx",
     folder: "sounds/wall/success/",
     files: ["sfx-whoosh-01", "sfx-whoosh-02"],
-    volume: 0.8,
+    volume: MIX.sfx,
   },
   wallHit: {
     type: "voice",
     folder: "sounds/wall/hit/",
     files: ["voice-01", "voice-02", "voice-03", "voice-04", "voice-05"],
-    volume: 0.8,
+    volume: MIX.voice,
   },
   wallHitSfx: {
     type: "sfx",
     folder: "sounds/wall/hit/",
     files: ["sfx-impact-01", "sfx-impact-02"],
-    volume: 0.9,
+    volume: MIX.sfx,
   },
   wallStuck: {
     type: "voice",
     folder: "sounds/wall/stuck/",
     files: ["voice-01", "voice-02"],
-    volume: 0.8,
+    volume: MIX.voice,
   },
 
   shotSfx: {
     type: "sfx",
     folder: "sounds/collectible/shot/",
     files: ["sfx-glass"],
-    volume: 0.9,
+    volume: MIX.sfx,
   },
   shot: {
     type: "voice",
     folder: "sounds/collectible/shot/",
     files: ["voice-01", "voice-02", "voice-03", "voice-04", "voice-05"],
-    volume: 0.8,
+    volume: MIX.voice,
   },
   cookieSfx: {
     type: "sfx",
     folder: "sounds/collectible/cookie/",
     files: ["sfx-bite-01"],
-    volume: 0.8,
+    volume: MIX.sfx,
   },
   cookie: {
     type: "voice",
     folder: "sounds/collectible/cookie/",
     files: ["voice-01", "voice-02", "voice-03", "voice-04"],
-    volume: 0.8,
+    volume: MIX.voice,
   },
   letterSfx: {
     type: "sfx",
     folder: "sounds/collectible/letter/",
     files: ["sfx-paper"],
-    volume: 1,
+    volume: MIX.sfx,
   },
   letter: {
     type: "voice",
     folder: "sounds/collectible/letter/",
     files: ["voice-01", "voice-02"],
-    volume: 0.8,
+    volume: MIX.voice,
   },
   fireSfx: {
     type: "sfx",
     folder: "sounds/collectible/fire/",
     files: ["sfx-fire"],
-    volume: 0.9,
+    volume: MIX.sfx,
   },
   fire: {
     type: "voice",
     folder: "sounds/collectible/fire/",
     files: ["voice-01", "voice-02", "voice-03", "voice-04"],
-    volume: 0.8,
+    volume: MIX.voice,
   },
   coalSfx: {
     type: "sfx",
     folder: "sounds/collectible/coal/",
     files: ["sfx-stone"],
-    volume: 1,
+    volume: MIX.sfx,
   },
   coal: {
     type: "voice",
     folder: "sounds/collectible/coal/",
     files: ["voice-01", "voice-02", "voice-03", "voice-04"],
-    volume: 0.8,
+    volume: MIX.voice,
   },
 
   landing: {
     type: "sfx",
     folder: "sounds/end/win/",
     files: ["sfx-landing"],
-    volume: 0.9,
+    volume: MIX.sfx,
   },
   win: {
     type: "voice",
     folder: "sounds/end/win/",
-    files: ["voice-01", "voice-02", "voice-03"],
-    volume: 0.8,
+    files: ["voice-01", "voice-02", "voice-03", "voice-04"],
+    volume: MIX.voice,
   },
 
   lose: {
     type: "voice",
     folder: "sounds/end/lose/",
     files: ["voice-01", "voice-02", "voice-03", "voice-04", "voice-05"],
-    volume: 0.8,
+    volume: MIX.voice,
   },
   loseSfx: {
     type: "sfx",
     folder: "sounds/end/lose/",
     files: ["sfx-impact-01"],
-    volume: 0.9,
+    volume: MIX.sfx,
   },
 };

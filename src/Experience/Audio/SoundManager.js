@@ -122,8 +122,10 @@ export default class SoundManager {
   collect(type, voiceChance = 0.2) {
     const note = this.series[type] ?? 0;
     this.play(`${type}Sfx`, { rate: 2 ** (note / 12) });
-    // Chaque objet a son groupe : un shot ne coupe pas la réplique d'un cookie (et inversement).
-    if (Math.random() < voiceChance) setTimeout(() => this.play(type, { group: type }), 200);
+    const talking = this.currentVoices[type]?.playing();
+    if (!talking && Math.random() < voiceChance) {
+      setTimeout(() => this.play(type, { group: type }), 80);
+    }
     this.series[type] = (note + 1) % 7;
   }
 
