@@ -2,7 +2,6 @@ import { CanvasTexture, LinearFilter, SRGBColorSpace, Vector4 } from "three/webg
 import { If, all, floor, mix, select, smoothstep, texture, uniform, vec2 } from "three/tsl";
 import { SCORE_LIMIT } from "../../../axis/leaderboard.js";
 import { ROW_FADE_SECONDS, ROW_EXIT_SECONDS, ROW_SLIDE } from "../Components/MenuLabel.js";
-import { BACK_IN_SECONDS } from "../Components/MenuBack.js";
 import { applyMenuVeil } from "../Components/MenuVeil.js";
 import { drawScores, HEADER_TOP, ROW_HEIGHT, ROWS_TOP, SCORES_WIDTH } from "../Components/ScoresDrawing.js";
 
@@ -14,7 +13,7 @@ const ROW_STAGGER = 0.05; // secondes entre deux lignes, de haut en bas
 const ROW_EXIT_STAGGER = 0.02;
 const ROWS_START = 0.1; // les scores suivent le titre et l'en-tête
 const LAST_ORDER = SCORE_LIMIT + 1; // titre, en-tête, puis scores
-const PAGE_IN_SECONDS = Math.max(ROW_FADE_SECONDS + ROW_STAGGER, BACK_IN_SECONDS);
+const PAGE_IN_SECONDS = ROW_FADE_SECONDS + ROW_STAGGER;
 const ROWS_IN_SECONDS = ROW_FADE_SECONDS + ROW_STAGGER * (SCORE_LIMIT - 1);
 export const SCORES_EXIT_SECONDS = ROW_EXIT_SECONDS + ROW_EXIT_STAGGER * LAST_ORDER;
 

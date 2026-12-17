@@ -22,6 +22,8 @@ export default class Debug {
     const { Inspector } = await import("three/addons/inspector/Inspector.js");
     this.inspector = new Inspector();
     renderer.instance.inspector = this.inspector;
+    // Devant toute l'interface du jeu, y compris les écrans de fin et le clavier Axis (11002 au plus).
+    Object.assign(this.inspector.domElement.style, { position: "relative", zIndex: 12000 });
     this.axes = new AxesHelper(3); // SceneManager le place dans la scène courante
 
     // Un bouton par scène.
