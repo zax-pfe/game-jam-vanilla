@@ -1,13 +1,35 @@
-import { Box3, Color, DirectionalLight, HemisphereLight, MathUtils, MeshStandardMaterial, PointLight, Raycaster, SpotLight, Vector3 } from "three/webgpu";
-import { getTopScores, isRankableScore, postScore, qualifyingPlace, SCORE_LIMIT } from "../../axis/leaderboard.js";
+import {
+  Box3,
+  Color,
+  DirectionalLight,
+  HemisphereLight,
+  MathUtils,
+  Matrix4,
+  MeshStandardMaterial,
+  PointLight,
+  Quaternion,
+  Raycaster,
+  SpotLight,
+  Vector3,
+} from "three/webgpu";
+import {
+  getTopScores,
+  isRankableScore,
+  postScore,
+  qualifyingPlace,
+  SCORE_LIMIT,
+} from "../../axis/leaderboard.js";
 import addIntroSnow from "../World/IntroSnow.js";
 import OutroLeaderboard from "../World/OutroLeaderboard.js";
 import Santa from "../World/Santa.js";
+import { powerInOut } from "../Utils/easing.js";
 import BaseScene from "./BaseScene.js";
 
 const OUTRO_FADE_END = 0.68;
 const OUTRO_ZOOM_START = 0.58;
-const OUTRO_ZOOM_END = 1.88;
+const OUTRO_ZOOM_END = 2.38;
+const TRAVEL_DURATION = 1.8; // trajet entre le Père Noël et le classement, en secondes
+const CAMERA_EASE_POWER = 3; // ease in-out de tous les mouvements de caméra (voir powerInOut)
 
 export default class OutroScene extends BaseScene {
   constructor(_canvas, camera, hud) {
@@ -54,7 +76,8 @@ export default class OutroScene extends BaseScene {
     this.instance.add(treeGlow);
 
     this.santa = new Santa(this.instance, items.get("santa"), "dazed");
-    if (!this.santa.actions.has("dazed")) throw new Error("Animation dazed manquante dans le modèle de Santa.");
+    if (!this.santa.actions.has("dazed"))
+      throw new Error("Animation dazed manquante dans le modèle de Santa.");
     this.santa.mixer.timeScale = 0.55;
 
     const placement = environment.getObjectByName("Santa_Placement_-_Balanced001");
@@ -69,7 +92,9 @@ export default class OutroScene extends BaseScene {
     // Le personnage est recentré autour du corps : sa base doit rejoindre le sol.
     const { x, z } = this.santa.root.position;
     const ray = new Raycaster(new Vector3(x, 1, z), new Vector3(0, -1, 0));
-    const floor = ray.intersectObject(environment.getObjectByName("Outro_Room_-_Balanced_Materials"))[0]?.point.y ?? 0;
+    const floor =
+      ray.intersectObject(environment.getObjectByName("Outro_Room_-_Balanced_Materials"))[0]?.point
+        .y ?? 0;
     const bounds = new Box3().setFromObject(this.santa.rig, true);
     this.santa.root.position.y += floor - bounds.min.y;
 
@@ -92,14 +117,17 @@ export default class OutroScene extends BaseScene {
       const material = child.material;
       if (material.isMeshBasicMaterial) {
         if (!replacements.has(material)) {
-          replacements.set(material, new MeshStandardMaterial({
-            name: material.name,
-            map: material.map,
-            color: material.color,
-            side: material.side,
-            roughness: 1,
-            metalness: 0,
-          }));
+          replacements.set(
+            material,
+            new MeshStandardMaterial({
+              name: material.name,
+              map: material.map,
+              color: material.color,
+              side: material.side,
+              roughness: 1,
+              metalness: 0,
+            }),
+          );
         }
         child.material = replacements.get(material);
       } else if (material.name.includes("Outside Night City")) {
@@ -128,10 +156,16 @@ export default class OutroScene extends BaseScene {
     if (this.cameraAspect !== this.camera.instance.aspect) {
       this.frameSanta(this.camera.instance.aspect);
       if (this.travel) {
-        this.travel.to = this.phase === "toLeaderboard"
-          ? this.leaderboard.getView(this.cameraAspect) : this.resultView;
+        this.travel.to =
+          this.phase === "toLeaderboard"
+            ? this.leaderboard.getView(this.cameraAspect)
+            : this.resultView;
       } else if (this.phase !== "entering" || !this.entranceZoom) {
-        this.applyView(this.phase === "leaderboard" ? this.leaderboard.getView(this.cameraAspect) : this.resultView);
+        this.applyView(
+          this.phase === "leaderboard"
+            ? this.leaderboard.getView(this.cameraAspect)
+            : this.resultView,
+        );
       }
     }
     this.santa?.update(delta);
@@ -145,11 +179,19 @@ export default class OutroScene extends BaseScene {
   }
 
   getSantaView() {
-    return { position: new Vector3(...this.cameraPosition), target: new Vector3(...this.cameraTarget), fov: this.cameraFov };
+    return {
+      position: new Vector3(...this.cameraPosition),
+      target: new Vector3(...this.cameraTarget),
+      fov: this.cameraFov,
+    };
   }
 
   captureView() {
-    return { position: this.camera.instance.position.clone(), target: this.camera.target.clone(), fov: this.camera.instance.fov };
+    return {
+      position: this.camera.instance.position.clone(),
+      target: this.camera.target.clone(),
+      fov: this.camera.instance.fov,
+    };
   }
 
   applyView({ position, target, fov }) {
@@ -158,12 +200,22 @@ export default class OutroScene extends BaseScene {
     this.camera.instance.updateProjectionMatrix();
   }
 
+  getViewRotation({ position, target }) {
+    const aim = new Matrix4().lookAt(position, target, this.camera.instance.up);
+    return new Quaternion().setFromRotationMatrix(aim);
+  }
+
   blendViews(from, to, progress, lift = 0) {
     const camera = this.camera.instance;
     camera.position.lerpVectors(from.position, to.position, progress);
     camera.position.y += lift;
     this.camera.target.lerpVectors(from.target, to.target, progress);
-    camera.lookAt(this.camera.target);
+    // La rotation suit la même courbe que le déplacement : viser une cible mobile la faisait partir en retard.
+    camera.quaternion.slerpQuaternions(
+      this.getViewRotation(from),
+      this.getViewRotation(to),
+      progress,
+    );
     camera.fov = MathUtils.lerp(from.fov, to.fov, progress);
     camera.updateProjectionMatrix();
   }
@@ -176,7 +228,10 @@ export default class OutroScene extends BaseScene {
       this.applyView(this.resultView);
     }
     if (this.entranceZoom) {
-      const progress = MathUtils.smootherstep(this.entranceElapsed, OUTRO_ZOOM_START, OUTRO_ZOOM_END);
+      const progress = powerInOut(
+        (this.entranceElapsed - OUTRO_ZOOM_START) / (OUTRO_ZOOM_END - OUTRO_ZOOM_START),
+        CAMERA_EASE_POWER,
+      );
       this.blendViews(this.openingView, this.resultView, progress);
     }
     const end = this.entranceZoom ? OUTRO_ZOOM_END : OUTRO_FADE_END;
@@ -194,27 +249,30 @@ export default class OutroScene extends BaseScene {
     if (entry.loading) return;
     entry.loading = true;
     if (!entry.scores) this.leaderboard.paint([], { message: "Chargement…" });
-    getTopScores().then((scores) => {
-      if (this.scoreEntry !== entry) return;
-      entry.scores = scores;
-      this.leaderboard.paint(scores, { submissionId: entry.submissionId });
-      if (entry.eligible && !entry.saved && !entry.expired) {
-        entry.place = qualifyingPlace(scores, this.result.score);
-        entry.message = "";
-        this.updateSigningOffer();
-      }
-    }).catch((error) => {
-      if (this.scoreEntry !== entry) return;
-      if (!entry.scores) this.leaderboard.paint([], { message: "Classement indisponible." });
-      if (entry.eligible && !entry.saved) {
-        entry.place = null;
-        entry.message = "Classement indisponible.";
-        this.updateSigningOffer();
-      }
-      console.error(error);
-    }).finally(() => {
-      entry.loading = false;
-    });
+    getTopScores()
+      .then((scores) => {
+        if (this.scoreEntry !== entry) return;
+        entry.scores = scores;
+        this.leaderboard.paint(scores, { submissionId: entry.submissionId });
+        if (entry.eligible && !entry.saved && !entry.expired) {
+          entry.place = qualifyingPlace(scores, this.result.score);
+          entry.message = "";
+          this.updateSigningOffer();
+        }
+      })
+      .catch((error) => {
+        if (this.scoreEntry !== entry) return;
+        if (!entry.scores) this.leaderboard.paint([], { message: "Classement indisponible." });
+        if (entry.eligible && !entry.saved) {
+          entry.place = null;
+          entry.message = "Classement indisponible.";
+          this.updateSigningOffer();
+        }
+        console.error(error);
+      })
+      .finally(() => {
+        entry.loading = false;
+      });
   }
 
   updateSigningOffer() {
@@ -229,7 +287,8 @@ export default class OutroScene extends BaseScene {
     const value = this.result.score;
     const scores = await getTopScores();
     if (this.scoreEntry !== entry) return;
-    const alreadySaved = entry.submissionId && scores.some(score => score.entryId === entry.submissionId);
+    const alreadySaved =
+      entry.submissionId && scores.some((score) => score.entryId === entry.submissionId);
     if (!alreadySaved && !qualifyingPlace(scores, value)) {
       entry.place = null;
       entry.expired = true;
@@ -267,8 +326,14 @@ export default class OutroScene extends BaseScene {
   startTravel(to, phase, delay = 0) {
     this.phase = phase;
     this.pauseControls();
-    this.travel = { from: this.captureView(), to, elapsed: -delay, duration: 2.1, hudHidden: false };
-    if (this.hud.reducedMotion.matches) this.updateTravel(delay + 2.1);
+    this.travel = {
+      from: this.captureView(),
+      to,
+      elapsed: -delay,
+      duration: TRAVEL_DURATION,
+      hudHidden: false,
+    };
+    if (this.hud.reducedMotion.matches) this.updateTravel(delay + TRAVEL_DURATION);
   }
 
   updateTravel(delta) {
@@ -280,7 +345,7 @@ export default class OutroScene extends BaseScene {
       travel.hudHidden = true;
     }
     const progress = Math.min(travel.elapsed / travel.duration, 1);
-    const eased = MathUtils.smootherstep(progress, 0, 1);
+    const eased = powerInOut(progress, CAMERA_EASE_POWER);
     this.blendViews(travel.from, travel.to, eased, Math.sin(eased * Math.PI) * 0.2);
     if (progress === 1) {
       this.applyView(travel.to);
@@ -312,9 +377,18 @@ export default class OutroScene extends BaseScene {
 
   setDebug(debug) {
     this.santa.setDebug(this.addDebugFolder(debug, "Santa"));
-    const preview = { score: 3800, replay: () => this.showResult({
-      score: preview.score, elapsed: 54, bestCombo: 3, passed: 8, passages: 11, cheated: true,
-    }) };
+    const preview = {
+      score: 3800,
+      replay: () =>
+        this.showResult({
+          score: preview.score,
+          elapsed: 54,
+          bestCombo: 3,
+          passed: 8,
+          passages: 11,
+          cheated: true,
+        }),
+    };
     const folder = this.addDebugFolder(debug, "Result preview");
     folder.add(preview, "score", 0, 6000, 50).name("Score");
     folder.add(preview, "replay").name("Replay score reveal");
@@ -339,7 +413,6 @@ export default class OutroScene extends BaseScene {
     this.phase = "entering";
     this.entranceElapsed = 0;
     this.onFade?.(1);
-
   }
 
   leave(debug) {

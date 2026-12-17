@@ -404,13 +404,6 @@ axis-exit-overlay { z-index: 11002; }
   white-space: nowrap;
 }
 
-.leaderboard-board {
-  display: block;
-  width: 100%;
-  min-width: 34rem;
-  height: auto;
-}
-
 /* Le tableau HTML reste disponible aux lecteurs d’écran derrière son dessin partagé. */
 .leaderboard-accessible {
   position: absolute;
