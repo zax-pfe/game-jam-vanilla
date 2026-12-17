@@ -1,4 +1,12 @@
 @font-face {
+  font-family: "Chute de Noel Pixel";
+  src: url("../fonts/ChuteDeNoel-Pixel.otf") format("opentype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
   font-family: "Pixelify Sans";
   src: url("/fonts/PixelifySans-VariableFont_wght.ttf") format("truetype");
   font-style: normal;
@@ -426,7 +434,7 @@ body:has(.hud__stats:not([hidden])) .three-inspector .profiler-mini-panel {
   display: block;
   margin-bottom: 0.35rem;
   color: var(--ui-pine);
-  font: 600 var(--letter-label-size) / 1.3 var(--letter-font);
+  font: 600 0.9375rem / 1.3 "Pixelify Sans", system-ui, sans-serif;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   text-shadow: none;
@@ -516,127 +524,6 @@ body:has(.hud__stats:not([hidden])) .three-inspector .profiler-mini-panel {
 .hud__overlay:not(.hud__overlay--result) .hud__details {
   color: var(--ui-paper);
   font-size: 1.1rem;
-}
-
-.hud__overlay--result {
-  display: block;
-  padding: 0;
-  background: transparent;
-}
-
-.hud__overlay--result .hud__card {
-  position: absolute;
-  top: clamp(0.75rem, 3vh, 2rem);
-  left: 50%;
-  width: min(42rem, calc(100% - 2rem));
-  max-height: calc(100% - 2rem);
-  overflow: auto;
-  box-sizing: border-box;
-  padding: 0.5rem;
-  border: 0;
-  background: transparent;
-  transform: translateX(-50%);
-  text-shadow: 3px 3px 0 #260d12, 0 2px 18px #000;
-  transition: top 650ms ease, transform 650ms ease;
-}
-
-.hud__overlay--counting .hud__card {
-  top: 50%;
-  overflow: hidden;
-  transform: translate(-50%, -50%);
-  transition: none;
-}
-
-.hud__overlay--result .hud__card h1 {
-  font: 700 1rem / 1.1 "Pixelify Sans", system-ui, sans-serif;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
-}
-
-.hud__result {
-  --rank-color: #e17d84;
-  margin-top: 0.3rem;
-  font-family: "Pixelify Sans", system-ui, sans-serif;
-}
-
-.hud__result-total {
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 0.65rem;
-  color: #fff0c8;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.hud__result-total strong {
-  font-size: clamp(2.75rem, 6vw, 4rem);
-  line-height: 1;
-  transition: font-size 650ms ease;
-}
-
-.hud__result-total > span {
-  font-size: 1rem;
-}
-
-.hud__result-rating {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 0.85rem;
-  margin-top: 0.25rem;
-  color: var(--rank-color);
-}
-
-.hud__result-rank {
-  display: inline-block;
-  font-size: 3rem;
-  line-height: 1;
-  transition: font-size 650ms ease;
-}
-
-.hud__result-title {
-  max-width: 24rem;
-  font-size: clamp(1.1rem, 3vw, 1.65rem);
-  line-height: 1.05;
-}
-
-.hud__overlay--counting .hud__result-total strong {
-  font-size: clamp(4.5rem, 12vw, 8rem);
-  transition: none;
-}
-
-.hud__overlay--counting .hud__result-rank {
-  font-size: clamp(5rem, 11vw, 7rem);
-  transition: none;
-}
-
-.hud__result[data-rank="E"] { --rank-color: #e5a181; }
-.hud__result[data-rank="D"] { --rank-color: #edbf85; }
-.hud__result[data-rank="C"] { --rank-color: #95dce8; }
-.hud__result[data-rank="B"] { --rank-color: #b5ef98; }
-.hud__result[data-rank="A"] { --rank-color: #ffd36d; }
-
-.hud__overlay--result .hud__details {
-  margin: 0.5rem 0;
-  font-size: 0.8rem;
-}
-
-.hud__overlay--result .hud__actions {
-  margin-top: 0.6rem;
-}
-
-.hud__overlay--result .menu__start {
-  padding: 0.5rem 1rem;
-  font: 700 1rem / 1.1 "Pixelify Sans", system-ui, sans-serif;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hud__overlay--result .hud__card,
-  .hud__result-total strong,
-  .hud__result-rank {
-    transition: none;
-  }
 }
 
 .hud__details:empty {

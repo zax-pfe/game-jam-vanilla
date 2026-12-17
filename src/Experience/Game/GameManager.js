@@ -199,12 +199,11 @@ export default class GameManager extends EventEmitter {
     const { rank, rankTitle } = getScoreRank(this.score);
     this.result = {
       reason, rank, rankTitle, newRecord, best, cheated,
-      score: this.score, baseScore: this.baseScore, comboBonus: this.comboBonus,
+      score: this.score, elapsed: this.elapsed, baseScore: this.baseScore, comboBonus: this.comboBonus,
       collectibleScore: this.collectibleScore,
       survivalScore: this.score - this.baseScore - this.comboBonus - this.collectibleScore,
       passages: this.passages, passed: this.passed,
       bestCombo: this.bestCombo, achievements: [...this.achievements],
-
     };
     this.emit("finish", this.result);
   }

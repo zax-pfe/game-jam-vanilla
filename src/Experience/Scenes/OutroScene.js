@@ -314,8 +314,7 @@ export default class OutroScene extends BaseScene {
   setDebug(debug) {
     this.santa.setDebug(this.addDebugFolder(debug, "Santa"));
     const preview = { score: 3800, replay: () => this.showResult({
-      score: preview.score, reason: "time", best: preview.score, bestCombo: 3, cheated: true,
-      achievements: ["Alcoolémie artistique", "Santa sur mesure"],
+      score: preview.score, elapsed: 54, bestCombo: 3, passed: 8, passages: 11, cheated: true,
     }) };
     const folder = this.addDebugFolder(debug, "Result preview");
     folder.add(preview, "score", 0, 6000, 50).name("Score");

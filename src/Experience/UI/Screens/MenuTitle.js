@@ -9,7 +9,8 @@ const HOLY_START = 0.08;
 const HOLY_LANDING = 0.265;
 const PUNCTUATION_START = 0.423;
 const PUNCTUATION_LANDING = 0.595;
-const IT_SPACING = 28;
+const LAST_ROW_OFFSET_X = -24;
+const LAST_ROW_PAIR_SPACING = { H: -13, I: 18 };
 const EXCLAMATION_SPLIT = -22;
 const EXCLAMATION_DOT_OFFSET = 28;
 const PARTS = {
@@ -27,8 +28,8 @@ const LETTERS = [
 const FIRST_LANDING = Math.min(...LETTERS.map(({ landing }) => landing));
 
 const WHITE = {
-  font: '400 93.68px "Pixelify Sans", monospace',
-  letterSpacing: "3.75px",
+  font: '400 93.68px "Chute de Noel Pixel", "Pixelify Sans", monospace',
+  letterSpacing: "13px",
   fill: UI_COLORS.cream,
   shadows: [
     [0, -3.2, UI_COLORS.pine],
@@ -40,8 +41,8 @@ const WHITE = {
 };
 
 const RED = {
-  font: '700 153.65px "Pixelify Sans", monospace',
-  letterSpacing: "3.07px",
+  font: '400 153.65px "Chute de Noel Pixel", "Pixelify Sans", monospace',
+  letterSpacing: "14px",
   gradient: [[0, "#e24a3b"], [0.48, "#bd1e24"], [1, "#7d1018"]],
   shadows: [
     [0, 14, "#570e16"],
@@ -51,6 +52,9 @@ const RED = {
   ],
   glow: "#d92b26",
 };
+
+// Les glyphes qui tombent séparément ont des inclinaisons différentes.
+const LAST_ROW = { ...RED, letterSpacing: "24px" };
 
 const SNOW_PIXELS = [
   [256, 716, -96, -66, 8], [327, 716, -53, -86, 6], [426, 720, -26, -48, 9],
@@ -278,7 +282,7 @@ export default class MenuTitle {
         document.fonts.load(RED.font, "HOLY SHIT!"),
       ]);
     } catch (error) {
-      console.warn("Pixelify Sans indisponible.", error);
+      console.warn("Chute de Noel Pixel indisponible.", error);
     }
 
     const ctx = this.context;
@@ -286,28 +290,29 @@ export default class MenuTitle {
     const whiteScale = 517 / ctx.measureText("HO HO").width;
     const angle = 0.045;
     const spacing = ctx.measureText("HO ").width * whiteScale;
-    const firstHo = { text: "HO", x: 84, y: 178, scale: whiteScale, angle, style: WHITE };
+    const firstHo = { text: "HO", x: 84, y: 156, scale: whiteScale, angle, style: WHITE };
     const secondHo = { ...firstHo, x: firstHo.x + spacing * Math.cos(angle), y: firstHo.y + spacing * Math.sin(angle) };
     paintPart(ctx, PARTS.white, [firstHo, secondHo]);
 
     setFont(ctx, RED);
-    const holyScale = 580 / ctx.measureText("HOLY").width;
-    const lastRowScale = 870 / ctx.measureText("SHIT!").width;
+    const holyScale = 555 / ctx.measureText("HOLY").width;
     const holy = { text: "HOLY", x: 88, y: 416, scale: holyScale, angle: -0.065, style: RED, garland: true };
     paintPart(ctx, PARTS.holy, [holy], 34);
+
+    setFont(ctx, LAST_ROW);
+    const lastRowScale = 870 / ctx.measureText("SHIT!").width;
     let nextX = 39;
     for (const part of LETTERS) {
       const { text, offsetY, angle } = part;
       const label = {
-        text, x: nextX, y: 708 + offsetY, scale: lastRowScale, angle, style: RED,
+        text, x: nextX, y: 708 + offsetY, scale: lastRowScale, angle, style: LAST_ROW,
         hat: text === "S",
       };
       paintPart(ctx, part, [label], 38);
-      nextX += ctx.measureText(text).width * lastRowScale;
-      if (text === "I") nextX += IT_SPACING;
+      nextX += ctx.measureText(text).width * lastRowScale + (LAST_ROW_PAIR_SPACING[text] ?? 0);
     }
     const punctuation = {
-      text: "!", x: nextX - 30, y: 708, scale: lastRowScale, angle: 0.13, style: RED,
+      text: "!", x: nextX - 43, y: 708, scale: lastRowScale, angle: 0.13, style: LAST_ROW,
       clip: [-160, EXCLAMATION_SPLIT], cigaretteTip: true,
     };
     const sine = Math.sin(punctuation.angle);
@@ -343,6 +348,7 @@ export default class MenuTitle {
   composite(result, titlePoint, screenTop, progress, motion) {
     const drift = vec2(sin(time.mul(0.84)).mul(4), sin(time.mul(1.28)).mul(9));
     const point = titlePoint.sub(drift.mul(smoothstep(0.76, 0.9, progress)).mul(motion)).toVar();
+    const lastRowPoint = point.sub(vec2(LAST_ROW_OFFSET_X, 0)).toVar();
     const holy = fall(progress, HOLY_START, HOLY_LANDING, screenTop.sub(455), 42);
     const punctuation = fall(progress, PUNCTUATION_START, PUNCTUATION_LANDING, screenTop.sub(775), 37).toVar();
 
@@ -350,10 +356,10 @@ export default class MenuTitle {
     this.drawPart(result, point, PARTS.holy, step(HOLY_START, progress), vec2(0, holy));
     for (const part of LETTERS) {
       const shift = fall(progress, part.start, part.landing, screenTop.sub(755), 47);
-      this.drawPart(result, point, part, step(part.start, progress), vec2(0, shift));
+      this.drawPart(result, lastRowPoint, part, step(part.start, progress), vec2(0, shift));
     }
-    this.drawPart(result, point, PARTS.punctuation, step(PUNCTUATION_START, progress), vec2(0, punctuation));
-    this.drawSmoke(result, point, progress, motion, punctuation);
+    this.drawPart(result, lastRowPoint, PARTS.punctuation, step(PUNCTUATION_START, progress), vec2(0, punctuation));
+    this.drawSmoke(result, lastRowPoint, progress, motion, punctuation);
 
     If(progress.greaterThan(FIRST_LANDING).and(progress.lessThan(1)).and(point.y.greaterThan(675)).and(point.y.lessThan(817)), () => {
       const coverage = float(0).toVar();
@@ -361,7 +367,7 @@ export default class MenuTitle {
         const { landing } = LETTERS[Math.floor(index / 2)];
         const age = progress.sub(landing).div(0.125).clamp(0, 1).toVar();
         const center = vec2(age.mul(vx).add(x), age.mul(vy).add(age.mul(age).mul(117)).add(y));
-        const distance = point.sub(center).abs();
+        const distance = lastRowPoint.sub(center).abs();
         const fade = smoothstep(0, 0.08, age).mul(smoothstep(0.35, 1, age).oneMinus());
         const flake = smoothstep(size / 2 - 0.8, size / 2 + 0.8, max(distance.x, distance.y)).oneMinus();
         coverage.assign(max(coverage, flake.mul(fade)));
