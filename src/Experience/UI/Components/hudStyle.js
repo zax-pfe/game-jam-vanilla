@@ -9,22 +9,28 @@ const SHADOW_OFFSET = [1.4, 1.6];
 // Réglages modifiables dans le debug du jeu, dossier « Interface ».
 export const HUD_STYLE = {
   pixelSize: 1, // taille des pixels du HUD : 0,5 plus fin, 2 très gros
-  scoreLabelSize: 0.8, // « SCORE: » et combo
-  scoreSize: 1, // chiffres du score et points gagnés
-  timerLabelSize: 0.8, // « TIME: »
-  timerSize: 1, // chiffres du chrono
-  bottleSize: 1,
-  messageSize: 1, // « EXCELLENT! » et sa barre
+  scoreLabelSize: 0.7, // « SCORE: » et combo
+  scoreSize: 0.8, // chiffres du score et points gagnés
+  timerLabelSize: 0.7, // « TIME: »
+  timerSize: 0.7, // chiffres du chrono
+  bottleSize: 0.75,
+  messageSize: 1.1, // « EXCELLENT! » et sa barre
   messageDuration: 1.7, // secondes
 };
 
-// Dégradé vertical du remplissage (haut, bas), contour et ombre portée.
+// Couleurs lumineuses du HUD arcade : remplissage (haut, bas), contour et ombre portée.
 export const PALETTES = {
+  cream: { top: "#ffffff", bottom: "#fff4d2", outline: "#12ad68", shadow: "#034a34" },
+  candy: { top: "#ff8b72", bottom: "#ed2343", outline: "#fff4d3", shadow: "#820c2a" },
+  pine: { top: "#a0ffcd", bottom: "#08a35a", outline: "#ffe471", shadow: "#04452e", metallic: true },
   magenta: { top: "#ffffff", bottom: "#ff9be6", outline: "#e72fc8", shadow: "#4b0b7d" },
-  gold: { top: "#ffffff", bottom: "#ffc94d", outline: "#f0861a", shadow: "#6a2208" },
+  gold: { top: "#ffffe9", bottom: "#ffd21a", outline: "#fa9e05", shadow: "#6c2b02", metallic: true },
   mint: { top: "#ffffff", bottom: "#7df5b8", outline: "#10b478", shadow: "#063f4e" },
-  fire: { top: "#fff6c8", bottom: "#ffb01f", outline: "#c81e00", shadow: "#4a0600" },
-  danger: { top: "#ffffff", bottom: "#ff9a8c", outline: "#f0243a", shadow: "#5c0722" },
+  fire: { top: "#ffffdb", bottom: "#ffae00", outline: "#fa3342", shadow: "#860f29" },
+  danger: { top: "#ffffff", bottom: "#ffb3a5", outline: "#ff274b", shadow: "#810e2d" },
+  bronze: { top: "#ffe9b8", bottom: "#d48636", outline: "#ffc86a", shadow: "#64320f", metallic: true },
+  silver: { top: "#ffffff", bottom: "#b4d2ec", outline: "#efffff", shadow: "#3e5e91", metallic: true },
+  brightGold: { top: "#fffffb", bottom: "#ffe52a", outline: "#ffbf04", shadow: "#a14102", metallic: true },
 };
 
 /** Côté d’un pixel du HUD en pixels CSS, aligné sur les pixels de l’écran. */
@@ -75,7 +81,7 @@ export function paint(context, path, { scale, fill, height = 1, outline = 0, str
 
 /** Forme pixelisée à trois couches : ombre portée, contour, puis remplissage en dégradé. */
 export class HudShape {
-  palette = "magenta";
+  palette = "cream";
 
   constructor(className, height) {
     this.height = height;
@@ -116,11 +122,15 @@ export class HudShape {
   draw() {
     if (!this.metrics) return;
     const { context, path, height, metrics: { scale } } = this;
-    const { top, bottom, outline, shadow } = PALETTES[this.palette];
+    const { top, bottom, outline, shadow, metallic } = PALETTES[this.palette];
+    const fill = metallic
+      ? [[0, top], [0.35, bottom], [0.48, bottom], [0.5, top], [0.64, top], [1, bottom]]
+      : [[0.2, top], [1, bottom]];
     context.clearRect(0, 0, this.element.width, this.element.height);
     paint(context, path, { scale, fill: shadow, outline: OUTLINE_WIDTH, offset: SHADOW_OFFSET });
+    paint(context, path, { scale, fill: "#160d1e", outline: OUTLINE_WIDTH + 0.35 });
     paint(context, path, { scale, fill: outline, outline: OUTLINE_WIDTH });
-    paint(context, path, { scale, fill: [[0.2, top], [1, bottom]], height });
+    paint(context, path, { scale, fill, height: this.capHeight ?? height });
   }
 }
 
@@ -128,5 +138,6 @@ export class HudShape {
 export function paintSilhouette(context, path, palette, options) {
   const { outline, shadow } = PALETTES[palette];
   paint(context, path, { ...options, fill: shadow, outline: OUTLINE_WIDTH, offset: SHADOW_OFFSET });
+  paint(context, path, { ...options, fill: "#160d1e", outline: OUTLINE_WIDTH + 0.35 });
   paint(context, path, { ...options, fill: outline, outline: OUTLINE_WIDTH });
 }

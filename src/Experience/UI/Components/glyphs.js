@@ -97,7 +97,18 @@ for (const [character, [width, ...outlines]] of Object.entries(OUTLINES)) {
   GLYPHS.set(character, { width, outlines: outlines.map(chamfer) });
 }
 
+// Le C garde sa hauteur de capitale ; la cédille descend sous la ligne de base.
+GLYPHS.set("Ç", {
+  ...GLYPHS.get("C"),
+  descent: 2,
+  outlines: [
+    ...GLYPHS.get("C").outlines,
+    [[2.2, 9.5], [3.8, 9.5], [3.8, 10.2], [4.5, 10.2], [4.5, 11.3], [3.8, 12], [1.7, 12], [1.7, 10.9], [3.1, 10.9], [3.1, 10.7], [2.2, 10.7]],
+  ],
+});
+
 export const glyphWidth = (character) => (GLYPHS.get(character) ?? GLYPHS.get(" ")).width;
+export const glyphDescent = (character) => GLYPHS.get(character)?.descent ?? 0;
 
 /** Tracé (syntaxe SVG) d’un caractère. `place` convertit un point de la grille en coordonnées du dessin. */
 export function glyphPath(character, place) {

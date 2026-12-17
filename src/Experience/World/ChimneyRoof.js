@@ -2,6 +2,7 @@ import {
   BoxGeometry,
   Group,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   MeshStandardNodeMaterial,
   PlaneGeometry,
@@ -23,12 +24,11 @@ const WALL_TOP = 0.65;
 const CAP_HEIGHT = 0.1;
 
 /**
- * `items` : Resources (modèle de décor et textures de briques préchargés).
+ * `items` fournit les textures préchargées et `decor` contient les modèles du GLB.
  * Renvoie le groupe du toit ; `roof.userData.santaShadow` contient les uniforms de l'ombre
  * du Père Noël peinte sur la neige (réglables dans le debug de l'intro).
  */
-export default function addChimneyRoof(scene, santaX, santaZ, items) {
-  const decor = items.get("chimneyDecor")?.scene;
+export default function addChimneyRoof(scene, santaX, santaZ, items, decor) {
   const roof = new Group();
   roof.name = "Snowy Chimney Roof";
   roof.position.x = CHIMNEY_X;
@@ -36,6 +36,7 @@ export default function addChimneyRoof(scene, santaX, santaZ, items) {
 
   const brick = new MeshStandardNodeMaterial({ color: 0x51332e, roughness: 0.88 });
   const stone = new MeshStandardMaterial({ color: 0x4e5662, roughness: 0.92 });
+  const interior = new MeshBasicMaterial({ color: 0x000000, toneMapped: false });
   const snow = new MeshStandardNodeMaterial({ color: 0xe7eff8, roughness: 0.92 });
   snow.normalNode = bumpMap(mx_noise_float(positionWorld.mul(46)), 0.012);
   const frontShade = smoothstep(0, 8, positionWorld.z).mul(0.38);
@@ -45,11 +46,11 @@ export default function addChimneyRoof(scene, santaX, santaZ, items) {
     .mul(smoothstep(0.29, 1.14, positionWorld.z.abs()).oneMinus());
   // Ombre du Père Noël : tache sombre peinte dans la neige (pas une vraie ombre portée).
   const shadow = {
-    center: uniform(new Vector2(santaX + 0.1, santaZ + 0.39)), // position X / Z dans le monde
-    stretch: uniform(new Vector2(1, 1.4)), // > 1 : ombre plus courte sur cet axe
+    center: uniform(new Vector2(santaX - 0.13, santaZ + 0.11)), // position X / Z dans le monde
+    stretch: uniform(new Vector2(0.34, 0.71)), // > 1 : ombre plus courte sur cet axe
     inner: uniform(0.36), // rayon où l'ombre est la plus foncée
-    outer: uniform(1.36), // rayon où elle a disparu
-    strength: uniform(0.82), // opacité au centre (0 : pas d'ombre)
+    outer: uniform(1.11), // rayon où elle a disparu
+    strength: uniform(0.56), // opacité au centre (0 : pas d'ombre)
   };
   roof.userData.santaShadow = shadow;
   const santaDistance = positionWorld.xz.sub(shadow.center).mul(shadow.stretch).length();
@@ -63,7 +64,7 @@ export default function addChimneyRoof(scene, santaX, santaZ, items) {
   );
 
   const addWalls = ([width, depth], bottom, inside) => {
-    const height = WALL_TOP - bottom;
+    const height = WALL_TOP + (inside ? CAP_HEIGHT : 0) - bottom;
     const sides = [
       [width, 0, depth / 2, 0],
       [width, 0, -depth / 2, Math.PI],
@@ -71,7 +72,7 @@ export default function addChimneyRoof(scene, santaX, santaZ, items) {
       [depth, -width / 2, 0, -Math.PI / 2],
     ];
     for (const [span, x, z, angle] of sides) {
-      const wall = new Mesh(new PlaneGeometry(span, height), brick);
+      const wall = new Mesh(new PlaneGeometry(span, height), inside ? interior : brick);
       wall.position.set(x, bottom + height / 2, z);
       wall.rotation.y = angle + (inside ? Math.PI : 0);
       roof.add(wall);
@@ -79,8 +80,9 @@ export default function addChimneyRoof(scene, santaX, santaZ, items) {
   };
 
   addWalls(BODY, -0.16, false);
-  addWalls(OPENING, -2.2, true);
-  addBox(roof, stone, ...OPENING, 0, -2.24, 0, 0.08);
+  // Léger retrait vers l'intérieur pour couvrir le chant du couronnement sans chevaucher ses faces.
+  addWalls(OPENING.map((span) => span - 0.002), -2.2, true);
+  addBox(roof, interior, ...OPENING, 0, -2.24, 0, 0.08);
 
   const noise = new ImprovedNoise();
   const addSnowRing = (outer, hole, y, thickness, pitch = 0) => {

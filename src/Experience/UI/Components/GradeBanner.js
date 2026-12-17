@@ -3,15 +3,15 @@ import HudText, { LETTER_OVERLAP } from "./HudText.js";
 
 // Message des bonnes actions : une barre jaillit, puis les lettres arrivent dessus une à une.
 // Chaque palier a sa propre mise en scène, de la plus sobre à la plus spectaculaire :
-// - Good : les lettres montent simplement, petites étincelles ;
-// - Excellent : elles s’écrasent, avec lueur, onde de choc et vague de lumière ;
-// - Perfect (« HOLY SHIT! ») : elles arrivent en tournoyant, avec flash d’écran, double salve d’étincelles
+// - Good (« ÇA PASSE! », bronze) : les lettres montent simplement, petites étincelles ;
+// - Excellent (argent) : elles s’écrasent, avec lueur, onde de choc et vague de lumière ;
+// - Perfect (« HOLY SHIT! », or brillant) : elles arrivent en tournoyant, avec flash d’écran, double salve d’étincelles
 //   et scintillements, pendant que le reste de l’écran s’assombrit.
 const GRADES = {
-  Good: { text: "GOOD!", palette: "mint", entrance: "rise", scale: 0.85, sparks: 8, glow: 0.3, waves: 0 },
-  Excellent: { text: "EXCELLENT!", palette: "magenta", entrance: "slam", scale: 1, sparks: 22, glow: 0.7, waves: 1, shock: 1.45 },
+  Good: { text: "ÇA PASSE!", palette: "bronze", entrance: "rise", scale: 0.85, sparks: 8, glow: 0.3, waves: 0 },
+  Excellent: { text: "EXCELLENT!", palette: "silver", entrance: "slam", scale: 1, sparks: 22, glow: 0.7, waves: 1, shock: 1.45 },
   Perfect: {
-    text: "HOLY SHIT!", palette: "gold", entrance: "spin", scale: 1.12, sparks: 44, glow: 1, waves: 2, shock: 1.8,
+    text: "HOLY SHIT!", palette: "brightGold", entrance: "spin", scale: 1.12, sparks: 44, glow: 1, waves: 2, shock: 1.8,
     spectacular: true,
   },
 };
@@ -86,7 +86,7 @@ export default class GradeBanner {
     const texts = [...text].map((character) => new HudText("", character, palette));
     const letters = texts.map(({ element }) => element);
     this.letters.replaceChildren(...letters);
-    for (const element of [this.element, this.flash]) element.style.setProperty("--glow", PALETTES[palette].outline);
+    for (const element of [this.element, this.flash]) element.style.setProperty("--glow", PALETTES[palette].bottom);
     this.element.style.setProperty("--grade-scale", scale);
     this.element.hidden = false;
 

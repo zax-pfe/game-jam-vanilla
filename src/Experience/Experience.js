@@ -19,10 +19,10 @@ export default class Experience {
     this.time = new Time();
     this.debug = new Debug();
     this.camera = new Camera(canvas, this.debug.active);
-    this.renderer = new Renderer(canvas);
-    this.renderer.setPostProcessing(this.camera.instance);
-    this.resources = new Resources(import.meta.env.BASE_URL);
     this.ui = new UI(uiRoot);
+    this.renderer = new Renderer(canvas);
+    this.renderer.setPostProcessing(this.camera.instance, this.ui.menu.art);
+    this.resources = new Resources(import.meta.env.BASE_URL);
     this.scenes = new SceneManager(this);
     this.ui.menu.onStart = () => {
       this.sound.stopLoop(); // la voix du menu s'arrête en fondu
@@ -83,7 +83,7 @@ export default class Experience {
 
   async start() {
     // Tous les assets du jeu sont chargés une fois ici, avant la première scène.
-    await Promise.all([this.debug.start(this), this.resources.load(sources)]);
+    await Promise.all([this.debug.start(this), this.resources.load(sources), this.ui.menu.art.prepare()]);
     if (this.destroyed) return;
     this.sound.setDebug();
     await this.scenes.goTo(START_SCENE);
@@ -100,11 +100,13 @@ export default class Experience {
     const { width, height, pixelRatio } = this.sizes.read();
     this.camera.resize(width, height);
     this.renderer.resize(width, height, pixelRatio);
+    this.ui.menu.resize(width, height);
   }
 
   update(timestamp) {
     if (document.hidden) return;
     this.time.tick(timestamp);
+    this.ui.menu.art.update(this.time.delta);
     this.scenes.update(this.time.delta, this.time.realDelta);
     const scene = this.scenes.current;
     if (!scene) return;
@@ -124,5 +126,7 @@ export default class Experience {
     this.resources.destroy();
     this.camera.destroy();
     this.renderer.destroy();
+    this.ui.menu.destroy();
+    this.ui.hud.destroy();
   }
 }

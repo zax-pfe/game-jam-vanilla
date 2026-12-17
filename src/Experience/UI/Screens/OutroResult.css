@@ -1,0 +1,622 @@
+.hud {
+  --letter-font: "Pixelify Sans", system-ui, sans-serif;
+  --letter-body-size: 1.125rem;
+  --letter-label-size: 0.9375rem;
+}
+
+.hud__overlay--result {
+  display: block;
+  padding: 0;
+  background: transparent;
+}
+
+.hud__overlay--result .hud__card {
+  --paper-rest: translateY(-50%);
+  --paper-entry: translate(24px, calc(-50% + 14px)) rotate(2deg);
+  --paper-exit: translate(70px, -50%) rotate(3deg);
+  --letter-ink: var(--ui-ink);
+  --letter-muted: var(--ui-muted);
+  --letter-cranberry: var(--ui-cranberry);
+  --letter-pine: var(--ui-pine);
+  --letter-rule: #b39472;
+  --letter-inline-padding: clamp(1.65rem, 2.7vw, 2.25rem);
+  --letter-block-padding: var(--letter-inline-padding);
+  --postmark-width: min(33%, 13rem);
+  position: absolute;
+  top: 50%;
+  right: clamp(1rem, 2vw, 2rem);
+  left: auto;
+  width: min(46rem, 49vw);
+  max-height: calc(100dvh - 2rem);
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+  filter: drop-shadow(3px 5px 1px #170d0a50) drop-shadow(0 16px 21px #0008);
+  isolation: isolate;
+  color: var(--letter-ink);
+  text-align: left;
+  text-shadow: none;
+  transform: var(--paper-rest);
+  animation: bulletin-enter 550ms ease-out both;
+  transition: none;
+  pointer-events: auto;
+  font: 400 var(--letter-body-size) / 1.25 var(--letter-font);
+}
+
+.hud__overlay--result .hud__card::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border: 1px solid #b59453;
+  border-radius: 0;
+  background:
+    linear-gradient(#fff5e3b8, #f4e4c9a8),
+    url("/textures/ui/santa-letter/yellow-paper.jpg") center / cover,
+    var(--ui-paper);
+  content: "";
+  pointer-events: none;
+}
+
+.hud__overlay--result .hud__card::after {
+  position: absolute;
+  inset: 7px;
+  padding: 5px;
+  background: repeating-linear-gradient(135deg,
+    var(--letter-cranberry) 0 8px, var(--ui-paper) 8px 16px,
+    var(--letter-pine) 16px 24px, var(--ui-paper) 24px 32px);
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  content: "";
+  pointer-events: none;
+}
+
+.hud__overlay--result .hud__card-content {
+  box-sizing: border-box;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--letter-block-padding) var(--letter-inline-padding);
+}
+
+.hud__overlay--result .hud__card:has(.hud__actions:not([hidden])) .hud__card-content {
+  padding-bottom: 0.35rem;
+}
+
+.hud__letter-postmark { display: none; }
+
+.hud__overlay--result .hud__letter-postmark {
+  position: absolute;
+  inset-block-start: 0.85rem;
+  inset-inline-end: var(--letter-inline-padding);
+  display: block;
+  width: var(--postmark-width);
+  height: auto;
+  opacity: 0.85;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+  transform: rotate(4deg);
+}
+
+@keyframes bulletin-enter {
+  from { opacity: 0; transform: var(--paper-entry); }
+  to { opacity: 1; transform: var(--paper-rest); }
+}
+
+@keyframes bulletin-leave {
+  from { opacity: 1; transform: var(--paper-rest); }
+  to { opacity: 0; transform: var(--paper-exit); }
+}
+
+.hud__overlay--leaving .hud__card {
+  animation: bulletin-leave 350ms ease-in both;
+}
+
+.hud__overlay--result .hud__card h1,
+.hud__overlay--result .hud__details {
+  padding-inline-end: var(--postmark-width);
+}
+
+.hud__overlay--result .hud__card h1 {
+  color: var(--letter-cranberry);
+  font: 700 clamp(1.6rem, 2.5vw, 2.25rem) / 1.1 var(--letter-font);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.hud__overlay--result .hud__details {
+  margin: 0.45rem 0 0;
+  color: var(--letter-ink);
+  font-size: var(--letter-body-size);
+  line-height: 1.25;
+}
+
+.hud__result {
+  --rank-color: var(--letter-cranberry);
+  margin: 0;
+  font-family: inherit;
+}
+
+.hud__result-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-start;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin-top: 0.5rem;
+  color: var(--letter-ink);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud__result-total strong {
+  font-family: var(--letter-font);
+  font-size: clamp(3.5rem, 5vw, 4.5rem);
+  line-height: 1;
+  transition: none;
+}
+
+.hud__result-total > span {
+  font-size: var(--letter-label-size);
+  font-weight: 600;
+  color: var(--letter-muted);
+}
+
+.hud__result-total .hud__result-top {
+  margin-inline-start: 0.3rem;
+  color: var(--letter-pine);
+  font-size: var(--letter-body-size);
+  font-weight: 700;
+}
+
+.hud__result-status {
+  margin: 0.5rem 0 0;
+  color: var(--letter-muted);
+  font-size: var(--letter-body-size);
+}
+
+.hud__result-breakdown,
+.hud__result-stats {
+  margin: 0.8rem 0 0;
+  line-height: 1.25;
+}
+
+.hud__result-breakdown > div,
+.hud__result-stats > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0.48rem 0;
+  border-bottom: 1px solid #ae91736e;
+}
+
+.hud__result-stats {
+  color: var(--letter-muted);
+  font-size: 1rem;
+}
+
+@media (min-width: 1150px) {
+  .hud__result-breakdown,
+  .hud__result-stats {
+    display: grid;
+    gap: 0.85rem;
+  }
+
+  .hud__result-breakdown { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .hud__result-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  .hud__result-breakdown > div {
+    display: grid;
+    gap: 0.2rem;
+    padding: 0.45rem 0.6rem;
+    background: #75401a0c;
+  }
+
+  .hud__result-breakdown dd {
+    justify-self: start;
+    font-size: 1.25rem;
+  }
+}
+
+.hud__result-breakdown dd,
+.hud__result-stats dd {
+  flex-shrink: 0;
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud__result-line,
+.hud__result-rating {
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 300ms ease, transform 300ms ease;
+}
+
+.hud__result-line.is-revealed,
+.hud__result-rating.is-revealed {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+}
+
+.hud__result-rating {
+  display: grid;
+  grid-template-areas: "note grade" "title grade";
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  justify-content: normal;
+  row-gap: 0.18rem;
+  column-gap: 0.75rem;
+  margin-top: 1rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--letter-rule);
+  color: var(--rank-color);
+}
+
+.hud__result-note {
+  grid-area: note;
+  align-self: end;
+  color: var(--letter-muted);
+  font-size: var(--letter-label-size);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.hud__result-title {
+  grid-area: title;
+  align-self: start;
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.hud__result-rank {
+  grid-area: grade;
+  display: grid;
+  place-items: center;
+  width: 1.1em;
+  height: 1.1em;
+  border: 3px double currentColor;
+  border-radius: 50%;
+  font-family: var(--letter-font);
+  font-size: clamp(4.5rem, 6vw, 5.5rem);
+  line-height: 1;
+  transform: rotate(-8deg);
+  transition: none;
+}
+
+.hud__result[data-rank="E"] { --rank-color: #79471f; }
+.hud__result[data-rank="D"] { --rank-color: #6d501f; }
+.hud__result[data-rank="C"] { --rank-color: #385456; }
+.hud__result[data-rank="B"] { --rank-color: var(--letter-pine); }
+.hud__result[data-rank="A"] { --rank-color: var(--letter-cranberry); }
+
+.hud__overlay--result .hud__actions {
+  flex: none;
+  justify-content: space-between;
+  margin: 0.65rem var(--letter-inline-padding) var(--letter-block-padding);
+}
+
+.hud__actions .hud__button { flex: 1; }
+
+.hud__sign-callout {
+  box-sizing: border-box;
+  width: min(52rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  padding: clamp(1.5rem, 3.5vw, 3rem);
+  border: 2px solid var(--ui-cranberry);
+  background:
+    linear-gradient(#fff5e3db, #f4e4c9bd),
+    url("/textures/ui/santa-letter/yellow-paper.jpg") center / cover,
+    var(--ui-paper);
+  box-shadow: inset 0 0 0 5px var(--ui-cream), 5px 6px 0 #170d0a60, 0 18px 48px #0009;
+  color: var(--ui-ink);
+  font: 400 clamp(1.25rem, 1.8vw, 1.5rem) / 1.4 var(--letter-font);
+  pointer-events: auto;
+}
+
+.hud__sign-callout::backdrop { background: #160f12a6; }
+
+.hud__sign-ranking {
+  margin-bottom: 1rem;
+  padding-bottom: 0.65rem;
+  border-bottom: 2px solid var(--ui-pine);
+  color: var(--ui-pine);
+  font-size: clamp(1.25rem, 2vw, 1.5rem);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.hud__sign-callout h2 {
+  margin: 0;
+  color: var(--ui-cranberry);
+  font: 700 clamp(2rem, 3vw, 3rem) / 1.1 var(--letter-font);
+}
+
+.hud__sign-callout p { margin: 1rem 0 1.75rem; }
+
+.hud__sign-actions .hud__button {
+  min-height: 3.5rem;
+  padding: 0.85rem 1.2rem;
+  font-size: clamp(1.125rem, 1.6vw, 1.375rem);
+}
+
+.hud__sign-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+}
+
+.hud__button {
+  --button-light: #ffe3a2;
+  --button-dark: #e4b66e;
+  --button-edge: #754538;
+  --button-depth: #652f38;
+  --button-shine: #fff0c1;
+  --button-text: #3f2722;
+  padding: 0.6rem 0.9rem;
+  border: 2px solid var(--button-edge);
+  border-radius: 0;
+  background: linear-gradient(var(--button-light), var(--button-dark));
+  box-shadow: inset 0 2px 0 var(--button-shine), inset 0 -2px 0 #29161235, 0 3px 0 var(--button-depth);
+  color: var(--button-text);
+  font: 700 1.125rem / 1.15 var(--letter-font);
+  text-transform: uppercase;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.hud__button--secondary {
+  --button-light: #42644e;
+  --button-dark: var(--ui-pine);
+  --button-edge: var(--ui-forest);
+  --button-depth: #14251e;
+  --button-shine: #ffffff33;
+  --button-text: var(--ui-cream);
+}
+
+.hud__button:hover { filter: brightness(1.1); }
+.hud__button:active { transform: translateY(2px); }
+.hud__button:disabled { cursor: wait; }
+.hud__button:focus-visible {
+  outline: 2px solid var(--ui-ink);
+  outline-offset: 5px;
+}
+
+.hud__leaderboard-controls .hud__button:focus-visible {
+  outline-color: var(--ui-cream);
+}
+
+.hud__leaderboard-controls[hidden],
+.hud__signature[hidden] { display: none; }
+
+.hud button[data-axis-key]:not([hidden]) {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5em;
+}
+
+.hud__axis-icon,
+.hud__axis-icon svg {
+  display: block;
+  width: 1.2em;
+  height: 1.2em;
+}
+
+.hud__axis-icon { flex: none; }
+.hud__axis-icon path { fill: currentColor; }
+
+.ui:has(.hud__leaderboard-controls:not([hidden])) { z-index: 11000; }
+
+.hud__signature,
+.menu-dialog--scores {
+  box-sizing: border-box;
+  width: min(38rem, calc(100% - 2rem));
+  border: 1px solid #a68a58;
+  border-radius: 0.25rem;
+  background: linear-gradient(155deg, var(--ui-pine), var(--ui-forest) 75%);
+  box-shadow: 0 18px 48px #0009, inset 0 0 0 4px var(--ui-forest);
+  color: var(--ui-cream);
+  font: 500 1rem / 1.35 system-ui, sans-serif;
+}
+
+.hud__leaderboard-controls {
+  position: absolute;
+  bottom: max(1rem, 3vh);
+  left: 50%;
+  display: flex;
+  gap: 0.65rem;
+  transform: translateX(-50%);
+  pointer-events: auto;
+}
+
+.hud__signature {
+  position: absolute;
+  top: max(1rem, 5vh);
+  left: 50%;
+  width: min(30rem, calc(100% - 2rem));
+  padding: 1.5rem;
+  border: 2px solid var(--ui-cranberry);
+  border-radius: 0;
+  background:
+    linear-gradient(#fff5e3b8, #f4e4c9a8),
+    url("/textures/ui/santa-letter/yellow-paper.jpg") center / cover,
+    var(--ui-paper);
+  box-shadow: 5px 6px 0 #170d0a60, 0 18px 48px #0009;
+  color: var(--ui-ink);
+  text-align: center;
+  transform: translateX(-50%);
+  pointer-events: auto;
+  font: 400 var(--letter-body-size) / 1.3 var(--letter-font);
+}
+
+.hud__signature h2,
+.menu-dialog--scores h2 {
+  margin: 0;
+  color: var(--ui-brass);
+  font: 700 clamp(1.6rem, 4vw, 2.5rem) / 1 "Pixelify Sans", system-ui, sans-serif;
+  text-transform: uppercase;
+}
+
+.hud__signature output {
+  display: block;
+  min-height: 1.5em;
+  margin: 0.75rem 0 0.3rem;
+  border-bottom: 1px solid #a68a58;
+  color: var(--ui-pine);
+  font-size: 1.5rem;
+  overflow-wrap: anywhere;
+}
+
+.hud__signature p {
+  min-height: 1.35em;
+  margin: 0 0 0.5rem;
+  color: var(--ui-cranberry);
+}
+
+.hud__signature h2 {
+  color: var(--ui-cranberry);
+  font: 700 1.5rem / 1.1 var(--letter-font);
+  text-transform: none;
+}
+
+.hud__signature-caption {
+  display: block;
+  margin-bottom: 0.55rem;
+  color: var(--ui-pine);
+  font: 400 var(--letter-body-size) / 1.3 var(--letter-font);
+}
+
+.hud__signature kbd {
+  margin-left: 0.25em;
+  padding: 0 0.3em;
+  border: 1px solid currentColor;
+  border-radius: 0.15rem;
+  font-family: inherit;
+}
+
+axis-virtual-keyboard,
+axis-exit-overlay {
+  position: relative;
+  z-index: 11001;
+}
+
+axis-exit-overlay { z-index: 11002; }
+
+.score-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.score-table th,
+.score-table td {
+  padding: 0.48rem clamp(0.35rem, 1.3vw, 0.85rem);
+  border-bottom: 1px solid #f3d9a931;
+}
+
+.score-table thead th {
+  color: var(--ui-paper);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.score-table tbody th {
+  width: 1%;
+  color: var(--ui-brass);
+}
+
+.score-table td:nth-child(2) { overflow-wrap: anywhere; }
+
+.score-table tr > :last-child {
+  width: 1%;
+  text-align: right;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.menu-dialog--scores .menu-dialog__back {
+  min-width: 0;
+  padding: 0.55rem 0.8rem;
+  font-size: 0.9rem;
+}
+
+.menu-dialog--scores .menu-dialog__back {
+  border-color: #a68a58;
+  background: var(--ui-pine);
+  box-shadow: 0 2px 0 var(--ui-forest);
+}
+
+.menu-dialog--scores .menu-dialog__back:hover { background: #39614e; }
+
+.menu-dialog--scores {
+  width: min(76rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: clamp(0.65rem, 1.5vw, 1.1rem);
+  border: 6px solid #80613d;
+  outline: 1px solid #c29b62;
+  box-shadow: 0 18px 48px #0009, inset 0 0 0 2px #c29b62;
+}
+
+.menu-dialog__board { overflow-x: auto; }
+
+.leaderboard-board {
+  display: block;
+  width: 100%;
+  min-width: 34rem;
+  height: auto;
+}
+
+.menu-dialog--scores form {
+  display: flex;
+  justify-content: center;
+  margin: 0;
+}
+
+.menu-dialog--scores .menu-dialog__back { margin-top: 0.7rem; }
+
+/* Le tableau HTML reste disponible aux lecteurs d’écran derrière son dessin partagé. */
+.leaderboard-accessible {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .hud__overlay--result .hud__card {
+    --letter-inline-padding: 1.5rem;
+    width: 49vw;
+  }
+}
+
+@media (max-height: 800px) {
+  .hud__overlay--result .hud__card { --letter-block-padding: 1.2rem; }
+  .hud__result-total strong { font-size: clamp(3rem, 9vh, 4.2rem); }
+  .hud__result-breakdown,
+  .hud__result-stats { margin-top: 0.45rem; }
+  .hud__result-breakdown > div,
+  .hud__result-stats > div { padding-block: 0.34rem; }
+  .hud__result-rating { margin-top: 0.6rem; padding-top: 0.45rem; }
+  .hud__result-rank { font-size: 4.5rem; }
+  .hud__overlay--result .hud__actions { gap: 0.5rem; }
+  .hud__overlay--result .hud__button { padding-block: 0.45rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud__overlay--result .hud__card { animation: none; }
+  .hud__result-line,
+  .hud__result-rating { transition: none; }
+}

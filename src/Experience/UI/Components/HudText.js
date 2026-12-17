@@ -1,4 +1,4 @@
-import { glyphPath, glyphWidth } from "./glyphs.js";
+import { glyphPath, glyphWidth, glyphDescent } from "./glyphs.js";
 import { HudShape, MARGIN, SLANT } from "./hudStyle.js";
 
 const HEIGHT = 20;
@@ -10,7 +10,9 @@ export const LETTER_OVERLAP = HEIGHT * SLANT + MARGIN * 2 - GAP;
 
 /** Texte italique pixelisé du HUD. */
 export default class HudText extends HudShape {
-  constructor(className, text = "", palette = "magenta") {
+  capHeight = HEIGHT;
+
+  constructor(className, text = "", palette = "cream") {
     super(className, HEIGHT);
     this.element.setAttribute("role", "img");
     this.set(text, palette);
@@ -30,6 +32,7 @@ export default class HudText extends HudShape {
   }
 
   build(scale) {
+    this.height = HEIGHT + Math.max(0, ...[...this.text].map(glyphDescent)) * CELL;
     // Chaque lettre commence sur un pixel entier : ses traits gardent la même épaisseur.
     const snap = (value) => Math.round(value * scale) / scale;
     let left = 0;
