@@ -154,6 +154,18 @@ export default class Decorations {
     accent.model.position.set((min.z + max.z) * accent.model.scale.z / 2, y, thickness / 2 + 0.01);
   }
 
+  /** Une copie de chaque variante, pour préchauffer aussi celles que le tirage n'a pas encore placées. */
+  getWarmupModels() {
+    return Object.values(this.models).flat().map((source) => {
+      const model = source.clone(true);
+      // La copie des userData passe par JSON : la couleur doit être recréée.
+      model.traverse(({ userData }) => {
+        if (userData.accentColor !== undefined) userData.accentColor = WHITE_ACCENT;
+      });
+      return model;
+    });
+  }
+
   makeAccent(model, { meshName, offsets }) {
     const accent = { model, metal: model.getObjectByName(meshName), offsets };
     this.pickAccentColor(accent);

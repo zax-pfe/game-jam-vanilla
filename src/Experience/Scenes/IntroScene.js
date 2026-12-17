@@ -311,6 +311,13 @@ export default class IntroScene extends BaseScene {
     shadowFolder.add({ logShadow }, "logShadow").name("Log values");
   }
 
+  leave(debug) {
+    // La caméra est déjà placée pour la scène suivante : on la libère sans la déplacer.
+    this.releaseDiveCamera();
+    if (this.phase !== "idle") this.resetAnimation();
+    super.leave(debug);
+  }
+
   destroy(debug) {
     this.resolveSequence?.(false);
     this.releaseDiveCamera();

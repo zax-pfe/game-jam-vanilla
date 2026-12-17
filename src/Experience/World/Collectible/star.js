@@ -6,6 +6,7 @@ import {
   SpriteNodeMaterial,
 } from "three/webgpu";
 import { texture, uniform, vec4 } from "three/tsl";
+import { markSharedAsset } from "../../Assets/disposeAssets.js";
 
 /**
  * L'étoile discrète derrière les objets rares (shot, bouteille) : façon Subway Surfers, en beaucoup plus doux.
@@ -68,5 +69,8 @@ export function createStar(color) {
     .lerp(new Color("#ffffff"), 0.35)
     .multiplyScalar(STAR.strength);
   material.colorNode = vec4(map.rgb.mul(uniform(tint)), map.a);
-  return new Sprite(material);
+  const star = new Sprite(material);
+  // Three.js partage cette géométrie entre tous les sprites : une partie détruite ne doit pas la libérer.
+  markSharedAsset(star.geometry);
+  return star;
 }

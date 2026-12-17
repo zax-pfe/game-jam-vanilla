@@ -37,6 +37,18 @@ export default class SoundManager {
     this.setMuted(localStorage.getItem("muted") === "true");
   }
 
+  /** Attend que tous les sons soient décodés. Un fichier en échec ne bloque pas le lancement. */
+  load() {
+    return Promise.all(Object.values(this.sounds).flat().map((sound) => new Promise((resolve) => {
+      if (sound.state() === "loaded") return resolve();
+      sound.once("load", resolve);
+      sound.once("loaderror", (_id, error) => {
+        console.warn("Son indisponible :", sound._src, error);
+        resolve();
+      });
+    })));
+  }
+
   onSceneChange(scene) {
     this.stopLoop();
     if (scene !== "game") {

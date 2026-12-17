@@ -201,13 +201,10 @@ export default class Renderer {
   }
 
   start(update) {
-    this.running = true;
     return this.instance.setAnimationLoop(update);
   }
 
   async warmScene(scene, camera) {
-    if (!this.instance.hasInitialized()) await this.instance.init();
-    if (!this.running) return this.drawWarmup(scene, camera);
     // Le PassNode ne dessine qu'une fois par image ; le préchauffage prend une image dédiée.
     return new Promise((resolve, reject) => {
       this.pendingWarmup = { scene, camera, resolve, reject };
@@ -250,13 +247,17 @@ export default class Renderer {
     this.applyBloomSettings();
   }
 
-  render(scene, camera, speedEffect = 0) {
+  /** Traite le préchauffage en attente. Renvoie true s'il a pris cette image. */
+  renderWarmup() {
     const warmup = this.pendingWarmup;
-    if (warmup) {
-      this.pendingWarmup = null;
-      this.drawWarmup(warmup.scene, warmup.camera).then(warmup.resolve, warmup.reject);
-      return;
-    }
+    if (!warmup) return false;
+    this.pendingWarmup = null;
+    this.drawWarmup(warmup.scene, warmup.camera).then(warmup.resolve, warmup.reject);
+    return true;
+  }
+
+  render(scene, camera, speedEffect = 0) {
+    if (this.renderWarmup()) return;
     const sharpLeaderboard = scene.userData.sharpLeaderboard;
     this.pixelation.value = Number(!sharpLeaderboard);
     if (this.pipeline) this.drawPipeline(speedEffect, this.bloomSettings, sharpLeaderboard);

@@ -169,6 +169,11 @@ export default class GameScene extends BaseScene {
     if (this.decorations.obstacleGarland)
       applyWorldEffects(this.decorations.obstacleGarland, vents);
     this.obstacles.prepareReveal();
+    this.velocity = { x: 0, y: 0 };
+  }
+
+  /** Les contrôleurs n'écoutent qu'une fois la partie affichée, pas pendant le menu. */
+  enter() {
     if (this.canvas) {
       this.mouse = new MouseController(this.canvas, (x, y, now) =>
         this.handleInput(x, y, now),
@@ -177,7 +182,6 @@ export default class GameScene extends BaseScene {
     // La barre de la borne (Axis) : même chose, mais l’angle n’a pas de limite.
     this.bar = new BarController((roll, size) => this.setPlayer(roll, size));
     this.keyboard = new KeyboardInput();
-    this.velocity = { x: 0, y: 0 };
   }
 
   /** roll : angle en radians. size : 0 = le plus grand, 0,5 = normal, 1 = le plus petit. */
@@ -210,20 +214,19 @@ export default class GameScene extends BaseScene {
   }
 
   async prepareRender(renderer) {
-    const view = this.camera.instance.clone();
-    view.fov = this.cameraFov;
-    view.updateProjectionMatrix();
-    view.position.set(...this.cameraPosition);
-    view.lookAt(...this.cameraTarget);
+    const view = this.createView();
     this.environment.update(0, 0, view);
     this.decorations.update(0, view);
     this.decorations.updateLights(view);
-    this.obstacleWarmup = this.obstacles.getWarmupMeshes();
-    this.instance.add(this.obstacleWarmup);
+    this.collectibles.prewarm();
+    // Gardés hors scène ensuite, pour conserver les pipelines de tous les états.
+    this.warmup = this.obstacles.getWarmupMeshes();
+    this.warmup.add(...this.decorations.getWarmupModels());
+    this.instance.add(this.warmup);
     try {
-      await renderer.warmScene(this.instance, view);
+      await super.prepareRender(renderer, view);
     } finally {
-      this.obstacleWarmup.removeFromParent();
+      this.warmup.removeFromParent();
     }
   }
 
@@ -300,6 +303,11 @@ export default class GameScene extends BaseScene {
     this.smoke.update(distance, this.worldElapsed);
     const assistedRoll = this.obstacles.update(distance, delta, this.playerRoll);
     this.updatePlayerRoll(assistedRoll, delta);
+    const [firstWall] = this.obstacles.walls;
+    // Le premier mur est devenu opaque : il cache les objets placés derrière lui.
+    if (!this.collectibles.root.visible && firstWall.mesh.visible && !firstWall.revealing) {
+      this.collectibles.root.visible = true;
+    }
     this.moveSanta(delta, this.keyboard.getDirection());
     this.collectibles.update(delta, distance, this.chimney);
     this.updatePassageCamera();

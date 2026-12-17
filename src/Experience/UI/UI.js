@@ -15,7 +15,11 @@ export default class UI {
     this.transitionFade.className = "ui__transition-fade";
     this.transitionFade.setAttribute("aria-hidden", "true");
     this.transitionFade.hidden = true;
-    root.append(this.transitionFade);
+    this.loading = document.createElement("p");
+    this.loading.className = "ui__loading";
+    this.loading.setAttribute("role", "status");
+    this.loading.textContent = "Chargement…";
+    root.append(this.transitionFade, this.loading);
   }
 
   async prepare() {

@@ -13,8 +13,9 @@ const GAME_BLACK_HOLD = 0.08;
 const GAME_FADE_IN = 0.48;
 
 /**
- * Passe d'une scène à l'autre. La nouvelle scène est chargée entièrement avant
- * d'être affichée, puis l'ancienne est détruite. Les ressources partagées restent en cache.
+ * Passe d'une scène à l'autre. Toutes les scènes sont construites et compilées au lancement
+ * (preload). L'intro et le bilan sont conservés et réutilisés. Une partie ne sert qu'une fois :
+ * la suivante est préparée au moment où on la quitte, pendant le fondu noir.
  */
 export default class SceneManager {
   constructor({ renderer, camera, resources, debug, ui, time }) {
@@ -30,6 +31,8 @@ export default class SceneManager {
 
     this.current = null;
     this.loading = null;
+    this.prepared = new Map(); // nom -> promesse de la scène prête à être affichée
+    this.instances = new Set(); // scènes construites, à détruire à la fin
     this.revealTime = null;
     this.destroyed = false;
   }
@@ -38,11 +41,58 @@ export default class SceneManager {
     return this.current?.name ?? null;
   }
 
+  /** Prépare toutes les scènes, l'une après l'autre : le préchauffage du rendu n'en traite qu'une à la fois. */
+  async preload() {
+    this.loading = (async () => {
+      for (const name of Object.keys(SCENES)) await this.prepare(name);
+    })();
+    try {
+      await this.loading;
+    } finally {
+      this.loading = null;
+    }
+  }
+
+  /** Renvoie la scène prête à être affichée, en la construisant si besoin. */
+  prepare(name) {
+    if (!this.prepared.has(name)) {
+      const scene = this.build(name);
+      this.prepared.set(name, scene);
+      // Après un échec, la prochaine demande refait un essai.
+      scene.catch(() => this.prepared.delete(name));
+    }
+    return this.prepared.get(name);
+  }
+
+  async build(name) {
+    const scene = new SCENES[name](this.renderer.instance.domElement, this.camera, this.hud);
+    this.instances.add(scene);
+    if (name === "outro") scene.onFade = (opacity) => this.ui.setTransitionFade(opacity);
+    if (name === "game") {
+      scene.onFinish = (result) => {
+        if (this.current === scene && !this.loading) {
+          this.goTo("outro", { result }).catch((error) => console.error("Impossible de charger le bilan.", error));
+        }
+      };
+    }
+    scene.onCollect = (Item) => this.onCollect?.(Item);
+    scene.onSound = (sound, options) => this.onSound?.(sound, options);
+    try {
+      // Les assets sont déjà chargés (Experience.start) : la scène pioche dedans.
+      await scene.load(this.resources);
+      if (!this.destroyed) await scene.prepareRender(this.renderer);
+    } catch (error) {
+      if (this.instances.delete(scene)) scene.destroy(this.debug);
+      throw error;
+    }
+    return scene;
+  }
+
   async startGame() {
     const intro = this.current;
     if (intro?.name !== "intro") return this.goTo("game");
 
-    this.menu.setOpen(false);
+    this.menu.setOpen(false, { animate: true });
     try {
       const introFinished = intro.startAnimation((opacity) => this.ui.setTransitionFade(opacity));
       await this.goTo("game", { introFinished });
@@ -69,34 +119,19 @@ export default class SceneManager {
   }
 
   async switchTo(name, result, introFinished) {
-    const next = new SCENES[name](this.renderer.instance.domElement, this.camera, this.hud);
-    if (name === "outro") next.onFade = (opacity) => this.ui.setTransitionFade(opacity);
-    if (name === "game") {
-      next.onFinish = (result) => {
-        if (this.current === next && !this.loading) {
-          this.goTo("outro", { result }).catch((error) => console.error("Impossible de charger le bilan.", error));
-        }
-      };
+    const previous = this.current;
+    const next = await this.prepare(name);
+    if (introFinished && !(await introFinished)) return;
+    if (this.destroyed) return;
+    if (previous?.name === "game") {
+      // Avant de détruire l'ancienne partie, pour que la suivante réutilise ses shaders compilés.
+      this.prepared.delete("game");
+      await this.prepare("game").catch((error) => console.error("Impossible de préparer la partie suivante.", error));
+      if (this.destroyed) return;
     }
-    let canEnter = true;
-    try {
-      // Les assets sont déjà chargés (Experience.start) : la scène pioche dedans.
-      await next.load(this.resources);
-      if (!this.destroyed && name === "game") await next.prepareRender(this.renderer);
-      if (introFinished) canEnter = await introFinished;
-    } catch (error) {
-      next.destroy(this.debug);
-      throw error;
-    }
-    if (this.destroyed || !canEnter) {
-      next.destroy(this.debug);
-      return;
-    }
-    next.onCollect = (Item) => this.onCollect?.(Item);
-    next.onSound = (name, options) => this.onSound?.(name, options);
+    next.enter();
     if (this.debug.active) next.setDebug(this.debug);
 
-    const previous = this.current;
     this.current = next;
     this.revealTime = introFinished ? 0 : null;
     this.ui.setTransitionFade(introFinished ? 1 : 0);
@@ -107,7 +142,12 @@ export default class SceneManager {
     this.menu.setOpen(name === "intro");
     if (this.debug.axes) next.instance.add(this.debug.axes); // le déplace hors de l'ancienne scène
 
-    previous?.destroy(this.debug);
+    if (previous?.name === "game") {
+      this.instances.delete(previous);
+      previous.destroy(this.debug);
+    } else {
+      previous?.leave(this.debug);
+    }
     // La sortie du jeu restaure son FOV : appliquer ensuite celui de la nouvelle scène.
     this.camera.instance.fov = next.cameraFov;
     this.camera.instance.updateProjectionMatrix();
@@ -128,7 +168,9 @@ export default class SceneManager {
   destroy() {
     this.destroyed = true;
     this.ui.setTransitionFade(0);
-    this.current?.destroy(this.debug);
+    for (const scene of this.instances) scene.destroy(this.debug);
+    this.instances.clear();
+    this.prepared.clear();
     this.current = null;
   }
 }

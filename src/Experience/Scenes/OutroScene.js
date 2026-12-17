@@ -342,17 +342,24 @@ export default class OutroScene extends BaseScene {
 
   }
 
-  destroy(debug) {
+  leave(debug) {
     this.travel = null;
+    this.phase = null;
     this.restoreControls();
+    this.instance.userData.sharpLeaderboard = false;
     this.onFade?.(0);
+    this.scoreEntry = null;
+    this.hud?.hide();
+    super.leave(debug);
+  }
+
+  destroy(debug) {
+    this.leave(debug);
     this.hud.onScoreTick = null;
     this.hud.onLeaderboard = null;
     this.hud.onReturnToResult = null;
     this.hud.onSkipScore = null;
     this.hud.onSignScore = null;
-    this.scoreEntry = null;
-    this.hud?.hide();
     this.santa?.destroy();
     super.destroy(debug);
   }

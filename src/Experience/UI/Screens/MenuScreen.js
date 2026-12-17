@@ -21,7 +21,7 @@ export default class MenuScreen {
     this.panel.lang = "fr";
     this.panel.setAttribute("aria-label", "Ho Ho Holy Shit!");
     this.panel.hidden = true;
-    const actions = [() => this.start(), () => this.openScores(), () => this.exit()];
+    const actions = [() => this.start(), () => this.openScores(), () => this.showPage("controls"), () => this.exit()];
     this.buttons = MENU_ITEMS.map((label, index) => {
       const button = document.createElement("button");
       button.type = "button";
@@ -33,17 +33,24 @@ export default class MenuScreen {
       button.addEventListener("click", actions[index]);
       return button;
     });
+    this.page = "menu";
+    this.back = document.createElement("button");
+    this.back.type = "button";
+    this.back.className = "menu__action";
+    this.back.textContent = "Retour";
+    this.back.hidden = true;
+    this.back.addEventListener("click", () => this.showPage("menu"));
     this.panel.addEventListener("keydown", (event) => {
       const direction = { ArrowUp: -1, ArrowDown: 1 }[event.key];
       if (!direction) return;
       event.preventDefault();
-      this.buttons[(this.selected + direction + this.buttons.length) % this.buttons.length].focus();
+      this.moveFocus(direction);
     });
 
     this.message = document.createElement("p");
     this.message.className = "menu__message";
     this.message.setAttribute("role", "status");
-    this.panel.append(...this.buttons, this.message);
+    this.panel.append(...this.buttons, this.back, this.message);
     this.dialog = document.createElement("dialog");
     this.dialog.className = "menu-dialog";
     this.dialog.lang = "fr";
@@ -83,20 +90,22 @@ export default class MenuScreen {
       }, 0);
     };
     this.onAxisKey = (event) => {
-      if (event.key !== "a" || this.panel.hidden || this.dialog.open || this.exitPending) return;
+      if (this.panel.hidden || this.dialog.open || this.exitPending) return;
+      if (event.key === "x" && this.page === "controls") this.back.click();
+      if (event.key !== "a") return;
       // Dans le navigateur, Entrée active déjà le bouton qui a le focus.
-      if (!Axis.ipcRenderer && this.buttons.includes(document.activeElement)) return;
-      this.buttons[this.selected].click();
+      if (!Axis.ipcRenderer && this.panel.contains(document.activeElement)) return;
+      this.currentButton.click();
     };
     this.onAxisMove = ({ id, direction }) => {
       if (!Axis.ipcRenderer || id !== 1 || this.panel.hidden || this.dialog.open || this.exitPending) return;
       const step = { up: -1, down: 1 }[direction];
-      if (step) this.buttons[(this.selected + step + this.buttons.length) % this.buttons.length].focus();
+      if (step) this.moveFocus(step);
     };
     this.wasPushed = false;
     this.onBarMessage = (event) => {
       const isPushed = event.data.switch === "1";
-      if (isPushed && !this.wasPushed && !this.panel.hidden && !this.dialog.open && !this.exitPending) this.buttons[this.selected].click();
+      if (isPushed && !this.wasPushed && !this.panel.hidden && !this.dialog.open && !this.exitPending) this.currentButton.click();
       this.wasPushed = isPushed;
     };
     Axis.addEventListener("keydown", this.onAxisKey);
@@ -107,6 +116,35 @@ export default class MenuScreen {
     barre.addEventListener("message", this.onBarMessage);
   }
 
+  get currentButton() {
+    return this.page === "controls" ? this.back : this.buttons[this.selected];
+  }
+
+  moveFocus(step) {
+    if (this.page === "controls") this.back.focus();
+    else this.buttons[(this.selected + step + this.buttons.length) % this.buttons.length].focus();
+  }
+
+  setPage(page) {
+    this.page = page;
+    for (const button of this.buttons) button.hidden = page !== "menu";
+    this.back.hidden = page !== "controls";
+  }
+
+  /** Passe du menu aux contrôles, ou l'inverse : l'écran actuel sort, puis l'autre arrive. */
+  showPage(page) {
+    if (this.panel.hidden || this.page === page || this.exitPending) return;
+    this.message.textContent = "";
+    this.panel.hidden = true; // aucune commande pendant la transition
+    this.art.leave(true, () => {
+      this.setPage(page);
+      this.panel.hidden = false;
+      this.art.draw(this.selected);
+      this.art.enter(page, { returning: page === "menu" });
+      this.currentButton.focus({ preventScroll: true });
+    });
+  }
+
   select(index) {
     if (this.selected === index || this.panel.hidden) return;
     this.selected = index;
@@ -114,23 +152,26 @@ export default class MenuScreen {
   }
 
   resize(width, height) {
-    const { buttonLeft, buttonWidth, buttonHeight, ...bounds } = this.art.resize(width, height);
+    const { buttonLeft, backLeft, buttonWidth, buttonHeight, ...bounds } = this.art.resize(width, height);
     for (const [property, value] of Object.entries(bounds)) this.panel.style[property] = value + "px";
-    for (const [index, button] of this.buttons.entries()) {
-      button.style.setProperty("--menu-y", this.art.rowPosition(index) * 100 + "%");
-      button.style.left = buttonLeft + "px";
+    for (const [index, button] of [...this.buttons, this.back].entries()) {
+      const isBack = button === this.back;
+      button.style.setProperty("--menu-y", (isBack ? this.art.backPosition : this.art.rowPosition(index)) * 100 + "%");
+      button.style.left = (isBack ? backLeft : buttonLeft) + "px";
       button.style.width = buttonWidth + "px";
       button.style.height = buttonHeight + "px";
     }
     if (!this.panel.hidden) this.art.draw(this.selected);
   }
 
-  setOpen(open) {
+  /** animate : à la fermeture, joue la sortie du titre et des boutons. */
+  setOpen(open, { animate = false } = {}) {
     this.panel.hidden = !open;
-    this.art.visible.value = Number(open);
+    if (open) this.art.enter();
+    else this.art.leave(animate);
     if (open) {
-      this.art.entrance.value = 1 - this.art.motion.value;
       this.message.textContent = "";
+      this.setPage("menu");
       this.selected = 0;
       this.art.draw(0);
     } else if (this.dialog.open) {
