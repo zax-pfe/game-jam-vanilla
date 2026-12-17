@@ -5,11 +5,15 @@
 // Les scènes les récupèrent dans load(items) avec items.get(name).
 export default [
   // Modèles
-  // Poses +1 à +9 pour les obstacles et clips sur place pour l'intro.
+  // Poses +1 à +9 et séquence d'intro avec la bouteille animée.
   { name: "santa", path: "models/Santa/Santa Animated.glb" },
-  { name: "santaIntro", path: "models/Santa/Santa Intro.glb" },
+  { name: "outroEnvironment", path: "models/outro/Santa_Outro_Environment_Web_Balanced.glb" },
   { name: "chimneyDecor", path: "models/chimney/decor.glb", optional: true },
   { name: "bottle", path: "models/Collectibles/bottle.glb", optional: true },
+
+  // Objets à ramasser (World/Collectible/)
+  { name: "cookie", path: "models/Collectibles/cookie.glb" },
+  { name: "shot", path: "models/Collectibles/shot.glb" },
 
   // Textures
   { name: "brickColor", type: "texture", path: "textures/chimney/brick-base-color-dark.webp", optional: true },

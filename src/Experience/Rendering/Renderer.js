@@ -23,10 +23,11 @@ import {
 } from "three/tsl";
 import { gaussianBlur } from "three/addons/tsl/display/GaussianBlurNode.js";
 
-const DEFAULT_BLOOM = { enabled: true, strength: 0.65, radius: 0, threshold: 0.25, resolution: 0.25 };
+const DEFAULT_BLOOM = { enabled: true, strength: 0.2, radius: 0, threshold: 0.25, resolution: 0.25 };
 const INTRO_BLOOM = { ...DEFAULT_BLOOM, strength: 0.2, threshold: 0.35, resolution: 0.5 };
 const DEFAULT_RENDER = { bloom: DEFAULT_BLOOM, pixelSize: 1.8 };
 const INTRO_RENDER = { bloom: INTRO_BLOOM, pixelSize: 1.6 };
+const OUTRO_RENDER = { bloom: { ...INTRO_BLOOM, strength: 0.22, threshold: 0.7 }, pixelSize: 1.6 };
 const ZOOM_BLUR_SAMPLES = 10; // échantillons le long du rayon : plus = plus lisse, plus coûteux
 
 export default class Renderer {
@@ -36,15 +37,17 @@ export default class Renderer {
     this.instance.toneMappingExposure = 1.51;
 
     this.bloomSettings = { ...DEFAULT_BLOOM };
+    this.visualPreferences = { bloom: true, speedEffects: true };
     this.bloomStrength = uniform(0);
     this.bloomRadius = uniform(1);
     this.bloomThreshold = uniform(0);
     this.bufferSize = new Vector2();
-    this.scenePresets = new Map([["intro", INTRO_RENDER]]);
+    this.scenePresets = new Map([["intro", INTRO_RENDER], ["outro", OUTRO_RENDER]]);
     this.uniforms = {
       pixelSize: uniform(DEFAULT_RENDER.pixelSize), // taille d'un pixel en pixels écran (1 = pas d'effet)
       speedEffects: uniform(0),
     };
+    this.pixelation = uniform(1);
     // Zoom blur : flou radial depuis `center`, nul au centre et croissant vers les bords.
     this.zoomBlur = {
       enabled: uniform(1), // 1 : actif, 0 : coupé (interrupteur du debug)
@@ -68,13 +71,13 @@ export default class Renderer {
   }
 
   /** Post-process TSL : la scène est rendue dans une texture, puis pixelisée. */
-  setPostProcessing(camera) {
+  setPostProcessing(camera, menuArt) {
     // Pas de scène au départ : SceneManager la fournit via setScene().
     this.scenePass = pass(null, camera);
     const sceneColor = this.scenePass.getTextureNode();
 
     // Pixelisation : chaque cellule prend la couleur de son centre.
-    const cellSize = this.uniforms.pixelSize.max(1);
+    const cellSize = mix(1, this.uniforms.pixelSize.max(1), this.pixelation);
     const cellUv = floor(screenUV.mul(screenSize).div(cellSize))
       .add(0.5)
       .mul(cellSize)
@@ -83,7 +86,10 @@ export default class Renderer {
     const pixelated = this.createZoomBlur(sceneColor)(cellUv);
     // Les speed lines passent par-dessus tout (bloom compris), pixelisées comme la scène.
     const addSpeedLines = this.createSpeedLines();
-    this.pipeline = new RenderPipeline(this.instance, addSpeedLines(pixelated, cellUv));
+    this.pipeline = new RenderPipeline(
+      this.instance,
+      addSpeedLines(menuArt.composite(pixelated, cellUv), cellUv),
+    );
     // Extraction et flou séparable à basse résolution, directement dans l'espace HDR.
     const highlights = Fn(() => {
       const source = sceneColor.toVar();
@@ -101,7 +107,7 @@ export default class Renderer {
     })();
     this.bloomPipeline = new RenderPipeline(
       this.instance,
-      addSpeedLines(withBloom, cellUv),
+      addSpeedLines(menuArt.composite(withBloom, cellUv), cellUv),
     );
   }
 
@@ -251,13 +257,19 @@ export default class Renderer {
       this.drawWarmup(warmup.scene, warmup.camera).then(warmup.resolve, warmup.reject);
       return;
     }
-    if (this.pipeline) this.drawPipeline(speedEffect);
+    const sharpLeaderboard = scene.userData.sharpLeaderboard;
+    this.pixelation.value = Number(!sharpLeaderboard);
+    if (this.pipeline) this.drawPipeline(speedEffect, this.bloomSettings, sharpLeaderboard);
     else this.instance.render(scene, camera);
   }
 
-  drawPipeline(speedEffect, bloomSettings = this.bloomSettings) {
-    this.uniforms.speedEffects.value = speedEffect;
-    const bloomActive = bloomSettings.enabled && bloomSettings.strength > 0;
+  setVisualPreferences({ bloom, speedEffects }) {
+    this.visualPreferences = { bloom, speedEffects };
+  }
+
+  drawPipeline(speedEffect, bloomSettings = this.bloomSettings, sharpLeaderboard = false) {
+    this.uniforms.speedEffects.value = this.visualPreferences.speedEffects ? speedEffect : 0;
+    const bloomActive = !sharpLeaderboard && this.visualPreferences.bloom && bloomSettings.enabled && bloomSettings.strength > 0;
     // Les deux passes de flou réutilisent l'extraction de ce cadre.
     if (bloomActive && this.bloomHighlights) this.bloomHighlights.textureNeedsUpdate = true;
     const pipeline = bloomActive ? this.bloomPipeline : this.pipeline;

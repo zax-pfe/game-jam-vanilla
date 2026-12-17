@@ -1,1 +1,169 @@
-// Lecture des sons et réglage du volume.
+import { Howl, Howler } from "howler";
+import soundLibrary from "./soundLibrary.js";
+
+/**
+ * Tous les sons du jeu, avec Howler. Les sons sont déclarés dans soundLibrary.js.
+ *
+ * Ce que le reste du jeu appelle (experience.sound) :
+ *   play("wallSuccess")  joue une variante au hasard de cette clé
+ *   collect("cookie")    bonus ramassé : bruitage un demi-ton plus aigu à chaque fois, parfois une réplique
+ *   resetSeries()        piège touché : la série de notes repart du bas
+ *   stop("wind")         arrête un son en fondu
+ *
+ * Les sons liés aux scènes (menu, départ, vent) sont gérés ici, dans onSceneChange().
+ * Si le navigateur bloque encore le son (pas encore de clic ni de touche),
+ * Howler attend tout seul et joue le son dès que c'est débloqué.
+ */
+export default class SoundManager {
+  constructor(debug) {
+    this.debug = debug;
+    this.sounds = {};
+    this.lastIndex = {};
+    this.series = {};
+    this.currentVoices = {}; // une voix à la fois par groupe (le jeu, chaque objet)
+    this.loopSound = null;
+    this.loopTimer = null;
+
+    for (const name in soundLibrary) {
+      const { folder, files, ...options } = soundLibrary[name];
+      this.sounds[name] = files.map((file) => {
+        const sound = new Howl({ ...options, src: [folder + file + ".mp3"] });
+        sound.baseVolume = options.volume ?? 1;
+        return sound;
+      });
+    }
+
+    this.setMuted(localStorage.getItem("muted") === "true");
+  }
+
+  onSceneChange(scene) {
+    this.stopLoop();
+    this.stop("wind");
+
+    if (scene === "intro") {
+      this.loop("waitingGame", 8);
+    }
+    if (scene === "game") {
+      this.resetSeries();
+      this.fadeIn("wind", 1500);
+      this.play("jumpSfx");
+      setTimeout(() => this.play("jump"), 100);
+      setTimeout(() => this.play("startGame"), 800);
+    }
+  }
+
+  /** group : une nouvelle voix coupe seulement la voix du même groupe. */
+  play(name, { rate = 1, group = "game" } = {}) {
+    const sounds = this.sounds[name];
+    if (!sounds) return null;
+
+    let index = Math.floor(Math.random() * sounds.length);
+    if (index === this.lastIndex[name]) index = (index + 1) % sounds.length;
+    this.lastIndex[name] = index;
+    const sound = sounds[index];
+
+    if (soundLibrary[name].type === "voice") {
+      this.fadeOut(this.currentVoices[group], 120);
+      this.currentVoices[group] = sound;
+    }
+
+    const id = sound.play();
+    sound.rate(rate, id);
+    return sound;
+  }
+
+  scoreTick(step) {
+    this.play("uiScore", { rate: 1 + step * 0.012 });
+  }
+
+  setWindSpeed(speed) {
+    const wind = this.sounds.wind[0];
+    wind.rate(0.8 + speed * 0.5);
+    wind.volume(0.3 + speed * 0.4);
+  }
+
+  fadeOut(sound, duration = 400) {
+    if (!sound) return;
+    if (!sound.playing()) return sound.stop();
+    sound.fade(sound.volume(), 0, duration);
+    sound.once("fade", () => {
+      sound.stop();
+      sound.volume(sound.baseVolume);
+    });
+  }
+
+  fadeIn(name, duration = 400) {
+    const sound = this.play(name);
+    if (!sound) return;
+    sound.volume(0);
+    sound.fade(0, sound.baseVolume, duration);
+  }
+
+  stop(name) {
+    for (const sound of this.sounds[name] ?? []) this.fadeOut(sound);
+  }
+
+  loop(name, delay = 3) {
+    this.stopLoop();
+    this.loopSound = this.play(name);
+    this.loopSound?.once("end", () => {
+      this.loopTimer = setTimeout(() => this.loop(name, delay), delay * 1000);
+    });
+  }
+
+  stopLoop() {
+    clearTimeout(this.loopTimer);
+    if (!this.loopSound) return;
+    this.loopSound.off("end");
+    this.fadeOut(this.loopSound);
+    this.loopSound = null;
+  }
+
+  collect(type, voiceChance = 0.2) {
+    const note = this.series[type] ?? 0;
+    this.play(`${type}Sfx`, { rate: 2 ** (note / 12) });
+    // Chaque objet a son groupe : un shot ne coupe pas la réplique d'un cookie (et inversement).
+    if (Math.random() < voiceChance) setTimeout(() => this.play(type, { group: type }), 200);
+    this.series[type] = (note + 1) % 7;
+  }
+
+  resetSeries() {
+    this.series = {};
+  }
+
+  setMuted(muted) {
+    this.muted = muted;
+    Howler.mute(muted);
+    localStorage.setItem("muted", String(muted));
+  }
+
+  toggleMute() {
+    this.setMuted(!this.muted);
+  }
+
+  setDebug() {
+    if (!this.debug.active) return;
+    const folder = this.debug.addFolder("Sound");
+    const add = (label, run) => folder.add({ run }, "run").name(label);
+
+    add("Couper / remettre le son", () => this.toggleMute());
+    add("Mur réussi", () => this.play("wallSuccess"));
+    add("Mur percuté", () => this.play("wallHit"));
+    add("Coincé", () => this.play("wallStuck"));
+    for (const type of ["cookie", "shot", "letter"]) {
+      add(`Ramasser : ${type}`, () => this.collect(type, 1)); // la voix à chaque appui
+    }
+    add("Toucher un piège (reset)", () => this.resetSeries());
+    add("Perdu", () => this.play("lose"));
+    add("Gagné", () => this.play("win"));
+
+    add("Score qui défile", () => {
+      let step = 0;
+      const timer = setInterval(() => {
+        step++;
+        this.scoreTick(step);
+        if (step >= 24) clearInterval(timer);
+      }, 70);
+    });
+  }
+}

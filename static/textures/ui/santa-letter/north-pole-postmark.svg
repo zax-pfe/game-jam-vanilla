@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 160" fill="none">
+  <g stroke="#8f2936" stroke-width="2.5" opacity=".88">
+    <path d="M6 57c25-20 47 20 72 0s47 20 72 0 47 20 72 0M6 70c25-20 47 20 72 0s47 20 72 0 47 20 72 0M6 83c25-20 47 20 72 0s47 20 72 0 47 20 72 0"/>
+    <circle cx="147" cy="79" r="64" fill="#f5dfa0" fill-opacity=".6"/>
+    <circle cx="147" cy="79" r="57"/>
+    <path d="M106 68h82M106 96h82"/>
+  </g>
+  <g fill="#8f2936" font-family="Arial,sans-serif" font-weight="bold" text-anchor="middle">
+    <text x="147" y="57" font-size="17">PÔLE NORD</text>
+    <text x="147" y="86" font-size="15">APRÈS-CUITE</text>
+    <text x="147" y="117" font-size="13" letter-spacing="2">EXPRESS</text>
+  </g>
+  <g transform="translate(247 13) rotate(7 48 60)">
+    <path d="M0 0H96V124H0Z" fill="#ffe8ae" stroke="#8f2936" stroke-width="5" stroke-dasharray="5 4"/>
+    <path d="M8 8H88V116H8Z" stroke="#8f2936"/>
+    <g stroke="#28563c" stroke-width="3" stroke-linecap="square">
+      <path d="M48 30v49M27 42l42 25M27 67l42-25M48 30l-7 8m7-8 7 8M48 79l-7-8m7 8 7-8M27 42l11-2m-11 2 3 10M69 67l-11 2m11-2-3-10M27 67l3-10m-3 10 11 2M69 42l-11-2m11 2-3 10"/>
+    </g>
+    <text x="48" y="102" fill="#8f2936" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="bold">HO ! HO !</text>
+  </g>
+</svg>

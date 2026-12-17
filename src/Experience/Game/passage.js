@@ -1,10 +1,10 @@
 import clearance from "./pose-clearance.json" with { type: "json" };
 
 const GRADES = [
-  ["Excellent", 6, 0.04],
-  ["Perfect", 12, 0.08],
-  ["Good", 20, 0.13],
-  ["OK", 30, 0.18],
+  ["Perfect", 9, 0.06],
+  ["Excellent", 17, 0.11],
+  ["Good", 27, 0.17],
+  ["OK", 38, 0.23],
 ];
 const NUMBER_TOLERANCE = 1e-9;
 
@@ -26,11 +26,29 @@ export function angleToTarget(angle, target) {
   return Math.atan2(Math.sin(difference), Math.cos(difference));
 }
 
+export function fitsOpeningThroughTurn(angle, scale, obstacle) {
+  const turn = angleToTarget(angle, obstacle.angle);
+  const angleStep = clearance.angleStepDegrees * Math.PI / 180;
+  const steps = Math.max(1, Math.ceil(Math.abs(turn) / angleStep));
+  for (let step = 0; step <= steps; step++) {
+    if (!fitsOpening(angle + turn * step / steps, scale, obstacle)) return false;
+  }
+  return true;
+}
+
+export function allowsPassageAssist(grade) {
+  return grade === "Good" || grade === "Excellent" || grade === "Perfect";
+}
+
 export function measurePassage(angle, scale, obstacle) {
   const angleError = Math.abs(angleToTarget(angle, obstacle.angle)) * 180 / Math.PI;
   const scaleError = Math.abs(scale / obstacle.scale - 1);
-  if (!fitsOpening(angle, scale, obstacle)) return { grade: "Not passed", angleError, scaleError };
-  if (isUndersized(scale, obstacle)) return { grade: "Cheater", angleError, scaleError };
+  if (isUndersized(scale, obstacle)) {
+    if (fitsOpening(angle, scale, obstacle)) {
+      return { grade: "Good", angleError, scaleError, requiresClearance: true };
+    }
+    return { grade: "Not passed", angleError, scaleError };
+  }
   for (const [label, angleLimit, scaleLimit] of GRADES) {
     if (angleError <= angleLimit + NUMBER_TOLERANCE && scaleError <= scaleLimit + NUMBER_TOLERANCE) {
       return { grade: label, angleError, scaleError };
