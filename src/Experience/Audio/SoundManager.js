@@ -71,8 +71,33 @@ export default class SoundManager {
 
     const id = sound.play();
     sound.rate(rate, id);
+    if (soundLibrary[name].type === "voice") this.duck(sound);
     if (volume !== 1) sound.volume(Math.min(1, sound.baseVolume * volume), id);
     return sound;
+  }
+
+  /**
+   * Quand le Père Noël parle, la musique et le vent baissent (à 45 %) le temps de la réplique,
+   * puis remontent : sa voix ressort au lieu de se mélanger au reste.
+   */
+  duck(voice) {
+    const background = ["gameMusic", "wind"].flatMap((name) => this.sounds[name] ?? []);
+    for (const sound of background) {
+      if (!sound.playing() || sound.stopping) continue;
+      sound.fade(sound.volume(), sound.baseVolume * 0.45, 150);
+    }
+    clearTimeout(this.duckTimer);
+    const restore = () => {
+      clearTimeout(this.duckTimer);
+      this.duckTimer = setTimeout(() => {
+        if (Object.values(this.currentVoices).some((current) => current?.playing())) return restore();
+        for (const sound of background) {
+          if (sound.playing() && !sound.stopping) sound.fade(sound.volume(), sound.baseVolume, 400);
+        }
+      }, 150);
+    };
+    voice.once("end", restore);
+    voice.once("stop", restore);
   }
 
   isPlaying(name) {
@@ -96,10 +121,12 @@ export default class SoundManager {
   fadeOut(sound, duration = 400) {
     if (!sound) return;
     if (!sound.playing()) return sound.stop();
+    sound.stopping = true; // en train de s'éteindre : la musique ne remonte plus après une réplique (duck)
     sound.fade(sound.volume(), 0, duration);
     sound.once("fade", () => {
       sound.stop();
       sound.volume(sound.baseVolume);
+      sound.stopping = false;
     });
   }
 

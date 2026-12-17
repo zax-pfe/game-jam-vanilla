@@ -1,6 +1,6 @@
 const MIX = {
   sfx: 0.7,
-  voice: 0.55,
+  voice: 0.9, // les voix doivent ressortir au-dessus des bruitages et de la musique
   transition: 0.6,
   music: 0.9,
 };
