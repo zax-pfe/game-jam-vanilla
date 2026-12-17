@@ -11,6 +11,7 @@ import { disposeAssets } from "../Assets/disposeAssets.js";
 export default class BaseScene {
   constructor(name) {
     this.name = name;
+    this.cameraFov = 60;
     this.instance = new Scene();
     this.instance.name = name;
     this.debugFolders = [];

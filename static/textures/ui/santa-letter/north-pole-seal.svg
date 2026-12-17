@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <g stroke="#8f2936" stroke-width="2.5">
+    <circle cx="60" cy="60" r="54"/>
+    <circle cx="60" cy="60" r="47"/>
+    <path d="M29 53h62M29 78h62"/>
+  </g>
+  <g fill="#8f2936" font-family="Arial,sans-serif" font-weight="bold" text-anchor="middle">
+    <text x="60" y="42" font-size="13">PÔLE NORD</text>
+    <text x="60" y="71" font-size="19">VALIDÉ</text>
+    <text x="60" y="96" font-size="11" letter-spacing="1">OU PRESQUE</text>
+  </g>
+</svg>

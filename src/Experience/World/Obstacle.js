@@ -16,12 +16,14 @@ import {
 import EventEmitter from "../Utils/EventEmitter.js";
 import poses from "../Game/obstacle-poses.json";
 import clearance from "../Game/pose-clearance.json";
-import { fitsOpening, measurePassage } from "../Game/passage.js";
+import { allowsPassageAssist, angleToTarget, fitsOpening, fitsOpeningThroughTurn, measurePassage } from "../Game/passage.js";
 import applyChimneyBrickTextures from "./Materials/ChimneyBrickMaterial.js";
 
 const REVEAL_DELAY = 1;
 const REVEAL_LENGTH = 3;
 const HALF_THICKNESS = OBSTACLE_THICKNESS / 2;
+const ASSIST_APPROACH_DISTANCE = 1.35;
+const ASSIST_RELEASE_DISTANCE = 0.65;
 
 /** Profondeur à laquelle un mur commence à apparaître. */
 function getRevealZ(cameraZ, fallSpeed) {
@@ -202,6 +204,7 @@ export default class Obstacles extends EventEmitter {
     const cameraZ = this.camera.position.z;
     this.revealZ.value = getRevealZ(cameraZ, this.chimney.fallSpeed);
     let active;
+    let assistedRoll;
     for (const wall of walls) {
       const z = wall.startZ + scroll;
       if (z > recycleZ) {
@@ -217,6 +220,7 @@ export default class Obstacles extends EventEmitter {
       } else {
         const result = this.gradeCrossing(wall, wall.startZ + previousScroll, z, roll);
         if (result) this.emit("passage", result);
+        if (this.posing) assistedRoll ??= this.getPassageRoll(wall, z - playerZ, roll);
       }
       wall.mesh.position.z = wall.startZ + scroll;
       const reveal = MathUtils.smoothstep(
@@ -245,6 +249,25 @@ export default class Obstacles extends EventEmitter {
         this.rotationTarget = null;
       }
     }
+    return assistedRoll;
+  }
+
+  getPassageRoll(wall, distance, roll) {
+    const scale = this.santa.root.scale.x;
+    const contact = wall.depth.minZ * scale - HALF_THICKNESS;
+    const clear = wall.depth.maxZ * scale + HALF_THICKNESS;
+    const start = contact - ASSIST_APPROACH_DISTANCE;
+    const end = clear + ASSIST_RELEASE_DISTANCE;
+    if (distance <= start || distance >= end) return;
+
+    // On accompagne l'entrée, puis on garde l'alignement obtenu jusqu'à la sortie du mur.
+    const result = wall.passage.result ?? measurePassage(roll, scale, wall);
+    if (!allowsPassageAssist(result.grade)) return;
+    if (result.requiresClearance && (wall.passage.clipped || !fitsOpeningThroughTurn(roll, scale, wall))) return;
+
+    const approach = MathUtils.smoothstep(distance, start, contact);
+    const release = 1 - MathUtils.smoothstep(distance, clear, end);
+    return roll + angleToTarget(roll, wall.angle) * approach * release;
   }
 
   /** Opacité du fondu de sortie selon la distance mur -> caméra (1 : opaque). */
@@ -259,17 +282,19 @@ export default class Obstacles extends EventEmitter {
     if (passage.scored) return;
     const { z: playerZ } = this.santa.root.position;
     const scale = this.santa.root.scale.x;
-    // On vérifie le passage tant que le mur et la pose se chevauchent sur Z.
+    // Un Père Noël trop petit doit traverser sans toucher le mur pour obtenir Good.
     const front = playerZ + depth.minZ * scale;
     const back = playerZ + depth.maxZ * scale;
-    if (z + HALF_THICKNESS >= front && previousZ - HALF_THICKNESS <= back && !passage.blocked) {
-      passage.blocked = !fitsOpening(roll, scale, wall);
+    if (z + HALF_THICKNESS >= front && previousZ - HALF_THICKNESS <= back && !passage.clipped) {
+      passage.clipped = !fitsOpening(roll, scale, wall);
     }
     if (previousZ < playerZ && z >= playerZ) passage.result = measurePassage(roll, scale, wall);
-    if (passage.result && (passage.blocked || z - HALF_THICKNESS > back)) {
-      passage.scored = true;
-      return passage.blocked ? { ...passage.result, grade: "Not passed" } : passage.result;
-    }
+    if (!passage.result) return;
+
+    const clippedUndersized = passage.result.requiresClearance && passage.clipped;
+    if (!clippedUndersized && passage.result.grade !== "Not passed" && z - HALF_THICKNESS <= back) return;
+    passage.scored = true;
+    return clippedUndersized ? { ...passage.result, grade: "Not passed" } : passage.result;
   }
 }
 

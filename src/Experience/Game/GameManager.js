@@ -1,16 +1,9 @@
 import EventEmitter from "../Utils/EventEmitter.js";
 import { GAME_SETTINGS } from "./config.js";
+import { readHighScores, recordScore } from "./HighScores.js";
+import { getScoreRank } from "./ranks.js";
 
-const RANKS = [
-  [3800, "A", "God of Christmas"],
-  [2600, "B", "Certified Bad Santa"],
-  [1700, "C", "Bac +5 en ramonage"],
-  [950, "D", "Alcoolique fonctionnel"],
-  [400, "E", "Honte du pôle Nord"],
-  [0, "F", "Erreur de recrutement"],
-];
 const COMBO_GRADES = ["Excellent", "Perfect"];
-const RECORD_KEY = "hoho-best-score";
 const CLOCK_EPSILON = 1e-9;
 const DEFAULT_SETTINGS = JSON.stringify(GAME_SETTINGS);
 
@@ -31,6 +24,11 @@ export default class GameManager extends EventEmitter {
   elapsed = 0;
   lives = GAME_SETTINGS.maxLives;
   score = 0;
+  baseScore = 0;
+  comboBonus = 0;
+  collectibleScore = 0;
+  passages = 0;
+  passed = 0;
   combo = 0;
   multiplier = 1;
   bestCombo = 0;
@@ -76,6 +74,7 @@ export default class GameManager extends EventEmitter {
     this.elapsed += activeTime;
     this.score += activeTime * GAME_SETTINGS.pointsPerSecond;
     if (this.remaining < CLOCK_EPSILON) this.elapsed = GAME_SETTINGS.startTime + this.bonusTime;
+
     return activeTime;
   }
 
@@ -98,10 +97,17 @@ export default class GameManager extends EventEmitter {
     if (this.status !== "playing") return;
     this.setCombo(COMBO_GRADES.includes(grade) ? this.combo + 1 : 0, grade);
 
-    const points = Math.round(GAME_SETTINGS.points[grade] * this.multiplier);
+    const basePoints = GAME_SETTINGS.points[grade];
+    const points = Math.round(basePoints * this.multiplier);
     this.score += points;
+    this.baseScore += basePoints;
+    this.comboBonus += points - basePoints;
+    this.passages++;
     if (grade === "Not passed") this.hit();
-    else this.rewardStreak(grade, angleError, scaleError);
+    else {
+      this.passed++;
+      this.rewardStreak(angleError, scaleError);
+    }
     this.emit("passage", {
       grade,
       points,
@@ -114,7 +120,9 @@ export default class GameManager extends EventEmitter {
   collect(Item) {
     if (this.status !== "playing") return;
     const points = GAME_SETTINGS.collectibles[Item.type] ?? 0;
+    const previousScore = this.score;
     this.score = Math.max(0, this.score + points);
+    this.collectibleScore += this.score - previousScore;
     const before = this.lives;
     if (Item.lives)
       this.lives = Math.min(this.maxLives, this.lives + Item.lives);
@@ -125,6 +133,7 @@ export default class GameManager extends EventEmitter {
       lives: this.lives - before,
       time: Item.time ?? 0,
     });
+
   }
 
   setCombo(count, grade) {
@@ -146,16 +155,13 @@ export default class GameManager extends EventEmitter {
     this.emit("damage", { lives: this.lives });
   }
 
-  rewardStreak(grade, angleError, scaleError) {
+  rewardStreak(angleError, scaleError) {
     this.streak++;
     if (this.streak >= 10) this.achievements.add("Santa sobre");
-    if (this.lives === 1 && ++this.lastLifeStreak >= 5)
-      this.achievements.add("Miracle de Noël");
-    if (grade !== "Cheater") {
-      if (angleError <= 1 + 1e-9)
-        this.achievements.add("Alcoolémie artistique");
-      if (scaleError <= 0.01 + 1e-9) this.achievements.add("Santa sur mesure");
-    }
+    if (this.lives === 1 && ++this.lastLifeStreak >= 5) this.achievements.add("Miracle de Noël");
+    if (angleError <= 1 + 1e-9) this.achievements.add("Alcoolémie artistique");
+    if (scaleError <= 0.01 + 1e-9) this.achievements.add("Santa sur mesure");
+
   }
 
   warn() {
@@ -186,30 +192,19 @@ export default class GameManager extends EventEmitter {
     if (this.status === "finished") return;
     this.status = "finished";
     this.score = Math.floor(this.score + CLOCK_EPSILON); // les points de survie tombent rarement juste
-    const cheated =
-      this.cheated || JSON.stringify(GAME_SETTINGS) !== DEFAULT_SETTINGS;
-    let best = 0;
-    let newRecord = false;
-    try {
-      best = Number(globalThis.localStorage?.getItem(RECORD_KEY)) || 0;
-      newRecord = !cheated && this.score > best;
-      if (newRecord)
-        globalThis.localStorage?.setItem(RECORD_KEY, String(this.score));
-    } catch {
-      // Le bilan reste disponible quand le stockage est désactivé.
-    }
-    const [, rank, rankTitle] = RANKS.find(
-      ([minimum]) => this.score >= minimum,
-    );
+    const cheated = this.cheated || JSON.stringify(GAME_SETTINGS) !== DEFAULT_SETTINGS;
+    const { best, newRecord } = cheated
+      ? { best: readHighScores()[0] ?? 0, newRecord: false }
+      : recordScore(this.score);
+    const { rank, rankTitle } = getScoreRank(this.score);
     this.result = {
-      reason,
-      rank,
-      rankTitle,
-      newRecord,
-      best: cheated ? best : Math.max(best, this.score),
-      score: this.score,
-      bestCombo: this.bestCombo,
-      achievements: [...this.achievements],
+      reason, rank, rankTitle, newRecord, best, cheated,
+      score: this.score, baseScore: this.baseScore, comboBonus: this.comboBonus,
+      collectibleScore: this.collectibleScore,
+      survivalScore: this.score - this.baseScore - this.comboBonus - this.collectibleScore,
+      passages: this.passages, passed: this.passed,
+      bestCombo: this.bestCombo, achievements: [...this.achievements],
+
     };
     this.emit("finish", this.result);
   }
@@ -222,15 +217,20 @@ export default class GameManager extends EventEmitter {
 
   setDebug(folder) {
     const settings = GAME_SETTINGS;
-    const markCheated = () => {
-      this.cheated = true;
+    const markCheated = () => { this.cheated = true; };
+    const game = this;
+    const livesControl = {
+      get value() { return game.lives; },
+      set value(lives) {
+        // L'Inspector réécrit aussi la valeur quand le jeu retire une vie.
+        if (lives === game.lives || game.status === "finished") return;
+        game.lives = lives;
+        markCheated();
+      },
     };
     folder.add(settings, "invincible").name("Invincible");
-    folder
-      .add(this, "lives", 1, settings.maxLives, 1)
-      .name("Lives")
-      .listen()
-      .onChange(markCheated);
+    folder.add(livesControl, "value", 0, settings.maxLives, 1).name("Lives").listen();
+
     folder.add(this, "startTime", 10, 600, 5).name("Start time (s)");
 
     const speed = folder.addFolder("Speed").close();
@@ -266,12 +266,8 @@ export default class GameManager extends EventEmitter {
       combo.add(step, "multiplier", 1, 10, 1).name(`From ${step.from} ×`);
 
     const simulation = folder.addFolder("Simulate").close();
-    const grades = {
-      Good: "Good",
-      Excellent: "Excellent",
-      "Holy Shit": "Perfect",
-      Hit: "Not passed",
-    };
+    const grades = { "Ça passe": "Good", Excellent: "Excellent", "Holy Shit": "Perfect", Hit: "Not passed" };
+
     for (const [name, grade] of Object.entries(grades)) {
       simulation
         .add({ trigger: () => this.simulate(grade) }, "trigger")

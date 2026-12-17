@@ -1,3 +1,4 @@
+import { UI_COLORS } from "../colors.js";
 import { glyphPath } from "./glyphs.js";
 import { HudShape, paint, paintSilhouette, PALETTES, SLANT } from "./hudStyle.js";
 
@@ -28,7 +29,7 @@ const clamp = (value, limit) => Math.max(-limit, Math.min(limit, value));
 /** Arrêts d’un dégradé en bandes nettes, d’après une liste de [fin, couleur]. */
 const bands = (list) => list.flatMap(([end, color], index) => [[index ? list[index - 1][0] : 0, color], [end, color]]);
 
-const WHISKY = bands([[0.45, "#f99d20"], [0.76, "#de740f"], [1, "#a8480a"]]);
+const WHISKY = bands([[0.45, "#ffc632"], [0.76, "#f29410"], [1, "#bb5905"]]);
 const CORK_COLORS = bands([[0.4, "#ecb87c"], [0.66, "#c58449"], [1, "#8a4f2c"]]);
 
 function labelLetters() {
@@ -65,20 +66,20 @@ export default class LifeBottle extends HudShape {
     };
     const createBack = (palette) => createLayer((context, add) => {
       paintSilhouette(context, silhouette, palette, options);
-      add(BODY, { fill: "#4a2470" });
-      add(`M0 0H${LIQUID_START}V${HEIGHT}H0Z`, { fill: "#b79ad0", clip: body });
+      add(BODY, { fill: "#56301b" });
+      add(`M0 0H${LIQUID_START}V${HEIGHT}H0Z`, { fill: "#bc8042", clip: body });
     });
-    this.backLayers = { magenta: createBack("magenta"), danger: createBack("danger") };
+    this.backLayers = { gold: createBack("gold"), danger: createBack("danger") };
 
     const { x, y, width, height } = LABEL;
-    const { shadow, top } = PALETTES.magenta;
+    const { shadow, top, bottom } = PALETTES.gold;
     const label = `M${x} ${y}h${width}v${height}h${-width}Z`;
     this.frontLayer = createLayer((context, add) => {
       add("M4 4H76L80 7H4Z", { fill: "#fff", alpha: 0.5, clip: body });
       add(BODY, { fill: top, stroke: 3, clip: body });
       add(label, { fill: shadow, outline: 0.9 });
-      add(label, { fill: "#fff3d6" });
-      add(`M${x} ${y + 1.6}h${width}v1.2h${-width}ZM${x} ${y + height - 2.8}h${width}v1.2h${-width}Z`, { fill: "#e8821a" });
+      add(label, { fill: UI_COLORS.cream });
+      add(`M${x} ${y + 1.6}h${width}v1.2h${-width}ZM${x} ${y + height - 2.8}h${width}v1.2h${-width}Z`, { fill: bottom });
       add(labelLetters(), { fill: shadow });
       add(CORK, { fill: CORK_COLORS });
       add(COLLAR, { fill: top });
@@ -101,7 +102,7 @@ export default class LifeBottle extends HudShape {
 
   /** Contour rouge quand une vie part, puis en clignotant sur la dernière. */
   get currentPalette() {
-    return this.flash > 0 || (this.lives === 1 && Math.sin(this.time * 7) > 0) ? "danger" : "magenta";
+    return this.flash > 0 || (this.lives === 1 && Math.sin(this.time * 7) > 0) ? "danger" : "gold";
   }
 
   update(lives, maxLives, roll, delta) {

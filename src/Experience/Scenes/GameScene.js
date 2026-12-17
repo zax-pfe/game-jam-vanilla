@@ -60,11 +60,15 @@ const END_FOG = new Color("#0a0b0d");
 const END_SHAFT_WIDTH_IN_FRAME = 0.52;
 const SHAFT_UP = new Vector3(0, 0, 1);
 const MAX_PLAY_STEP = 0.1;
+const PASSAGE_ROLL_RESPONSE = 26;
 const INITIAL_SPEED_EFFECT = 0.15;
 const FULL_SPEED_EFFECT_RATIO = 1.25;
 
 /** Scène de jeu : la cheminée qui défile et le Père Noël qui tombe. */
 export default class GameScene extends BaseScene {
+  playerRoll = 0;
+  aligningPassage = false;
+
   constructor(canvas, camera, hud) {
     super("game");
     this.canvas = canvas;
@@ -179,11 +183,12 @@ export default class GameScene extends BaseScene {
   /** roll : angle en radians. size : 0 = le plus grand, 0,5 = normal, 1 = le plus petit. */
   setPlayer(roll, size) {
     if (this.game.status !== "playing") return;
-    this.santaRoll.rotation.z = roll;
-    const scale =
-      size <= 0.5
-        ? MathUtils.lerp(PLAYER_MAX_SCALE, 1, size * 2)
-        : MathUtils.lerp(1, PLAYER_MIN_SCALE, (size - 0.5) * 2);
+    this.playerRoll = roll;
+    if (!this.aligningPassage) this.santaRoll.rotation.z = roll;
+    const scale = size <= 0.5
+      ? MathUtils.lerp(PLAYER_MAX_SCALE, 1, size * 2)
+      : MathUtils.lerp(1, PLAYER_MIN_SCALE, (size - 0.5) * 2);
+
     this.santa.root.scale.setScalar(scale);
     this.updatePassageDebug?.();
   }
@@ -206,6 +211,8 @@ export default class GameScene extends BaseScene {
 
   async prepareRender(renderer) {
     const view = this.camera.instance.clone();
+    view.fov = this.cameraFov;
+    view.updateProjectionMatrix();
     view.position.set(...this.cameraPosition);
     view.lookAt(...this.cameraTarget);
     this.environment.update(0, 0, view);
@@ -291,12 +298,25 @@ export default class GameScene extends BaseScene {
     this.chimney.update(delta);
     const distance = this.chimney.scroll.value;
     this.smoke.update(distance, this.worldElapsed);
-    this.obstacles.update(distance, delta, this.santaRoll.rotation.z);
+    const assistedRoll = this.obstacles.update(distance, delta, this.playerRoll);
+    this.updatePlayerRoll(assistedRoll, delta);
     this.moveSanta(delta, this.keyboard.getDirection());
     this.collectibles.update(delta, distance, this.chimney);
     this.updatePassageCamera();
     this.updateTunnelLighting();
     this.santa.update(delta);
+  }
+
+  updatePlayerRoll(assistedRoll, delta) {
+    if (assistedRoll === undefined && !this.aligningPassage) return;
+
+    // La note utilise toujours l'angle donné par le joueur.
+    const shownRoll = this.santaRoll.rotation.z;
+    const error = angleToTarget(shownRoll, assistedRoll ?? this.playerRoll);
+    this.aligningPassage = assistedRoll !== undefined || Math.abs(error) > 0.003;
+    this.santaRoll.rotation.z = this.aligningPassage
+      ? shownRoll + MathUtils.damp(0, error, PASSAGE_ROLL_RESPONSE, delta)
+      : this.playerRoll;
   }
 
   /** Déplace le Père Noël avec un ressort. direction : de -1 à 1 sur chaque axe. */
@@ -657,7 +677,7 @@ export default class GameScene extends BaseScene {
 
     this.updatePassageDebug = () => {
       const wall = this.obstacles.active;
-      const playerAngle = this.santaRoll.rotation.z;
+      const playerAngle = this.playerRoll;
       const relativeAngle = wall ? angleToTarget(playerAngle, wall.angle) : 0;
       const readings = [
         wall?.clip ?? "—",

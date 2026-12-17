@@ -1,5 +1,6 @@
 import "./axis/axis.js";
 import "./style.css";
+import "./Experience/UI/Screens/OutroResult.css";
 import Experience from "./Experience/Experience.js";
 
 const canvas = document.querySelector("canvas.webgl");

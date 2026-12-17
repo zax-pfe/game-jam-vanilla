@@ -1,6 +1,6 @@
 import HudText from "./HudText.js";
 
-const PALETTES = { 2: "mint", 3: "magenta", 4: "gold" };
+const PALETTES = { 2: "bronze", 3: "silver", 4: "brightGold" };
 
 /** Combo affiché à côté de « SCORE: » : « x2 », « x3 », « x4 » puis « MAX COMBO ». */
 export default class ComboLabel extends HudText {
@@ -11,7 +11,7 @@ export default class ComboLabel extends HudText {
   /** Le nouveau combo s’écrase à sa place, de plus en plus fort à chaque palier. */
   show({ multiplier, max }) {
     this.stop();
-    this.set(max ? "MAX COMBO" : "x" + multiplier, max ? "fire" : PALETTES[multiplier] ?? "gold");
+    this.set(max ? "MAX COMBO" : "x" + multiplier, max ? "brightGold" : PALETTES[multiplier] ?? "brightGold");
     const power = max ? 5 : multiplier;
     const size = 1.6 + power * 0.5;
     this.play([
