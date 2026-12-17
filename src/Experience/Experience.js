@@ -1,102 +1,128 @@
-import * as THREE from "three/webgpu";
-
+import Axis from "../axis/axis.js";
+import Resources from "./Assets/Resources.js";
+import sources from "./Assets/sources.js";
+import SoundManager from "./Audio/SoundManager.js";
+import Camera from "./Rendering/Camera.js";
+import Renderer from "./Rendering/Renderer.js";
+import SceneManager from "./Scenes/SceneManager.js";
+import UI from "./UI/UI.js";
 import Debug from "./Utils/Debug.js";
 import Sizes from "./Utils/Sizes.js";
 import Time from "./Utils/Time.js";
-import Inputs from "./Utils/Inputs.js";
-import Resources from "./Utils/Resources.js";
-import sources from "./sources.js";
 
-import Camera from "./Camera.js";
-import Renderer from "./Renderer.js";
-import World from "./World/World.js";
-import StateMachine from "./Game/StateMachine.js";
-import GameManager from "./Game/GameManager.js";
-import Controller from "./Game/Controller.js";
-import SoundManager from "./Audio/SoundManager.js";
-import UI from "./UI/UI.js";
+// Scène affichée au lancement : "intro", "game" ou "outro".
+const START_SCENE = "intro";
 
-let instance = null;
-
-/**
- * Point d'entree unique (singleton).
- * N'importe quelle classe peut recuperer l'instance avec `new Experience()`
- * et acceder a scene, camera, resources, gameManager, etc.
- */
 export default class Experience {
-  constructor(canvas) {
-    if (instance) return instance;
-    instance = this;
-
-    // Acces global pratique dans la console du navigateur
-    window.experience = this;
-
-    this.canvas = canvas;
-
-    // Utils
-    this.debug = new Debug();
-    this.sizes = new Sizes();
+  constructor(canvas, uiRoot) {
+    this.sizes = new Sizes(canvas);
     this.time = new Time();
-    this.inputs = new Inputs();
-    this.scene = new THREE.Scene();
-    this.resources = new Resources(sources);
+    this.debug = new Debug();
+    this.camera = new Camera(canvas, this.debug.active);
+    this.renderer = new Renderer(canvas);
+    this.renderer.setPostProcessing(this.camera.instance);
+    this.resources = new Resources(import.meta.env.BASE_URL);
+    this.ui = new UI(uiRoot);
+    this.scenes = new SceneManager(this);
+    this.ui.menu.onStart = () => {
+      this.sound.stopLoop(); // la voix du menu s'arrête en fondu
+      return this.scenes.startGame();
+    };
+    this.sound = new SoundManager(this.debug);
+    this.listenButtons(uiRoot);
+    this.scenes.onChange = (name) => this.sound.onSceneChange(name);
+    this.scenes.onCollect = (Item) => {
+      this.sound.collect(Item.sound, Item.voiceChance);
+      if (Item.drunk) this.sound.drunk(Item.drunk); // objet alcoolisé : le son s'étouffe (voir SoundManager)
+    };
+    // Une scène demande un son à un moment précis (ex. le saut de l'intro).
+    // ifQuiet : seulement si aucune voix ne parle déjà (le glouglou pendant le menu).
+    // fadeIn : le son monte en fondu (secondes), ex. le vent quand il entre dans la cheminée.
+    // fadeOut : le son s'éteint progressivement (secondes), ex. sa voix quand il tombe au fond.
+    // stop : arrête en fondu un son qui joue déjà (secondes), ex. le vent à la fin.
+    // rate : vitesse de lecture (1 = normal, plus haut = plus aigu), pour varier un son répété.
+    // volume : plus ou moins fort que le volume de la bibliothèque (0,5 = moitié), ex. le bip du compte à rebours.
+    this.scenes.onSound = (name, { ifQuiet = false, fadeIn = 0, fadeOut = 0, stop = 0, rate = 1, volume = 1 } = {}) => {
+      if (stop) return this.sound.stop(name, stop * 1000);
+      if (ifQuiet && this.sound.isTalking()) return;
+      if (fadeIn) return this.sound.fadeIn(name, fadeIn * 1000);
+      const sound = this.sound.play(name, { rate, volume });
+      if (fadeOut) this.sound.fadeOut(sound, fadeOut * 1000);
+    };
 
-    // Rendu
-    this.camera = new Camera();
-    this.renderer = new Renderer();
+    // Bouton Home de la borne, "Oui" dans la fenêtre d'Axis : sur l'ordi, retour au menu.
+    this.onExit = () => {
+      if (Axis._exitOverlay) Axis._exitOverlay._active = false; // bug d'Axis : sinon le prochain Échap quitte sans fenêtre
+      this.scenes.goTo("intro").catch((error) => console.error(error));
+    };
+    Axis.addEventListener("exit:completed", this.onExit);
 
-    // Logique de jeu
-    this.stateMachine = new StateMachine();
-    this.controller = new Controller();
-    this.gameManager = new GameManager();
-    this.sound = new SoundManager();
+    this.resize = this.resize.bind(this);
+    this.resetFrame = () => this.time.resetFrame();
+  }
 
-    // Contenu 3D + interface 2D
-    this.world = new World();
-    this.ui = new UI();
+  /**
+   * Le son de TOUS les boutons de l'interface (menu, fin de partie…), au même endroit :
+   * on écoute la racine de l'UI (délégation d'événements), donc un nouveau bouton a ses sons tout seul.
+   */
+  listenButtons(root) {
+    const button = (event) => event.target.closest?.("button:not(:disabled)");
+    // Survol à la souris (une seule fois en entrant sur le bouton) ou au clavier / joystick (focus).
+    root.addEventListener("pointerover", (event) => {
+      const target = button(event);
+      if (target && !target.contains(event.relatedTarget)) this.sound.play("uiHover");
+    });
+    root.addEventListener("focusin", (event) => {
+      if (button(event) && event.target.matches(":focus-visible")) this.sound.play("uiHover");
+    });
+    // En capture (true) : avant le bouton lui-même, qui peut se désactiver dès le clic (Start, Rejouer…).
+    root.addEventListener("click", (event) => {
+      if (button(event)) this.sound.play("uiClick");
+    }, true);
+  }
 
-    // Evenements globaux
-    this.sizes.on("resize", () => this.resize());
-    this.time.on("tick", () => this.update());
+  async start() {
+    // Tous les assets du jeu sont chargés une fois ici, avant la première scène.
+    await Promise.all([this.debug.start(this), this.resources.load(sources)]);
+    if (this.destroyed) return;
+    this.sound.setDebug();
+    await this.scenes.goTo(START_SCENE);
+    if (this.destroyed) return;
+    await this.renderer.start((timestamp) => this.update(timestamp));
+    if (this.destroyed) return;
 
-    // La boucle passe par le renderer WebGPU (il s'initialise tout seul avant la 1re frame)
-    this.renderer.instance.setAnimationLoop((timestamp) => this.time.tick(timestamp));
+    this.resize();
+    window.addEventListener("resize", this.resize);
+    document.addEventListener("visibilitychange", this.resetFrame);
   }
 
   resize() {
-    this.camera.resize();
-    this.renderer.resize();
+    const { width, height, pixelRatio } = this.sizes.read();
+    this.camera.resize(width, height);
+    this.renderer.resize(width, height, pixelRatio);
   }
 
-  update() {
-    this.gameManager.update();
-    this.world.update();
-    this.camera.update();
-    this.renderer.update();
+  update(timestamp) {
+    if (document.hidden) return;
+    this.time.tick(timestamp);
+    this.scenes.update(this.time.delta, this.time.realDelta);
+    const scene = this.scenes.current;
+    if (!scene) return;
+    this.camera.withShake(this.time.delta, () => {
+      this.renderer.render(scene.instance, this.camera.instance, scene.speedEffect);
+    });
   }
 
   destroy() {
-    this.renderer.instance.setAnimationLoop(null);
-    this.sizes.off("resize");
-    this.time.off("tick");
-    this.inputs.destroy();
-    this.controller.destroy();
-
-    this.scene.traverse((child) => {
-      if (!child.isMesh) return;
-      child.geometry.dispose();
-      for (const key in child.material) {
-        const value = child.material[key];
-        if (value && typeof value.dispose === "function") value.dispose();
-      }
-      child.material.dispose?.();
-    });
-
-    this.camera.controls.dispose();
-    this.renderer.instance.dispose();
-    this.ui.destroy();
+    this.destroyed = true;
+    window.removeEventListener("resize", this.resize);
+    document.removeEventListener("visibilitychange", this.resetFrame);
+    Axis.removeEventListener("exit:completed", this.onExit);
+    this.sound.stopLoop();
+    this.scenes.destroy();
     this.debug.destroy();
-
-    instance = null;
+    this.resources.destroy();
+    this.camera.destroy();
+    this.renderer.destroy();
   }
 }

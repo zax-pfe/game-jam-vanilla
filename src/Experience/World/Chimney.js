@@ -1,65 +1,107 @@
-import * as THREE from "three/webgpu";
-import { uniform, positionWorld, fract, step, mix } from "three/tsl";
-import Experience from "../Experience.js";
+import { Group, Mesh, MeshStandardNodeMaterial, PlaneGeometry } from "three/webgpu";
+import { modelWorldMatrix, positionGeometry, uniform, vec4 } from "three/tsl";
+import applyChimneyBrickTextures from "./Materials/ChimneyBrickMaterial.js";
 
-/**
- * La cheminee : un long tube aligne sur Z (on "tombe" vers -Z).
- * Des anneaux de couleur defilent vers la camera pour donner la sensation de chute.
- * Rendu en BackSide : on voit l'interieur des parois.
- */
+const WIDTH = 8;
+const HEIGHT = WIDTH * 9 / 16;
+const LENGTH = 76;
+const ENTRANCE_Z = 9;
+// Subdivisions dans la longueur : la courbure (WorldCurve) déplace les sommets, il en faut assez.
+const LENGTH_SEGMENTS = 152;
+const END_ENTRANCE_EXTENSION = 24;
+
 export default class Chimney {
-  constructor() {
-    this.experience = new Experience();
-    this.scene = this.experience.scene;
-    this.time = this.experience.time;
-    this.debug = this.experience.debug;
+  constructor(parent) {
+    this.root = new Group();
+    this.root.name = "Chimney";
+    this.root.position.z = ENTRANCE_Z - LENGTH / 2;
 
-    this.radius = 2;
-    this.length = 160;
-    this.front = 10; // le tube va de z = +front a z = front - length
+    this.width = WIDTH;
+    this.height = HEIGHT;
+    this.entranceZ = ENTRANCE_Z;
+    this.recycleZ = ENTRANCE_Z + 3;
+    this.fallSpeed = 0; // fournie à chaque image par GameManager
+    this.scroll = uniform(0);
+    this.parallax = uniform(true);
+    this.wallStains = uniform(0.29);
+    this.material = new MeshStandardNodeMaterial({ color: 0x51332e, roughness: 0.88 });
+    this.material.name = "Chimney Brick";
+    this.horizontal = new PlaneGeometry(WIDTH, LENGTH, 1, LENGTH_SEGMENTS);
+    this.vertical = new PlaneGeometry(HEIGHT, LENGTH, 1, LENGTH_SEGMENTS);
 
-    this.uniforms = {
-      colorA: uniform(new THREE.Color("#8a4b3a")),
-      colorB: uniform(new THREE.Color("#6e3a2d")),
-      ringSize: uniform(2), // longueur d'un anneau (unites)
-      offset: uniform(0), // defilement, avance avec la vitesse de chute
-    };
+    // X local suit le périmètre, Y local pointe dans le sens de la chute (-Z).
+    const floor = new Mesh(this.horizontal, this.material);
+    floor.name = "Chimney Floor";
+    floor.position.y = -HEIGHT / 2;
+    floor.rotation.x = -Math.PI / 2;
 
-    this.setGeometry();
-    this.setMaterial();
-    this.setMesh();
-    this.setDebug();
+    const ceiling = new Mesh(this.horizontal, this.material);
+    ceiling.name = "Chimney Ceiling";
+    ceiling.position.y = HEIGHT / 2;
+    ceiling.rotation.set(Math.PI / 2, 0, Math.PI);
+
+    const left = new Mesh(this.vertical, this.material);
+    left.name = "Chimney Left";
+    left.position.x = -WIDTH / 2;
+    left.rotation.set(0, Math.PI / 2, -Math.PI / 2);
+
+    const right = new Mesh(this.vertical, this.material);
+    right.name = "Chimney Right";
+    right.position.x = WIDTH / 2;
+    right.rotation.set(0, -Math.PI / 2, Math.PI / 2);
+
+    this.root.add(floor, ceiling, left, right);
+    parent.add(this.root);
   }
 
-  setGeometry() {
-    this.geometry = new THREE.CylinderGeometry(this.radius, this.radius, this.length, 48, 1, true);
-    this.geometry.rotateX(Math.PI * 0.5);
-    this.geometry.translate(0, 0, this.front - this.length / 2);
+  extendEntranceForEnding() {
+    // All four walls map their local -Y edge to the entrance (+Z).
+    for (const geometry of [this.horizontal, this.vertical]) {
+      const position = geometry.getAttribute("position");
+      for (let index = 0; index < position.count; index++) {
+        const y = position.getY(index);
+        if (y === -LENGTH / 2) position.setY(index, y - END_ENTRANCE_EXTENSION);
+      }
+      position.needsUpdate = true;
+      geometry.computeBoundingBox();
+      geometry.computeBoundingSphere();
+    }
   }
 
-  setMaterial() {
-    const { colorA, colorB, ringSize, offset } = this.uniforms;
-
-    this.material = new THREE.MeshStandardNodeMaterial({ side: THREE.BackSide, roughness: 0.9 });
-    const ring = step(0.5, fract(positionWorld.z.sub(offset).div(ringSize.mul(2))));
-    this.material.colorNode = mix(colorA, colorB, ring);
+  /** Habille les murs avec les textures de briques préchargées (`items` : Resources). */
+  applyTextures(items) {
+    this.horizontal.computeTangents();
+    this.vertical.computeTangents();
+    const options = { scroll: this.scroll, parallax: this.parallax, grey: true, stains: this.wallStains };
+    if (!applyChimneyBrickTextures(this.material, items, options)) {
+      console.warn("Textures de la cheminée indisponibles : couleur unie.");
+    }
   }
 
-  setMesh() {
-    this.mesh = new THREE.Mesh(this.geometry, this.material);
-    this.scene.add(this.mesh);
+  setVents(vents) {
+    // On découpe les briques avant la courbure, dans le même espace que les renfoncements.
+    const world = modelWorldMatrix.mul(vec4(positionGeometry, 1)).xyz;
+    for (const { opening, normal, halfHeight, halfLength, corner } of vents) {
+      const offset = world.sub(opening);
+      const depth = offset.xy.dot(normal).abs();
+      const across = offset.y.mul(normal.x).sub(offset.x.mul(normal.y)).abs();
+      const along = offset.z.abs();
+      const diagonal = across.div(halfHeight).add(along.div(halfLength));
+      const inside = depth.lessThan(0.01)
+        .and(across.lessThan(halfHeight)).and(along.lessThan(halfLength))
+        .and(diagonal.lessThan(corner));
+      this.material.maskNode = this.material.maskNode?.and(inside.not()) ?? inside.not();
+    }
   }
 
-  setDebug() {
-    if (!this.debug.active) return;
-    const folder = this.debug.addFolder("Chimney");
-    folder.addColor(this.uniforms.colorA, "value").name("color A");
-    folder.addColor(this.uniforms.colorB, "value").name("color B");
-    folder.add(this.uniforms.ringSize, "value", 0.2, 10, 0.1).name("ring size");
+  update(delta) {
+    this.scroll.value += this.fallSpeed * delta;
   }
 
-  update(speed) {
-    // Les anneaux avancent vers +Z, comme les obstacles
-    this.uniforms.offset.value = (this.uniforms.offset.value + speed * this.time.delta) % 1000;
+  destroy() {
+    this.root.removeFromParent();
+    this.horizontal.dispose();
+    this.vertical.dispose();
+    this.material.dispose();
   }
 }
