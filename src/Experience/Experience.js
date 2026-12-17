@@ -1,3 +1,4 @@
+import { Howler } from "howler";
 import Axis from "../axis/axis.js";
 import Resources from "./Assets/Resources.js";
 import sources from "./Assets/sources.js";
@@ -20,6 +21,12 @@ export default class Experience {
     this.debug = new Debug();
     this.camera = new Camera(canvas, this.debug.active);
     this.ui = new UI(uiRoot);
+    // Le titre du menu tombe : un whoosh par morceau, un peu plus aigu à chaque fois.
+    // Seulement si le son est déjà débloqué (sinon le navigateur le jouerait en retard, au premier clic).
+    const titleWhoosh = { holy: { rate: 1 }, shit: { rate: 1.1 }, punctuation: { rate: 1.25, volume: 0.6 } };
+    this.ui.menu.art.onTitleFall = (part) => {
+      if (Howler.ctx?.state === "running") this.sound.play("uiWhoosh", titleWhoosh[part]);
+    };
     this.renderer = new Renderer(canvas);
     this.renderer.setPostProcessing(this.camera.instance, this.ui.menu.art);
     this.resources = new Resources(import.meta.env.BASE_URL);
@@ -43,8 +50,9 @@ export default class Experience {
     // stop : arrête en fondu un son qui joue déjà (secondes), ex. le vent à la fin.
     // rate : vitesse de lecture (1 = normal, plus haut = plus aigu), pour varier un son répété.
     // volume : plus ou moins fort que le volume de la bibliothèque (0,5 = moitié), ex. le bip du compte à rebours.
-    this.scenes.onSound = (name, { ifQuiet = false, fadeIn = 0, fadeOut = 0, stop = 0, rate = 1, volume = 1 } = {}) => {
+    this.scenes.onSound = (name, { ifQuiet = false, fadeIn = 0, fadeOut = 0, stop = 0, rate = 1, volume = 1, repeat = 0 } = {}) => {
       if (stop) return this.sound.stop(name, stop * 1000);
+      if (repeat) return this.sound.loop(name, repeat); // une réplique au hasard, puis une autre « repeat » s après la fin
       if (ifQuiet && this.sound.isTalking()) return;
       if (fadeIn) return this.sound.fadeIn(name, fadeIn * 1000);
       const sound = this.sound.play(name, { rate, volume });

@@ -48,11 +48,13 @@ export default class SoundManager {
       this.stop("wind");
       this.stop("gameMusic", 1500);
     }
-    if (scene !== "intro") this.stop("menuMusic", 800);
+    // Jingle Bells : au menu et à l'écran de fin (elle continue si on passe de l'un à l'autre).
+    const withMenuMusic = scene === "intro" || scene === "outro";
+    if (!withMenuMusic) this.stop("menuMusic", 800);
+    else if (!this.isPlaying("menuMusic")) this.fadeIn("menuMusic", 1500);
 
     if (scene === "intro") {
       this.loop("waitingGame", 8);
-      if (!this.isPlaying("menuMusic")) this.fadeIn("menuMusic", 1500); // la musique du menu
     }
     if (scene === "game") {
       this.resetSeries();

@@ -563,6 +563,7 @@ export default class HUD {
     this.resultLines = [...this.resultSummary.querySelectorAll(".hud__result-line")];
     this.resultRating.classList.remove("is-revealed");
     this.actions.hidden = true;
+    if (!instant && !this.reducedMotion.matches) this.onResultSound?.("card"); // le bulletin arrive
     this.resultReveal = {
       score,
       elapsed: 0,
@@ -610,6 +611,7 @@ export default class HUD {
     while (reveal.revealed < revealed) {
       const line = this.resultLines[reveal.revealed++];
       line.classList.add("is-revealed");
+      if (!reduced) this.onResultSound?.("line");
       if (!reduced) this.followResultLine(line);
     }
     const finish = reveal.duration + 0.2 + this.resultLines.length * 0.4 + 0.45;
@@ -617,6 +619,7 @@ export default class HUD {
       this.resultReveal = null;
       this.resultRating.classList.add("is-revealed");
       if (!reduced) {
+        this.onResultSound?.("rank"); // le tampon du rang tombe sur le bulletin
         this.resultRankAnimation = this.resultRank.animate([
           { transform: "scale(1.7) rotate(-18deg)", opacity: 0 },
           { transform: "scale(0.95) rotate(-8deg)", opacity: 1, offset: 0.7 },

@@ -288,6 +288,7 @@ export default class GameScene extends BaseScene {
       // Il s'enfonce tout de suite : sa voix part, douce, et s'éteint avec le vent et la musique.
       const fade = ENDING_SETTINGS.duration + ENDING_SETTINGS.fadeDuration;
       this.onSound?.("fallOutro", { fadeOut: fade });
+      this.onSound?.("fallSfx", { fadeOut: fade }); // le bruit de la chute
       this.onSound?.("wind", { stop: fade });
       this.onSound?.("gameMusic", { stop: fade });
     } else this.startEndShot();
@@ -435,6 +436,9 @@ export default class GameScene extends BaseScene {
       this.onSound?.("fallOutro", {
         fadeOut: END_RELEASE_DURATION + END_FADE_DURATION,
       });
+      this.onSound?.("fallSfx", {
+        fadeOut: END_RELEASE_DURATION + END_FADE_DURATION,
+      }); // le bruit de la chute
       this.onSound?.("wind", {
         stop: END_RELEASE_DURATION + END_FADE_DURATION,
       }); // le vent retombe avec lui

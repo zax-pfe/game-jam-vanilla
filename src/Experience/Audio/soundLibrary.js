@@ -63,6 +63,19 @@ export default {
     files: ["voice-getup-01", "voice-getup-02", "voice-getup-03"],
     volume: MIX.voice,
   },
+  // Intro : phrases pour combler les silences de l'animation (ElevenLabs, 17 décembre).
+  introChimney: {
+    type: "voice",
+    folder: "sounds/animation/",
+    files: ["voice-chimney-01", "voice-chimney-02"], // ~2,8 s, devant la cheminée
+    volume: MIX.voice,
+  },
+  introLong: {
+    type: "voice",
+    folder: "sounds/animation/",
+    files: ["voice-intro-long-01"], // ~5,7 s, de quand il se lève jusqu'à l'élan
+    volume: MIX.voice,
+  },
   steps: {
     type: "sfx",
     folder: "sounds/animation/",
@@ -148,6 +161,13 @@ export default {
     folder: "sounds/wall/success/",
     files: ["voice-01", "voice-02", "voice-03", "voice-04", "voice-05"],
     volume: MIX.voice,
+  },
+  // Ce qui tombe à l'écran : lettres du titre au menu, bulletin et score à la fin.
+  uiWhoosh: {
+    type: "sfx",
+    folder: "sounds/wall/success/",
+    files: ["sfx-whoosh-01"],
+    volume: MIX.sfx,
   },
   wallSuccessSfx: {
     type: "sfx",
@@ -243,6 +263,13 @@ export default {
     volume: MIX.voice,
   },
 
+  // Bruit de chute de la fin, quand il s'enfonce au fond de la cheminée.
+  fallSfx: {
+    type: "sfx",
+    folder: "sounds/end/",
+    files: ["sfx-fall-01", "sfx-fall-02"],
+    volume: MIX.sfx,
+  },
   fallOutro: {
     type: "voice",
     folder: "sounds/end/fall-outro/",
