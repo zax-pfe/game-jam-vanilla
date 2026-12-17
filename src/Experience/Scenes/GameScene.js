@@ -82,6 +82,10 @@ export default class GameScene extends BaseScene {
       this.cameraPosition[2],
       this.game.fallSpeed,
     );
+    // Le temps est écoulé : la cloche sonne la fin, juste après le dernier bip.
+    this.game.on("finish", ({ reason }) => {
+      if (reason === "time") this.onSound?.("endBell");
+    });
     this.game.on("damage", () => {
       this.camera.shake();
       leds.hit();
@@ -115,10 +119,29 @@ export default class GameScene extends BaseScene {
       this.santa,
       MOVE_RANGE,
     );
-    // Item = le type d’objet ramassé (Cookie…) : Item.type pour les points, Item.sound pour le son.
-    this.collectibles.onCollect = (Item) => {
-      this.game.collect(Item); // les points (GameManager.js)
-      this.onCollect?.(Item); // le son (Experience.js)
+    // Item = le type d'objet ramassé. Le son part au moment où il l'attrape (onPick) ;
+    // les points et la vie comptent quand il est avalé, ou quand la bouteille arrive dans la jauge (onCollect).
+    this.collectibles.onPick = (Item) => this.onCollect?.(Item); // le son et l'ivresse (Experience.js)
+    // Le bip des 5 dernières secondes (HUD.updateCountdown), un par seconde :
+    // un peu plus aigu et un peu plus fort à chaque seconde (50 % du volume à 5 s, 80 % à 1 s).
+    if (this.hud) {
+      this.hud.onCountdown = (second) => {
+        const urgency = 1 - (second - 1) / 4; // 0 à 5 s → 1 à 1 s
+        this.onSound?.("uiCountdown", { rate: 1 + urgency * 0.3, volume: 0.5 + 0.3 * urgency });
+      };
+    }
+    this.collectibles.onCollect = (Item) => this.game.collect(Item); // les points, la vie (GameManager.js)
+    // Où est un élément du HUD, en 3D : le point à 2,2 devant la caméra qui tombe dessus à l'écran.
+    // Les bonus qui volent y vont : la bouteille vers la bouteille de vie, le shot vers le chrono.
+    this.collectibles.hudTarget = (target, place) => {
+      const element = place === "time" ? this.hud?.timer?.element : this.hud?.bottle?.element;
+      const box = element?.getBoundingClientRect();
+      const camera = this.camera.instance;
+      const origin = camera.getWorldPosition(new Vector3());
+      const across = place === "time" ? 0.5 : 0.35; // le chrono : au milieu ; la bouteille : vers son ventre
+      const x = box?.width ? ((box.left + box.width * across) / innerWidth) * 2 - 1 : 0.8;
+      const y = box?.height ? -((box.top + box.height * 0.5) / innerHeight) * 2 + 1 : 0.8;
+      return target.set(x, y, 0.5).unproject(camera).sub(origin).normalize().multiplyScalar(2.2).add(origin);
     };
     this.obstacles = new Obstacles(
       this.instance,

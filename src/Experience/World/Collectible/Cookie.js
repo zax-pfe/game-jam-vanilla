@@ -6,7 +6,7 @@ export default class Cookie extends Collectible {
   static model = "cookie";
   static sound = "cookie";
   static voiceChance = 0.4; // une réplique 2 fois sur 5
-  static reach = { ahead: 1.5, behind: 0.6, xy: 1.2 };
+  static reach = { ahead: 1.5, behind: 0.6, xy: 0.7 }; // 0,7 : il faut vraiment passer dessus (deux places voisines sont à 1,1)
   static outline = { ...Collectible.outline, width: 0.005 }; // contour fin : il y en a beaucoup
   static glow = 0.45; // sa texture brille un peu : il ne se perd plus dans les briques sombres
 

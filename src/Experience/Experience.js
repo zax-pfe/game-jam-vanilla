@@ -41,11 +41,12 @@ export default class Experience {
     // fadeOut : le son s'éteint progressivement (secondes), ex. sa voix quand il tombe au fond.
     // stop : arrête en fondu un son qui joue déjà (secondes), ex. le vent à la fin.
     // rate : vitesse de lecture (1 = normal, plus haut = plus aigu), pour varier un son répété.
-    this.scenes.onSound = (name, { ifQuiet = false, fadeIn = 0, fadeOut = 0, stop = 0, rate = 1 } = {}) => {
+    // volume : plus ou moins fort que le volume de la bibliothèque (0,5 = moitié), ex. le bip du compte à rebours.
+    this.scenes.onSound = (name, { ifQuiet = false, fadeIn = 0, fadeOut = 0, stop = 0, rate = 1, volume = 1 } = {}) => {
       if (stop) return this.sound.stop(name, stop * 1000);
       if (ifQuiet && this.sound.isTalking()) return;
       if (fadeIn) return this.sound.fadeIn(name, fadeIn * 1000);
-      const sound = this.sound.play(name, { rate });
+      const sound = this.sound.play(name, { rate, volume });
       if (fadeOut) this.sound.fadeOut(sound, fadeOut * 1000);
     };
 

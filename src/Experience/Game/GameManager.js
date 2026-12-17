@@ -43,8 +43,10 @@ export default class GameManager extends EventEmitter {
   cheated = false; // partie aidée par le debug : le record n’est pas enregistré
   achievements = new Set();
 
+  bonusTime = 0; // secondes gagnées avec les shots
+
   get remaining() {
-    return Math.max(0, GAME_SETTINGS.startTime - this.elapsed);
+    return Math.max(0, GAME_SETTINGS.startTime + this.bonusTime - this.elapsed);
   }
 
   get startTime() {
@@ -73,7 +75,7 @@ export default class GameManager extends EventEmitter {
     const activeTime = Math.min(delta, this.remaining);
     this.elapsed += activeTime;
     this.score += activeTime * GAME_SETTINGS.pointsPerSecond;
-    if (this.remaining < CLOCK_EPSILON) this.elapsed = GAME_SETTINGS.startTime;
+    if (this.remaining < CLOCK_EPSILON) this.elapsed = GAME_SETTINGS.startTime + this.bonusTime;
     return activeTime;
   }
 
@@ -116,10 +118,12 @@ export default class GameManager extends EventEmitter {
     const before = this.lives;
     if (Item.lives)
       this.lives = Math.min(this.maxLives, this.lives + Item.lives);
+    if (Item.time) this.bonusTime += Item.time; // le shot : du temps en plus
     this.emit("collect", {
       type: Item.type,
       points,
       lives: this.lives - before,
+      time: Item.time ?? 0,
     });
   }
 

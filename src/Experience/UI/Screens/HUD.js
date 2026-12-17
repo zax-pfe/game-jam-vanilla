@@ -5,7 +5,8 @@ import LifeBottle from "../Components/LifeBottle.js";
 import HudText from "../Components/HudText.js";
 import { HUD_STYLE, PALETTES } from "../Components/hudStyle.js";
 
-const LOW_TIME = 10; // secondes restantes à partir desquelles le chrono passe en alerte
+const LOW_TIME = 5; // secondes restantes à partir desquelles le chrono passe en alerte (rouge), avec le compte à rebours
+const COUNTDOWN_FROM = 5; // le compte à rebours (bip + chrono qui pulse) commence à 5 s
 
 export default class HUD {
   previewAlert = false;
@@ -39,6 +40,8 @@ export default class HUD {
     this.score = new HudText("hud__score-value", "0");
     this.points = new HudText("hud__points", "", "gold");
     this.timer = new HudText("hud__timer-value", "0:00");
+    this.timeBonus = new HudText("hud__time-bonus", "", "mint"); // le « +5 » discret du shot
+    this.nextBeat = COUNTDOWN_FROM; // le prochain bip du compte à rebours, en secondes restantes
     this.bottle = new LifeBottle("hud__bottle");
     this.scoreLabel = new HudText("hud__label", "SCORE:");
     this.timerLabel = new HudText("hud__label", "TIME:");
@@ -53,6 +56,7 @@ export default class HUD {
     scoreValue.append(this.fire.element, this.score.element);
     find(".hud__score").append(scoreValue, this.points.element);
     find(".hud__timer").prepend(this.timerLabel.element, this.timer.element);
+    find(".hud__timer").append(this.timeBonus.element);
     this.statsBar.append(this.bottle.element);
     this.banner = new GradeBanner();
     find(".hud__timer").append(this.banner.element);
@@ -77,8 +81,9 @@ export default class HUD {
   /** S’abonne aux événements d’une partie (voir GameManager). */
   connect(game) {
     game.on("passage", (passage) => this.showPassage(passage));
-    game.on("collect", ({ points }) => {
+    game.on("collect", ({ points, time }) => {
       if (points > 0) this.showPoints(points); // le « +200 » d’un cookie, sous le score
+      if (time > 0) this.growTimer(time); // le shot : le chrono grossit, du temps vient d’arriver
     });
     game.on("combo", (combo) => this.showCombo(combo));
     game.on("damage", () => this.showDamage());
@@ -122,6 +127,7 @@ export default class HUD {
       this.points,
       this.timerLabel,
       this.timer,
+      this.timeBonus,
       this.bottle,
     ])
       item.render();
@@ -206,12 +212,30 @@ export default class HUD {
       ":" +
       String(remaining % 60).padStart(2, "0");
     const alert = remaining <= LOW_TIME || this.previewAlert;
-    if (remaining <= LOW_TIME && this.timer.text !== time)
-      this.pop(this.timer.element);
     this.timer.set(time, alert ? "danger" : "magenta");
+    this.updateCountdown(game.status === "playing" ? game.remaining : 0);
     this.updateScore(game.score, delta);
     this.fire.update(delta);
     this.bottle.update(game.lives, game.maxLives, roll, delta);
+  }
+
+  /**
+   * Le compte à rebours des 5 dernières secondes : un bip à chaque seconde (onCountdown, voir GameScene)
+   * et le chrono qui pulse en même temps, un peu plus fort à chaque seconde.
+   */
+  updateCountdown(remaining) {
+    if (remaining <= 0) return;
+    // Du temps en plus (un shot) : on repart de la prochaine seconde entière.
+    if (remaining > this.nextBeat + 1) this.nextBeat = Math.min(COUNTDOWN_FROM, Math.floor(remaining));
+    if (remaining > this.nextBeat) return;
+    const second = Math.ceil(this.nextBeat); // 5, 4, 3, 2, 1
+    this.nextBeat -= 1;
+    this.onCountdown?.(second);
+    const urgency = 1 - (second - 1) / (COUNTDOWN_FROM - 1); // 0 à 5 s → 1 à 1 s
+    this.timer.element.animate([{ transform: `scale(${1.15 + 0.25 * urgency})` }, { transform: "none" }], {
+      duration: 260,
+      easing: "ease-out",
+    });
   }
 
   /** Le score affiché rattrape le score réel en défilant. */
@@ -224,6 +248,30 @@ export default class HUD {
     this.score.set(
       String(Math.floor(this.displayedScore)).replace(/\B(?=(\d{3})+$)/g, " "),
       this.fire.burning ? "fire" : "magenta",
+    );
+  }
+
+  /** Du temps en plus : le chrono gonfle franchement, rebondit et s’éclaire, puis revient ; « +5 » discret à côté. */
+  growTimer(seconds) {
+    this.timeBonusAnimation?.cancel();
+    this.timeBonus.set(`+${seconds}`);
+    this.timeBonusAnimation = this.timeBonus.element.animate(
+      [
+        { opacity: 0, transform: "translateY(0.3em)" },
+        { opacity: 0.9, transform: "translateY(0)", offset: 0.15 },
+        { opacity: 0.9, transform: "translateY(0)", offset: 0.65 },
+        { opacity: 0, transform: "translateY(-0.3em)" },
+      ],
+      { duration: 1200, easing: "ease-out" },
+    );
+    this.timer.element.animate(
+      [
+        { transform: "scale(1)", filter: "brightness(1)" },
+        { transform: "scale(1.6)", filter: "brightness(1.8)", offset: 0.25 },
+        { transform: "scale(1.25)", filter: "brightness(1.3)", offset: 0.55 },
+        { transform: "scale(1)", filter: "brightness(1)" },
+      ],
+      { duration: 650, easing: "ease-out" },
     );
   }
 
@@ -322,6 +370,7 @@ export default class HUD {
   }
 
   showEnding() {
+    this.updateCountdown(0);
     this.statsBar.hidden = true;
     this.clearCombo();
     this.banner.clear();

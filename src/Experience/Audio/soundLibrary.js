@@ -24,6 +24,20 @@ export default {
     files: ["sfx-score"],
     volume: 0.55,
   },
+  // Les 10 dernières secondes : un bip par seconde (« Digital watch beep », cb9382, Freesound, CC0).
+  uiCountdown: {
+    type: "sfx",
+    folder: "sounds/ui/",
+    files: ["sfx-countdown"],
+    volume: 1, // bien audible : c'est l'alerte de fin
+  },
+  // La cloche de fin, quand le temps est écoulé : un peu plus forte que les autres bruitages.
+  endBell: {
+    type: "sfx",
+    folder: "sounds/end/",
+    files: ["sfx-bell-02"],
+    volume: 1,
+  },
   uiType: {
     type: "sfx",
     folder: "sounds/ui/",

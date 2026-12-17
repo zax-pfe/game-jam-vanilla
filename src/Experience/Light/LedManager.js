@@ -58,6 +58,23 @@ const leds = {
     });
   },
 
+  onGrade(grade) {
+    tween?.kill();
+    const blink = { brightness: 0 };
+    tween = gsap.to(blink, {
+      brightness: 1,
+      duration: 0.1,
+      ease: "none",
+      repeat: 5,
+      yoyo: true,
+      onUpdate: () => {
+        const value = Math.round(blink.brightness * 255);
+        setAll(`rgb(${value}, ${value}, ${value})`);
+      },
+      onComplete: () => leds.off(),
+    });
+  },
+
   wave() {
     tween?.kill();
     const wave = { head: 0 };

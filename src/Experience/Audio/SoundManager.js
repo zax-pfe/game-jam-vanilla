@@ -54,8 +54,8 @@ export default class SoundManager {
     }
   }
 
-  /** group : une nouvelle voix coupe seulement la voix du même groupe. */
-  play(name, { rate = 1, group = "game" } = {}) {
+  /** group : une nouvelle voix coupe seulement la voix du même groupe. volume : × le volume de la bibliothèque. */
+  play(name, { rate = 1, group = "game", volume = 1 } = {}) {
     const sounds = this.sounds[name];
     if (!sounds) return null;
 
@@ -71,6 +71,7 @@ export default class SoundManager {
 
     const id = sound.play();
     sound.rate(rate, id);
+    if (volume !== 1) sound.volume(Math.min(1, sound.baseVolume * volume), id);
     return sound;
   }
 
@@ -137,7 +138,8 @@ export default class SoundManager {
     const note = this.series[type] ?? 0;
     this.play(`${type}Sfx`, { rate: 2 ** (note / 12) });
     const talking = this.currentVoices[type]?.playing();
-    if (!talking && Math.random() < voiceChance) {
+    // voiceChance 1 (bonus rares : shot, bouteille) : la réplique part à CHAQUE fois, même si la précédente parle encore.
+    if (voiceChance >= 1 || (!talking && Math.random() < voiceChance)) {
       setTimeout(() => this.play(type, { group: type }), 80);
     }
     this.series[type] = (note + 1) % 7;
@@ -172,7 +174,7 @@ export default class SoundManager {
     frequency.setValueAtTime(frequency.value, now);
     frequency.exponentialRampToValueAtTime(muffle, now + 0.25);
     frequency.setValueAtTime(muffle, now + seconds);
-    frequency.exponentialRampToValueAtTime(20000, now + seconds + 1.2);
+    frequency.exponentialRampToValueAtTime(20000, now + seconds + 0.6); // redevient net en 0,6 s
 
     clearTimeout(this.drunkTimer);
     for (const name of ["gameMusic", "wind"])

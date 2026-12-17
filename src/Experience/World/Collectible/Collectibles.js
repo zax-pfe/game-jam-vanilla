@@ -80,16 +80,22 @@ export default class Collectibles {
         if (!item.active) continue;
         const previousZ = item.home.z;
         item.home.z = item.startZ + distance;
-        if (item.home.z > chimney.recycleZ) {
+        // Recyclé une fois passé derrière la caméra (sauf s'il est en train de voler vers le HUD).
+        if (item.home.z > chimney.recycleZ && !item.flight) {
           item.active = false;
           item.root.visible = false;
           continue;
         }
 
-        if (item.update(delta, this.mouth)) item.onEat(this.effects);
+        if (item.update(delta, this.mouth, this.hudTarget)) {
+          item.onEat(this.effects);
+          // Un objet qui vole jusqu'au HUD (la bouteille) compte à son arrivée dans la jauge.
+          if (item.constructor.flyToHud) this.onCollect?.(item.constructor);
+        }
         if (this.enabled && !item.collected && this.touches(item, previousZ)) {
-          item.startEating();
-          this.onCollect?.(item.constructor);
+          item.startEating(this.effects);
+          this.onPick?.(item.constructor); // le son : toujours au moment où il l'attrape
+          if (!item.constructor.flyToHud) this.onCollect?.(item.constructor);
         }
       }
     }

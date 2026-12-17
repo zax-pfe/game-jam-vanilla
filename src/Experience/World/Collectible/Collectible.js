@@ -19,6 +19,9 @@ import {
 } from "three/tsl";
 import { STAR, createStar } from "./star.js";
 
+const FLIGHT = 0.75; // secondes pour qu'un bonus rejoigne le HUD
+const HOP = 0.15; // part du vol passée à « décoller » sur place
+
 // Contour lumineux des objets à ramasser : chaque type a le sien (static outline), réglable dans
 // #debug > Collectibles. La couleur finale = color × glow : au-dessus de 1, le bloom le fait rayonner.
 const outlines = new Map();
@@ -49,12 +52,15 @@ export default class Collectible {
   static sound = ""; // clé du son (soundLibrary.js)
   static voiceChance = 0.2; // chance que le Père Noël dise une réplique (1 = à chaque fois)
   // Attrapé s'il passe à moins de `xy` du Père Noël ; aspiré dès qu'il est à `ahead` devant lui.
-  static reach = { ahead: 1.5, behind: 0.6, xy: 1.2 };
-  static size = 0.6; // taille à l'écran (le plus grand côté du modèle)
+  static reach = { ahead: 1.5, behind: 0.6, xy: 0.7 }; // 0,7 : il faut vraiment passer dessus (deux places voisines sont à 1,1)
+  static size = 0.5; // taille à l'écran (le plus grand côté du modèle)
   // Contour : doré par défaut (les bonus sont chauds et lumineux). Un objet peut écrire le sien.
   static outline = { color: "#ffb347", width: 0.015, glow: 1.6, pulse: 0.35 };
   // Objets rares : une étoile discrète derrière, de la couleur de leur rôle (null = pas d'étoile).
   static star = null;
+  // Bonus qui s'envole jusqu'au HUD au lieu d'être avalé : "lives" (bouteille de vie) ou "time" (chrono).
+  static flyToHud = null;
+  static puff = 0.1; // de combien le Père Noël gonfle en l'attrapant (bonus qui volent)
 
   /** Ce que fait l'objet quand il est avalé. Chaque objet écrit le sien. */
   onEat() {}
@@ -109,20 +115,58 @@ export default class Collectible {
   reset() {
     this.collected = false;
     this.eating = null;
+    this.flight = null;
     this.root.visible = true;
     this.root.scale.setScalar(this.settings.size * this.baseScale);
   }
 
-  /** Attrapé : il va filer dans la bouche du Père Noël (comme Kirby). */
-  startEating() {
+  /** Attrapé : il va filer dans la bouche du Père Noël (comme Kirby), ou s'envoler vers le HUD. */
+  startEating(effects) {
     this.collected = true;
+    if (this.constructor.flyToHud) {
+      effects?.santa.grow(this.constructor.puff); // il gonfle tout de suite
+      // Une courbe un peu différente à chaque fois : plus ou moins haute, penchée d'un côté ou de l'autre.
+      this.flight = {
+        from: this.root.position.clone(), t: 0, target: new Vector3(),
+        lift: 0.4 + Math.random() * 0.4, side: (Math.random() * 2 - 1) * 0.5,
+      };
+      return;
+    }
     this.eating = { from: this.root.position.clone(), t: 0 };
   }
 
-  /** mouth : la bouche du Père Noël. Renvoie true l'image où il a fini d'être avalé. */
-  update(delta, mouth) {
+  /** Le vol vers le HUD. hudTarget(target, "lives" | "time") : le point 3D qui tombe sur le HUD à l'écran. */
+  updateFlight(delta, hudTarget) {
+    if (!this.root.visible) return false;
+    const flight = this.flight;
+    flight.t = Math.min(1, flight.t + delta / FLIGHT);
+    const u = flight.t;
+    const k = u < HOP ? 0 : 1 - (1 - (u - HOP) / (1 - HOP)) ** 3;
+    hudTarget(flight.target, this.constructor.flyToHud); // recalculé à chaque image : la caméra bouge
+    this.root.position.lerpVectors(flight.from, flight.target, k);
+    const arc = Math.sin(k * Math.PI);
+    this.root.position.y += arc * flight.lift;
+    this.root.position.x += arc * flight.side;
+    // Un petit saut au départ, puis il rétrécit en approchant du HUD ; il tourne sur lui-même.
+    const pop = u < HOP ? 1 + Math.sin((u / HOP) * Math.PI) * 0.25 : 1;
+    this.root.scale.setScalar(this.settings.size * this.baseScale * pop * MathUtils.lerp(1, 0.25, k));
+    this.spin.rotation.set(0.3, this.elapsed * 9, Math.sin(this.elapsed * 12) * 0.3);
+    if (this.star) {
+      // Les étincelles du bonus l'accompagnent : l'étoile tourne plus vite pendant le vol.
+      this.star.material.rotation = this.elapsed * STAR.spin * 3;
+      this.star.scale.setScalar((STAR.size * (1 + Math.sin(this.elapsed * 8) * STAR.breathe)) / this.baseScale);
+    }
+    if (u < 1) return false;
+    this.root.visible = false;
+    this.flight = null;
+    return true;
+  }
+
+  /** mouth : la bouche du Père Noël. Renvoie true l'image où il a fini d'être avalé (ou d'arriver au HUD). */
+  update(delta, mouth, hudTarget) {
     this.elapsed += delta;
     this.mixer?.update(delta);
+    if (this.flight && hudTarget) return this.updateFlight(delta, hudTarget);
     const { spin, tilt, bob, size } = this.settings;
     this.spin.rotation.set(
       MathUtils.degToRad(tilt),

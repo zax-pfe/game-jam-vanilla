@@ -254,6 +254,17 @@ body {
   justify-self: end;
 }
 
+/* Le « +5 » du shot : petit, à droite du chrono, il apparaît puis s'efface. */
+.hud__time-bonus {
+  --unit: min(0.13vw, 0.24vh);
+  position: absolute;
+  top: 38%;
+  left: 100%;
+  margin-left: 0.4em;
+  opacity: 0;
+  pointer-events: none;
+}
+
 .hud__points {
   position: absolute;
   top: 100%;
