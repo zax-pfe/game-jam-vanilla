@@ -96,6 +96,7 @@ export default class Experience {
       this.debug.start(this), this.resources.load(sources), this.sound.load(), this.ui.prepare(),
     ]);
     if (this.destroyed) return;
+    this.ui.menu.art.diagrams.load(this.resources);
     this.sound.setDebug();
     this.resize();
     // La boucle tourne déjà : le préchauffage de chaque scène occupe une image.

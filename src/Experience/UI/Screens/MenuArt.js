@@ -2,17 +2,20 @@ import { CanvasTexture, LinearFilter, SRGBColorSpace, Vector4 } from "three/webg
 import { Fn, If, all, float, floor, mix, smoothstep, step, texture, uniform, vec2 } from "three/tsl";
 import { drawMenuLabel, ROW_FADE_SECONDS, ROW_EXIT_SECONDS, ROW_SLIDE } from "../Components/MenuLabel.js";
 import { pixelFont } from "../typography.js";
+import MenuDiagrams, { DIAGRAM_ASPECT } from "../Components/MenuDiagrams.js";
 import { applyMenuVeil } from "../Components/MenuVeil.js";
 import MenuScores, { SCORES_EXIT_SECONDS } from "./MenuScores.js";
 import MenuTitle, { TITLE_EXIT_SECONDS } from "./MenuTitle.js";
 
 export const MENU_ITEMS = ["Jouer", "Classement", "Contrôles", "Quitter"];
-// Écran des contrôles : `y` est le centre de la ligne. L'espace à droite des noms attend les illustrations.
+// Écran des contrôles : `y` est le centre de la ligne.
 const CONTROLS_ROWS = [
-  { label: "Babytool", y: 383 },
+  { label: "Contrôleur", y: 383 },
   { label: "Axis", y: 785 },
 ];
 const CONTROLS_X = 8;
+// Schémas 3D à droite des noms. Réduire la largeur les rapetisse.
+const DIAGRAMS_AREA = { x: 360, width: 1400 };
 const CONTROLS_LIMITS = CONTROLS_ROWS.slice(1).map(({ y }, index) => (y + CONTROLS_ROWS[index].y) / 2);
 const PAGES = { menu: 0, controls: 1, scores: 2 };
 export const TITLE_SCALE = { min: 75, max: 112, initial: 106 };
@@ -93,6 +96,8 @@ export default class MenuArt {
     this.titleZoom = uniform(TITLE_SCALE.initial * TITLE_SIZE / 100);
     this.title = new MenuTitle();
     this.scores = new MenuScores();
+    this.diagrams = new MenuDiagrams();
+    this.diagramBounds = CONTROLS_ROWS.map(() => uniform(new Vector4(0, 0, 1, 1))); // une ligne chacun
     this.menuX = 78;
     this.rowGap = ROW_GAP;
     const artwork = texture(this.map);
@@ -106,6 +111,13 @@ export default class MenuArt {
       }).ElseIf(visible.greaterThan(0), () => {
         If(page.equal(PAGES.controls), () => {
           applyMenuVeil(result, controlsTime, exit, CONTROLS_EXIT_SECONDS);
+          for (const [row, area] of this.diagramBounds.entries()) {
+            const diagramUv = screenUv.sub(area.xy).div(area.zw).toVar();
+            this.diagrams.composite(result, diagramUv, row, (column) => (
+              smoothstep(0, ROW_FADE_SECONDS, controlsTime.sub(column.add(row).min(1).mul(ROW_STAGGER * ENTRANCE_SECONDS)))
+                .mul(rowVisibility(exit, float(row), CONTROLS_ROWS.length))
+            ));
+          }
         });
         const uv = screenUv.sub(bounds.xy).div(bounds.zw).toVar();
         If(uv.x.greaterThanEqual(0).and(all(uv.lessThanEqual(1))), () => {
@@ -150,6 +162,7 @@ export default class MenuArt {
     this.page.value = PAGES[page];
     this.returning.value = Number(returning);
     this.controlsTime.value = this.motion.value ? 0 : CONTROLS_IN_SECONDS;
+    if (page === "controls") this.diagrams.enter();
     if (page === "scores") this.scores.enter(Boolean(this.motion.value));
     this.visible.value = 1;
     this.exit.value = 0;
@@ -172,6 +185,11 @@ export default class MenuArt {
     this.onLeft?.();
   }
 
+  /** Rendus 3D du menu, à faire avant de composer l'image. `force` : préchauffage au lancement. */
+  render(renderer, force = false) {
+    if (force || (this.visible.value && this.page.value === PAGES.controls)) this.diagrams.render(renderer);
+  }
+
   updateEntrance(delta) {
     const before = this.entrance.value;
     this.entrance.value = Math.min(1, before + delta / ENTRANCE_SECONDS);
@@ -183,6 +201,7 @@ export default class MenuArt {
   update(delta) {
     if (!this.visible.value) return;
     const page = this.page.value;
+    if (page === PAGES.controls) this.diagrams.update(delta, Boolean(this.motion.value));
     if (!this.leaving) {
       if (page === PAGES.scores) this.scores.update(delta);
       else if (page === PAGES.controls) this.controlsTime.value = Math.min(CONTROLS_IN_SECONDS, this.controlsTime.value + delta);
@@ -204,6 +223,15 @@ export default class MenuArt {
     this.rowGap = compact ? Math.min((HEIGHT - FIRST_ROW) / (MENU_ITEMS.length - 0.5), Math.max(ROW_GAP, 44 / scale)) : ROW_GAP;
     this.menuRowGap.value = this.rowGap;
     this.bounds.value.set((left - SIDE_BLEED * scale) / viewWidth, top / viewHeight, ART_WIDTH * scale / viewWidth, height / viewHeight);
+    const diagramsLeft = left + DIAGRAMS_AREA.x * scale;
+    const diagramsWidth = Math.min(DIAGRAMS_AREA.width * scale, viewWidth - diagramsLeft);
+    const diagramsHeight = diagramsWidth / DIAGRAM_ASPECT;
+    for (const [row, area] of this.diagramBounds.entries()) {
+      area.value.set(
+        diagramsLeft / viewWidth, (top + CONTROLS_ROWS[row].y * scale - diagramsHeight / 2) / viewHeight,
+        diagramsWidth / viewWidth, diagramsHeight / viewHeight,
+      );
+    }
     this.scores.resize(viewWidth, viewHeight);
     return {
       left, top, width, height,
@@ -252,5 +280,6 @@ export default class MenuArt {
     this.controlsMap.dispose();
     this.title.destroy();
     this.scores.destroy();
+    this.diagrams.destroy();
   }
 }

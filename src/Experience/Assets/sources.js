@@ -11,6 +11,10 @@ export default [
   { name: "chimneyDecor", path: "models/chimney/decor.glb", optional: true },
   { name: "bottle", path: "models/Collectibles/bottle.glb" },
 
+  // Écran des contrôles : Controller.glb et Joystick.glb avec leurs textures réduites à 1024 px en WebP.
+  { name: "controllerHandle", path: "models/Controller/controller-web.glb" },
+  { name: "joystick", path: "models/Controller/joystick-web.glb" },
+
   // Objets à ramasser (World/Collectible/)
   { name: "cookie", path: "models/Collectibles/cookie.glb" },
   { name: "shot", path: "models/Collectibles/shot.glb" },

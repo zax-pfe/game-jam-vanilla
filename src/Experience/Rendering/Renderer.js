@@ -72,6 +72,7 @@ export default class Renderer {
 
   /** Post-process TSL : la scène est rendue dans une texture, puis pixelisée. */
   setPostProcessing(camera, menuArt) {
+    this.menuArt = menuArt;
     // Pas de scène au départ : SceneManager la fournit via setScene().
     this.scenePass = pass(null, camera);
     const sceneColor = this.scenePass.getTextureNode();
@@ -223,6 +224,7 @@ export default class Renderer {
     try {
       this.scenePass.scene = scene;
       this.scenePass.camera = camera;
+      if (scene.name === "intro") this.menuArt.render(renderer, true);
       renderer.setRenderTarget(target);
       this.drawPipeline(1, preset.bloom);
       finished = renderer.readRenderTargetPixelsAsync(target, 0, 0, 1, 1);
@@ -260,6 +262,7 @@ export default class Renderer {
     if (this.renderWarmup()) return;
     const sharpLeaderboard = scene.userData.sharpLeaderboard;
     this.pixelation.value = Number(!sharpLeaderboard);
+    this.menuArt?.render(this.instance);
     if (this.pipeline) this.drawPipeline(speedEffect, this.bloomSettings, sharpLeaderboard);
     else this.instance.render(scene, camera);
   }
