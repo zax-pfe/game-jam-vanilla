@@ -549,6 +549,7 @@ export default class HUD {
     this.survivalTime.textContent = Number.isFinite(result?.elapsed) ? formatDuration(Math.floor(result.elapsed)) : "—";
     for (const line of this.resultLines) line.classList.remove("is-revealed");
     this.actions.hidden = true;
+    if (!instant && !this.reducedMotion.matches) this.onResultSound?.("card"); // le bulletin arrive
     this.resultReveal = {
       score,
       elapsed: 0,
@@ -583,6 +584,7 @@ export default class HUD {
     while (reveal.revealed < revealed) {
       const line = this.resultLines[reveal.revealed++];
       line.classList.add("is-revealed");
+      if (!reduced) this.onResultSound?.("line");
       if (!reduced) this.followResultLine(line);
     }
     const finish = reveal.duration + 0.15 + this.resultLines.length * 0.24;

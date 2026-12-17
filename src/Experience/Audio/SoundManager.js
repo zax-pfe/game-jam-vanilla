@@ -1,6 +1,10 @@
 import { Howl, Howler } from "howler";
 import soundLibrary from "./soundLibrary.js";
 
+// Musique qui baisse sous les voix : niveau pendant la réplique (part du volume normal),
+// durée de la descente, pause après la réplique, durée du fondu de remontée (ms).
+const DUCK = { level: 0.6, down: 200, wait: 250, up: 1200 };
+
 /**
  * Tous les sons du jeu, avec Howler. Les sons sont déclarés dans soundLibrary.js.
  *
@@ -22,6 +26,7 @@ export default class SoundManager {
     this.lastIndex = {};
     this.series = {};
     this.currentVoices = {}; // une voix à la fois par groupe (le jeu, chaque objet)
+    this.duckingVoices = new Set(); // les voix qui font baisser la musique en ce moment
     this.loopSound = null;
     this.loopTimer = null;
 
@@ -43,6 +48,10 @@ export default class SoundManager {
       this.stop("wind");
       this.stop("gameMusic", 1500);
     }
+    // Jingle Bells : au menu et à l'écran de fin (elle continue si on passe de l'un à l'autre).
+    const withMenuMusic = scene === "intro" || scene === "outro";
+    if (!withMenuMusic) this.stop("menuMusic", 800);
+    else if (!this.isPlaying("menuMusic")) this.fadeIn("menuMusic", 1500);
 
     if (scene === "intro") {
       this.loop("waitingGame", 8);
@@ -55,7 +64,7 @@ export default class SoundManager {
   }
 
   /** group : une nouvelle voix coupe seulement la voix du même groupe. volume : × le volume de la bibliothèque. */
-  play(name, { rate = 1, group = "game", volume = 1 } = {}) {
+  play(name, { rate = 1, group = "game", volume = 1, duck = true } = {}) {
     const sounds = this.sounds[name];
     if (!sounds) return null;
 
@@ -71,8 +80,38 @@ export default class SoundManager {
 
     const id = sound.play();
     sound.rate(rate, id);
+    if (soundLibrary[name].type === "voice" && duck) this.duck(sound);
     if (volume !== 1) sound.volume(Math.min(1, sound.baseVolume * volume), id);
     return sound;
+  }
+
+  /**
+   * Quand le Père Noël parle, la musique et le vent baissent (à 45 %) le temps de la réplique,
+   * puis remontent : sa voix ressort au lieu de se mélanger au reste.
+   */
+  // Quand le Père Noël parle (menu, intro, partie), la musique et le vent baissent,
+  // puis remontent en fondu quand il a fini.
+  duck(voice) {
+    const { level, down, wait, up } = DUCK;
+    const background = ["menuMusic", "gameMusic", "wind"].flatMap((name) => this.sounds[name] ?? []);
+    for (const sound of background) {
+      if (!sound.playing() || sound.stopping) continue;
+      sound.fade(sound.volume(), sound.baseVolume * level, down);
+    }
+    clearTimeout(this.duckTimer);
+    this.duckingVoices.add(voice);
+    const restore = () => {
+      clearTimeout(this.duckTimer);
+      this.duckTimer = setTimeout(() => {
+        if ([...this.duckingVoices].some((current) => current.playing())) return restore();
+        this.duckingVoices.clear();
+        for (const sound of background) {
+          if (sound.playing() && !sound.stopping) sound.fade(sound.volume(), sound.baseVolume, up);
+        }
+      }, wait);
+    };
+    voice.once("end", restore);
+    voice.once("stop", restore);
   }
 
   isPlaying(name) {
@@ -96,10 +135,12 @@ export default class SoundManager {
   fadeOut(sound, duration = 400) {
     if (!sound) return;
     if (!sound.playing()) return sound.stop();
+    sound.stopping = true; // en train de s'éteindre : la musique ne remonte plus après une réplique (duck)
     sound.fade(sound.volume(), 0, duration);
     sound.once("fade", () => {
       sound.stop();
       sound.volume(sound.baseVolume);
+      sound.stopping = false;
     });
   }
 
@@ -140,7 +181,8 @@ export default class SoundManager {
     const talking = this.currentVoices[type]?.playing();
     // voiceChance 1 (bonus rares : shot, bouteille) : la réplique part à CHAQUE fois, même si la précédente parle encore.
     if (voiceChance >= 1 || (!talking && Math.random() < voiceChance)) {
-      setTimeout(() => this.play(type, { group: type }), 80);
+      // pas de baisse de la musique pour les répliques des objets (trop fréquentes)
+      setTimeout(() => this.play(type, { group: type, duck: false }), 80);
     }
     this.series[type] = (note + 1) % 7;
   }

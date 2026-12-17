@@ -20,6 +20,14 @@ const MENU_FONT = "700 60px Arial, sans-serif";
 const PLAY_FONT = "700 66px Arial, sans-serif";
 const TITLE_SIZE = 0.94;
 const ENTRANCE_SECONDS = 1.65;
+// Whoosh quand le titre tombe : avancée de l'entrée (0 → 1) où le son part.
+// Le whoosh est le plus fort 0,17 s après son début : il part juste avant que le morceau touche le sol.
+//   HOLY touche à 0,265 (0,44 s), les lettres de SHIT entre 0,44 et 0,55, le « ! » à 0,595.
+export const TITLE_FALL_SOUNDS = [
+  { at: 0.16, part: "holy" },
+  { at: 0.38, part: "shit" },
+  { at: 0.49, part: "punctuation" },
+];
 
 function drawMenuLabel(ctx, label, left, centerY, active) {
   const { width, actualBoundingBoxAscent, actualBoundingBoxDescent } = ctx.measureText(label);
@@ -107,7 +115,11 @@ export default class MenuArt {
 
   update(delta) {
     if (this.visible.value && this.entrance.value < 1) {
+      const before = this.entrance.value;
       this.entrance.value = Math.min(1, this.entrance.value + delta / ENTRANCE_SECONDS);
+      for (const { at, part } of TITLE_FALL_SOUNDS) {
+        if (before < at && this.entrance.value >= at) this.onTitleFall?.(part);
+      }
     }
   }
 

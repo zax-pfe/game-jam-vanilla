@@ -1,6 +1,6 @@
 const MIX = {
   sfx: 0.7,
-  voice: 0.55,
+  voice: 0.9, // les voix doivent ressortir au-dessus des bruitages et de la musique
   transition: 0.6,
   music: 0.9,
 };
@@ -22,7 +22,7 @@ export default {
     type: "sfx",
     folder: "sounds/ui/",
     files: ["sfx-score"],
-    volume: 0.55,
+    volume: 0.15, // le tic du score qui défile : très discret (24 tics d'affilée)
   },
   // Les 10 dernières secondes : un bip par seconde (« Digital watch beep », cb9382, Freesound, CC0).
   uiCountdown: {
@@ -63,6 +63,19 @@ export default {
     files: ["voice-getup-01", "voice-getup-02", "voice-getup-03"],
     volume: MIX.voice,
   },
+  // Intro : phrases pour combler les silences de l'animation (ElevenLabs, 17 décembre).
+  introChimney: {
+    type: "voice",
+    folder: "sounds/animation/",
+    files: ["voice-chimney-01", "voice-chimney-02"], // ~2,8 s, devant la cheminée
+    volume: MIX.voice,
+  },
+  introLong: {
+    type: "voice",
+    folder: "sounds/animation/",
+    files: ["voice-intro-long-01"], // ~5,7 s, de quand il se lève jusqu'à l'élan
+    volume: MIX.voice,
+  },
   steps: {
     type: "sfx",
     folder: "sounds/animation/",
@@ -91,12 +104,20 @@ export default {
 
   // Musique de la partie. game-sound-loop = game-sound.mp3 dont la fin est fondue
   // dans le début (4 s) : la boucle se raccorde sans coupure ni silence.
+  // Musique du menu seulement : Jingle Bells en 8 bits, en boucle, bien en dessous des voix du Père Noël.
+  menuMusic: {
+    type: "music",
+    folder: "sounds/music/",
+    files: ["menu-jingle-bells"],
+    loop: true,
+    volume: 0.24, // le fichier est fort (−12 LUFS) : ≈ −25 LUFS dans le jeu, sous les voix (≈ −17)
+  },
   gameMusic: {
     type: "music",
     folder: "sounds/ambience/",
     files: ["game-sound-loop"],
     loop: true,
-    volume: MIX.music,
+    volume: 0.8, // fichier remonté de 6 dB le 17 décembre ; 0,8 ≈ −17 LUFS dans le jeu
   },
 
   wind: {
@@ -140,6 +161,13 @@ export default {
     folder: "sounds/wall/success/",
     files: ["voice-01", "voice-02", "voice-03", "voice-04", "voice-05"],
     volume: MIX.voice,
+  },
+  // Ce qui tombe à l'écran : lettres du titre au menu, bulletin et score à la fin.
+  uiWhoosh: {
+    type: "sfx",
+    folder: "sounds/wall/success/",
+    files: ["sfx-whoosh-01"],
+    volume: MIX.sfx,
   },
   wallSuccessSfx: {
     type: "sfx",
@@ -235,6 +263,13 @@ export default {
     volume: MIX.voice,
   },
 
+  // Bruit de chute de la fin, quand il s'enfonce au fond de la cheminée.
+  fallSfx: {
+    type: "sfx",
+    folder: "sounds/end/",
+    files: ["sfx-fall-01", "sfx-fall-02"],
+    volume: MIX.sfx,
+  },
   fallOutro: {
     type: "voice",
     folder: "sounds/end/fall-outro/",
