@@ -1,5 +1,5 @@
 .hud {
-  --result-font: "Pixelify Sans", system-ui, sans-serif;
+  --result-font: var(--pixel-font);
   --result-surface: color-mix(in srgb, var(--ui-forest) 82%, #16120f);
   --result-line: #f4e4c938;
 }
@@ -11,26 +11,26 @@
 }
 
 .hud__overlay--result .hud__card {
-  --result-padding: clamp(1.15rem, 2.4vw, 1.9rem);
+  --result-padding: clamp(1.25rem, 2.4vw, 2rem);
   box-sizing: border-box;
   position: absolute;
   top: 50%;
-  right: clamp(1rem, 3vw, 3rem);
-  width: min(28rem, 46vw);
+  right: clamp(1.25rem, 8vw, 8rem);
+  width: min(39rem, 42vw);
   max-height: calc(100dvh - 2rem);
   display: flex;
   flex-direction: column;
   padding: 0;
   border: 1px solid var(--result-line);
   border-radius: 0;
-  background: var(--result-surface);
+  background: color-mix(in srgb, var(--result-surface) 90%, transparent);
   color: var(--ui-cream);
   box-shadow: 0 10px 24px #0006;
   text-align: left;
   transform: translateY(-50%);
   animation: result-enter 400ms ease-out both;
   pointer-events: auto;
-  font: 400 1.125rem / 1.25 var(--result-font);
+  font: 400 clamp(1.25rem, 1.4vw, 1.5rem) / 1.25 var(--result-font);
 }
 
 .hud__overlay--result .hud__card-content {
@@ -55,7 +55,7 @@
 
 .hud__overlay--result .hud__card h1 {
   color: var(--ui-paper);
-  font: 700 1rem / 1.1 var(--result-font);
+  font: 700 clamp(1.125rem, 1.35vw, 1.35rem) / 1.1 var(--result-font);
   text-transform: uppercase;
 }
 
@@ -76,7 +76,7 @@
 }
 
 .hud__result-total strong {
-  font-size: clamp(3.75rem, 6vw, 5.5rem);
+  font-size: clamp(4.5rem, 7vw, 6.6rem);
   line-height: 1;
 }
 
@@ -87,13 +87,13 @@
 .hud__result-total .hud__result-top {
   margin-inline-start: auto;
   color: var(--ui-brass);
-  font-size: 1rem;
+  font-size: 0.9em;
 }
 
 .hud__result-status {
   margin: 0.5rem 0 0;
   color: var(--ui-paper);
-  font-size: 1rem;
+  font-size: 0.9em;
 }
 
 .hud__result-stats {
@@ -106,7 +106,7 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
   gap: 0.65rem;
-  padding: 0.65rem 0;
+  padding: 0.75rem 0;
   border-bottom: 1px solid var(--result-line);
   visibility: hidden;
   opacity: 0;
@@ -125,7 +125,7 @@
 .hud__result-line dd {
   margin: 0;
   color: var(--ui-cream);
-  font-size: 1.2rem;
+  font-size: 1.15em;
   font-weight: 700;
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -142,18 +142,18 @@
 .hud__result-rank {
   display: grid;
   place-items: center;
-  width: 3.25rem;
-  height: 3.25rem;
+  width: clamp(3.55rem, 4vw, 4.35rem);
+  height: clamp(3.55rem, 4vw, 4.35rem);
   border: 3px double currentColor;
   border-radius: 50%;
   color: var(--ui-brass);
-  font: 700 2.45rem / 1 var(--result-font);
+  font: 700 clamp(2.65rem, 3vw, 3.35rem) / 1 var(--result-font);
   transform: rotate(-8deg);
 }
 
 .hud__result-title {
   color: var(--ui-paper);
-  font-size: 1.25rem;
+  font-size: 1.13em;
   font-weight: 700;
 }
 
@@ -163,7 +163,10 @@
   margin: 0 var(--result-padding) var(--result-padding);
 }
 
-.hud__actions .hud__button { flex: 1; }
+.hud__actions .hud__button {
+  flex: 1;
+  font-size: clamp(1.45rem, 1.65vw, 1.75rem);
+}
 
 .hud__sign-callout {
   box-sizing: border-box;
@@ -227,13 +230,13 @@
   border: 0;
   background: transparent;
   color: var(--button-icon);
-  font: 700 1.35rem / 1.15 var(--result-font);
+  font: 700 1.35rem / 1.15 var(--pixel-font);
   cursor: pointer;
   pointer-events: auto;
 }
 
 .hud__button:is(:hover, :focus-visible),
-:is(.hud__actions, .hud__leaderboard-controls, .hud__sign-actions):not(:has(.hud__button:is(:hover, :focus-visible))) > .hud__button:not(.hud__button--secondary) {
+:is(.hud__actions, .hud__leaderboard-controls, .hud__sign-actions, .menu-dialog__actions):not(:has(.hud__button:is(:hover, :focus-visible))) > .hud__button:not(.hud__button--secondary) {
   --button-face: linear-gradient(#fff2bd, #ffdc78 46%, #efa733);
   --button-edge: #855622;
   --button-depth: #8c5a29;
@@ -304,7 +307,7 @@
   background: linear-gradient(155deg, var(--ui-pine), var(--ui-forest) 75%);
   box-shadow: 0 18px 48px #0009, inset 0 0 0 4px var(--ui-forest);
   color: var(--ui-cream);
-  font: 500 1rem / 1.35 system-ui, sans-serif;
+  font: 500 1rem / 1.35 var(--pixel-font);
 }
 
 .hud__leaderboard-controls {
@@ -338,7 +341,7 @@
 .menu-dialog--scores h2 {
   margin: 0;
   color: var(--ui-brass);
-  font: 700 clamp(1.6rem, 4vw, 2.5rem) / 1 "Pixelify Sans", system-ui, sans-serif;
+  font: 700 clamp(1.6rem, 4vw, 2.5rem) / 1 var(--pixel-font);
   text-transform: uppercase;
 }
 
@@ -419,20 +422,6 @@ axis-exit-overlay { z-index: 11002; }
   white-space: nowrap;
 }
 
-.menu-dialog--scores .menu-dialog__back {
-  min-width: 0;
-  padding: 0.55rem 0.8rem;
-  font-size: 0.9rem;
-}
-
-.menu-dialog--scores .menu-dialog__back {
-  border-color: #a68a58;
-  background: var(--ui-pine);
-  box-shadow: 0 2px 0 var(--ui-forest);
-}
-
-.menu-dialog--scores .menu-dialog__back:hover { background: #39614e; }
-
 .menu-dialog--scores {
   width: min(76rem, calc(100% - 2rem));
   max-height: calc(100dvh - 2rem);
@@ -444,6 +433,14 @@ axis-exit-overlay { z-index: 11002; }
 
 .menu-dialog__board { overflow-x: auto; }
 
+.menu-dialog__garland {
+  position: absolute;
+  inset: 0 0 auto auto;
+  width: min(18rem, 42%);
+  height: auto;
+  pointer-events: none;
+}
+
 .leaderboard-board {
   display: block;
   width: 100%;
@@ -451,13 +448,11 @@ axis-exit-overlay { z-index: 11002; }
   height: auto;
 }
 
-.menu-dialog--scores form {
+.menu-dialog__actions {
   display: flex;
   justify-content: center;
-  margin: 0;
+  margin: 0.7rem 0 0;
 }
-
-.menu-dialog--scores .menu-dialog__back { margin-top: 0.7rem; }
 
 /* Le tableau HTML reste disponible aux lecteurs d’écran derrière son dessin partagé. */
 .leaderboard-accessible {

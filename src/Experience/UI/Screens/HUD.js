@@ -10,7 +10,6 @@ import ComboLabel from "../Components/ComboLabel.js";
 import ScoreFire from "../Components/ScoreFire.js";
 import LifeBottle from "../Components/LifeBottle.js";
 import HudText from "../Components/HudText.js";
-import { createCandyCaneImage } from "../Components/MenuCandy.js";
 import ScoreSignature from "../Components/ScoreSignature.js";
 import { HUD_STYLE, PALETTES } from "../Components/hudStyle.js";
 
@@ -58,7 +57,6 @@ export default class HUD {
     this.root.className = "hud";
     this.root.hidden = true;
     this.root.lang = "fr";
-    this.root.style.setProperty("--menu-candy", `url("${createCandyCaneImage()}")`);
     this.reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     this.root.innerHTML = `
       <div class="hud__damage" aria-hidden="true"></div>

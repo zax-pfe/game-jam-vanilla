@@ -1,4 +1,4 @@
-import { HUD_STYLE, HudShape, PALETTES } from "./hudStyle.js";
+import { HUD_STYLE, HudShape, PALETTES, paint } from "./hudStyle.js";
 import HudText, { LETTER_OVERLAP } from "./HudText.js";
 
 // Message des bonnes actions : une barre jaillit, puis les lettres arrivent dessus une à une.
@@ -8,10 +8,17 @@ import HudText, { LETTER_OVERLAP } from "./HudText.js";
 // - Perfect (« HOLY SHIT! », or brillant) : elles arrivent en tournoyant, avec flash d’écran, double salve d’étincelles
 //   et scintillements, pendant que le reste de l’écran s’assombrit.
 const GRADES = {
-  Good: { text: "ÇA PASSE!", palette: "bronze", entrance: "rise", scale: 0.85, sparks: 8, glow: 0.3, waves: 0 },
-  Excellent: { text: "EXCELLENT!", palette: "silver", entrance: "slam", scale: 1, sparks: 22, glow: 0.7, waves: 1, shock: 1.45 },
+  Good: {
+    text: "ÇA PASSE!", palette: "bronze",
+    entrance: "rise", scale: 0.72, sparks: 8, glow: 0.3, waves: 0,
+  },
+  Excellent: {
+    text: "EXCELLENT!", palette: "silver",
+    entrance: "slam", scale: 1, sparks: 22, glow: 0.7, waves: 1, shock: 1.45,
+  },
   Perfect: {
-    text: "HOLY SHIT!", palette: "brightGold", entrance: "spin", scale: 1.12, sparks: 44, glow: 1, waves: 2, shock: 1.8,
+    text: "HOLY SHIT!", palette: "brightGold",
+    entrance: "spin", scale: 1.22, sparks: 44, glow: 1, waves: 2, shock: 1.8,
     spectacular: true,
   },
 };
@@ -28,17 +35,18 @@ const ENTRANCES = {
 
 // Durées en millisecondes.
 const BAR_IN = 240;
-const LETTERS_START = 170;
-const LETTER_STAGGER = 38;
-const LETTER_IN = 230;
+const LETTERS_START = 145;
+const LETTER_STAGGER = 32;
+const LETTER_IN = 210;
 const EXIT = 260;
 const TWINKLE = 420;
 
 const TWINKLE_COUNT = 26;
 const DIM_OPACITY = 0.75; // assombrissement du reste de l’écran
 
-const BAR_OVERHANG = 48; // longueur visible de chaque côté du texte
-const BAR_HEIGHT = 9;
+const BAR_OVERHANG = 45; // longueur visible de chaque côté du texte
+const BAR_HEIGHT = 8;
+const LETTER_SPACING = 4.2;
 // Demi-profil de la barre, de l’extrémité vers le centre : pointe, encoche, puis fuseau.
 const BAR_PROFILE = [[0, 0], [9, 2.3], [9, 1], [12.5, 1], [12.5, 2], [42, BAR_HEIGHT / 2]];
 
@@ -49,6 +57,49 @@ function barPath(length) {
   const top = half.map(([x, y]) => [x, BAR_HEIGHT / 2 - y]);
   const bottom = half.map(([x, y]) => [x, BAR_HEIGHT / 2 + y]).reverse();
   return "M" + [...top, ...bottom].map((point) => point.join(" ")).join("L") + "Z";
+}
+
+class GradeBar extends HudShape {
+  constructor() {
+    super("hud__banner-bar", BAR_HEIGHT);
+  }
+
+  draw() {
+    const { context, path, metrics: { scale } } = this;
+    const { top, bottom, shadow } = PALETTES[this.palette];
+    const options = { scale, height: BAR_HEIGHT };
+    const fill = [[0, shadow], [0.24, bottom], [0.35, top], [0.48, top], [0.52, bottom], [0.76, bottom], [1, shadow]];
+    context.clearRect(0, 0, context.canvas.width, context.canvas.height);
+    paint(context, path, { ...options, fill: shadow, outline: 1.3, offset: [0, 1.2] });
+    paint(context, path, { ...options, fill: "#1d1424", outline: 1 });
+    paint(context, path, { ...options, fill });
+
+    // Garder les pointes lumineuses et atténuer la barre derrière le mot.
+    const { width, height } = context.canvas;
+    const wing = (BAR_OVERHANG * scale) / width;
+    const mask = context.createLinearGradient(0, 0, width, 0);
+    mask.addColorStop(wing * 0.45, "transparent");
+    mask.addColorStop(wing, "#000c");
+    mask.addColorStop(1 - wing, "#000c");
+    mask.addColorStop(1 - wing * 0.45, "transparent");
+    context.save();
+    context.globalCompositeOperation = "destination-out";
+    context.fillStyle = mask;
+    context.fillRect(0, 0, width, height);
+    context.restore();
+  }
+}
+
+class GradeLetter extends HudText {
+  draw() {
+    const { context, path, capHeight: height, metrics: { scale } } = this;
+    const { top, bottom, shadow } = PALETTES[this.palette];
+    const fill = [[0, top], [0.35, top], [1, bottom]];
+    context.clearRect(0, 0, context.canvas.width, context.canvas.height);
+    paint(context, path, { scale, fill: shadow, outline: 1.5, offset: [0.8, 1.8] });
+    paint(context, path, { scale, fill: "#160d1e", outline: 1.65 });
+    paint(context, path, { scale, height, fill });
+  }
 }
 
 export default class GradeBanner {
@@ -65,7 +116,7 @@ export default class GradeBanner {
       <div class="hud__banner-letters"></div>
       <div class="hud__banner-letters"></div>`;
     [this.glow, this.sparks, this.shock, this.letters] = this.element.children;
-    this.barShape = new HudShape("", BAR_HEIGHT);
+    this.barShape = new GradeBar();
     this.bar = this.barShape.element;
     this.glow.after(this.bar);
     // Flash et voile sombre plein écran, placés par le HUD hors de la bannière.
@@ -83,7 +134,7 @@ export default class GradeBanner {
     this.clear();
     const { text, palette, entrance, scale, sparks, glow, waves, shock, spectacular } = GRADES[grade];
     const duration = HUD_STYLE.messageDuration * 1000;
-    const texts = [...text].map((character) => new HudText("", character, palette));
+    const texts = [...text].map((character) => new GradeLetter("", character, palette));
     const letters = texts.map(({ element }) => element);
     this.letters.replaceChildren(...letters);
     for (const element of [this.element, this.flash]) element.style.setProperty("--glow", PALETTES[palette].bottom);
@@ -92,7 +143,7 @@ export default class GradeBanner {
 
     // Lettres et barre partagent la même grille de pixels.
     const metrics = this.barShape.measure();
-    const overlap = Math.round(LETTER_OVERLAP * metrics.scale);
+    const overlap = Math.round((LETTER_OVERLAP - LETTER_SPACING) * metrics.scale);
     this.element.style.setProperty("--overlap", overlap * metrics.pixel + "px");
     for (const letter of texts) letter.render(metrics);
     const columns = letters.reduce((sum, letter) => sum + letter.width - overlap, overlap);
@@ -116,7 +167,7 @@ export default class GradeBanner {
       const salvos = [this.createSparks(sparks, palette, impact)];
       if (shock) {
         this.shock.replaceChildren(...[...text].map((character) => {
-          const letter = new HudText("", character, palette);
+          const letter = new GradeLetter("", character, palette);
           letter.render(metrics);
           return letter.element;
         }));
@@ -138,47 +189,46 @@ export default class GradeBanner {
     return animation;
   }
 
-  /** La barre jaillit du centre, surexposée, puis se referme en un trait à la fin. */
+  /** La barre jaillit du centre puis se referme en un trait à la fin. */
   animateBar(duration) {
     this.play(this.bar, [
-      { transform: "scale(0, 0.3)", filter: "brightness(4)", easing: "cubic-bezier(0.1, 0.9, 0.3, 1)" },
-      { transform: "scale(1.15, 0.6)", filter: "brightness(4)", offset: 0.55, easing: "ease-out" },
-      { transform: "scale(0.97, 1.35)", filter: "brightness(1.6)", offset: 0.8 },
+      { transform: "scale(0, 0.3)", filter: "brightness(1.65)", easing: "cubic-bezier(0.1, 0.9, 0.3, 1)" },
+      { transform: "scale(1.15, 0.6)", filter: "brightness(1.65)", offset: 0.55, easing: "ease-out" },
+      { transform: "scale(0.97, 1.35)", filter: "brightness(1.2)", offset: 0.8 },
       { transform: "none", filter: "brightness(1)" },
     ], { duration: BAR_IN });
     this.play(this.bar, [
       { transform: "none", filter: "brightness(1)" },
-      { transform: "scale(1.1, 0.35)", filter: "brightness(3)", offset: 0.45 },
-      { transform: "scale(0, 0.2)", filter: "brightness(4)" },
+      { transform: "scale(1.1, 0.35)", filter: "brightness(1.5)", offset: 0.45 },
+      { transform: "scale(0, 0.2)", filter: "brightness(1.65)" },
     ], { duration: EXIT, delay: duration - EXIT, easing: "ease-in", fill: "forwards" });
   }
 
   animateLetters(letters, { entrance, waves, impact, duration }) {
-    const bright = entrance === "rise" ? 2 : 4;
     for (const [index, letter] of letters.entries()) {
       const [from, squash, bounce] = ENTRANCES[entrance](index);
       this.play(letter, [
-        { transform: from, opacity: 0, filter: `brightness(${bright})`, easing: "cubic-bezier(0.5, 0, 0.9, 0.6)" },
-        { transform: squash, opacity: 1, filter: `brightness(${bright})`, offset: 0.6, easing: "ease-out" },
-        { transform: bounce, opacity: 1, filter: "brightness(1.5)", offset: 0.8 },
-        { transform: "none", opacity: 1, filter: "brightness(1)" },
+        { transform: from, opacity: 0, easing: "cubic-bezier(0.5, 0, 0.9, 0.6)" },
+        { transform: squash, opacity: 1, offset: 0.6, easing: "ease-out" },
+        { transform: bounce, opacity: 1, offset: 0.8 },
+        { transform: "none", opacity: 1 },
       ], { duration: LETTER_IN, delay: LETTERS_START + index * LETTER_STAGGER });
 
-      // Une vague de lumière parcourt le mot tant qu’il est affiché.
+      // Une vague parcourt le mot sans surexposer les lettres.
       const exit = duration - EXIT - 60;
       const waveDuration = 300;
       for (let count = 0; count < waves; count++) {
         const wave = impact + 160 + count * 330 + index * 35;
         if (wave + waveDuration > exit) break;
         this.play(letter, [
-          { transform: "none", filter: "brightness(1)" },
-          { transform: "translateY(-12%)", filter: "brightness(1.7)" },
-          { transform: "none", filter: "brightness(1)" },
+          { transform: "none" },
+          { transform: "translateY(-12%)" },
+          { transform: "none" },
         ], { duration: waveDuration, delay: wave, easing: "ease-in-out", fill: "none" });
       }
       this.play(letter, [
-        { transform: "none", opacity: 1, filter: "brightness(1)" },
-        { transform: "scale(1.4, 0)", opacity: 1, filter: "brightness(4)" },
+        { transform: "none", opacity: 1 },
+        { transform: "scale(1.4, 0)", opacity: 1 },
       ], { duration: EXIT * 0.6, delay: exit, easing: "ease-in", fill: "forwards" });
     }
   }
@@ -186,8 +236,8 @@ export default class GradeBanner {
   /** Onde de choc : une copie du mot grossit et s’efface. */
   animateShock(impact, size) {
     this.play(this.shock, [
-      { transform: "none", opacity: 0.75, filter: "brightness(2)" },
-      { transform: `scale(${size}, ${size * 1.25})`, opacity: 0, filter: "brightness(2)" },
+      { transform: "none", opacity: 0.27, filter: "brightness(1.55)" },
+      { transform: `scale(${size}, ${size * 1.25})`, opacity: 0, filter: "brightness(1.55)" },
     ], { duration: 420, delay: impact, easing: "cubic-bezier(0.1, 0.7, 0.4, 1)" });
     this.play(this.shock, [{ visibility: "hidden" }, { visibility: "hidden" }], { duration: impact, fill: "none" });
   }
@@ -195,7 +245,7 @@ export default class GradeBanner {
   animateImpact(impact, strength) {
     this.play(this.glow, [
       { transform: "scale(0.3, 0.2)", opacity: 0 },
-      { transform: "scale(1, 1)", opacity: strength, offset: 0.12 },
+      { transform: "scale(1, 1)", opacity: strength * 0.72, offset: 0.12 },
       { transform: "scale(1.25, 0.6)", opacity: 0 },
     ], { duration: 520, delay: impact - 40, easing: "ease-out" });
     const shake = 1.6 * strength;

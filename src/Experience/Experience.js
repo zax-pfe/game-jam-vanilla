@@ -83,7 +83,7 @@ export default class Experience {
 
   async start() {
     // Tous les assets du jeu sont chargés une fois ici, avant la première scène.
-    await Promise.all([this.debug.start(this), this.resources.load(sources), this.ui.menu.art.prepare()]);
+    await Promise.all([this.debug.start(this), this.resources.load(sources), this.ui.prepare()]);
     if (this.destroyed) return;
     this.sound.setDebug();
     await this.scenes.goTo(START_SCENE);

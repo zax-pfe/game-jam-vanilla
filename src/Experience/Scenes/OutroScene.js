@@ -22,7 +22,6 @@ export default class OutroScene extends BaseScene {
     this.instance.add(environment);
     environment.updateMatrixWorld(true);
     this.setEveningMaterials(environment);
-    await document.fonts.load('700 48px "Pixelify Sans"');
     this.leaderboard = new OutroLeaderboard(environment.getObjectByName("Leaderboard_Surface"));
     this.hud.onScoreTick = (step) => this.onSound?.("uiScore", { rate: 1 + step * 0.012 });
     this.hud.onLeaderboard = () => this.showLeaderboard();

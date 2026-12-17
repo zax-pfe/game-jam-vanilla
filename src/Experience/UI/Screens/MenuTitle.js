@@ -1,10 +1,13 @@
 import { CanvasTexture, LinearFilter, SRGBColorSpace, Vector2 } from "three/webgpu";
 import { If, all, float, max, mix, sin, smoothstep, step, texture, time, uniform, vec2, vec3 } from "three/tsl";
 import { UI_COLORS } from "../colors.js";
+import { drawMenuGarland } from "../Components/MenuGarland.js";
+import { pixelFont } from "../typography.js";
 
 const ATLAS_WIDTH = 1520;
 const ATLAS_HEIGHT = 1070;
 const TITLE_INSET = 144;
+const WHITE_WORD_GAP = 29;
 const HOLY_START = 0.08;
 const HOLY_LANDING = 0.265;
 const PUNCTUATION_START = 0.423;
@@ -28,8 +31,8 @@ const LETTERS = [
 const FIRST_LANDING = Math.min(...LETTERS.map(({ landing }) => landing));
 
 const WHITE = {
-  font: '400 93.68px "Chute de Noel Pixel", "Pixelify Sans", monospace',
-  letterSpacing: "13px",
+  font: pixelFont(93.68),
+  letterSpacing: "17px",
   fill: UI_COLORS.cream,
   shadows: [
     [0, -3.2, UI_COLORS.pine],
@@ -41,7 +44,7 @@ const WHITE = {
 };
 
 const RED = {
-  font: '400 153.65px "Chute de Noel Pixel", "Pixelify Sans", monospace',
+  font: pixelFont(153.65),
   letterSpacing: "14px",
   gradient: [[0, "#e24a3b"], [0.48, "#bd1e24"], [1, "#7d1018"]],
   shadows: [
@@ -127,42 +130,8 @@ function paintGarland(ctx) {
   const left = 12 - letter.actualBoundingBoxLeft;
   const right = letter.actualBoundingBoxRight - 12;
   const top = 6 - letter.actualBoundingBoxAscent;
-  const sag = 19;
-
-  ctx.save();
-  ctx.translate(letterX, 0);
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  ctx.moveTo(left, top);
-  ctx.quadraticCurveTo((left + right) / 2, top + sag, right, top);
-  ctx.strokeStyle = "#19151C";
-  ctx.lineWidth = 2.5;
-  ctx.stroke();
-  ctx.strokeStyle = "#654941";
-  ctx.lineWidth = 0.7;
-  ctx.stroke();
-
-  for (const [position, color, bright] of [
-    [0.2, "#FF492D", "#FFE2BE"],
-    [0.4, "#6CEF53", "#E1FFCA"],
-    [0.6, "#FFD444", "#FFF7BE"],
-    [0.8, "#63B2FF", "#E1F7FF"],
-  ]) {
-    const x = left + (right - left) * position;
-    const y = top + 2 * sag * position * (1 - position);
-    ctx.fillStyle = "#442721";
-    ctx.fillRect(x - 1.55, y, 3.1, 4.3);
-    ctx.save();
-    ctx.shadowColor = color;
-    ctx.shadowBlur = 9;
-    ctx.fillStyle = color;
-    ctx.fillRect(x - 2.9, y + 4, 5.8, 5.4);
-    ctx.fillRect(x - 1.7, y + 9.4, 3.4, 1.8);
-    ctx.restore();
-    ctx.fillStyle = bright;
-    ctx.fillRect(x - 1.55, y + 4.7, 2.5, 3.8);
-  }
-  ctx.restore();
+  drawMenuGarland(ctx, [letterX + left, top], [letterX + (left + right) / 2, top + 19],
+    [letterX + right, top], [0.2, 0.4, 0.6, 0.8]);
 }
 
 function paintCigaretteTip(ctx) {
@@ -275,21 +244,14 @@ export default class MenuTitle {
     this.ember = uniform(new Vector2());
   }
 
-  async prepare() {
-    try {
-      await Promise.all([
-        document.fonts.load(WHITE.font, "HO HO"),
-        document.fonts.load(RED.font, "HOLY SHIT!"),
-      ]);
-    } catch (error) {
-      console.warn("Chute de Noel Pixel indisponible.", error);
-    }
-
+  prepare() {
     const ctx = this.context;
     setFont(ctx, WHITE);
-    const whiteScale = 517 / ctx.measureText("HO HO").width;
+    const word = ctx.measureText("HO");
+    const wordWidth = word.actualBoundingBoxLeft + word.actualBoundingBoxRight;
+    const whiteScale = 517 / (2 * wordWidth + WHITE_WORD_GAP);
     const angle = 0.045;
-    const spacing = ctx.measureText("HO ").width * whiteScale;
+    const spacing = (wordWidth + WHITE_WORD_GAP) * whiteScale;
     const firstHo = { text: "HO", x: 84, y: 156, scale: whiteScale, angle, style: WHITE };
     const secondHo = { ...firstHo, x: firstHo.x + spacing * Math.cos(angle), y: firstHo.y + spacing * Math.sin(angle) };
     paintPart(ctx, PARTS.white, [firstHo, secondHo]);

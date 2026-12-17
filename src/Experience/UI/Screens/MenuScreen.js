@@ -2,6 +2,7 @@ import Axis, { barre } from "../../../axis/axis.js";
 import { getTopScores, SCORE_LIMIT } from "../../../axis/leaderboard.js";
 import createScoreTable from "../Components/ScoreTable.js";
 import LeaderboardBoard from "../Components/LeaderboardBoard.js";
+import { createCornerGarland } from "../Components/MenuGarland.js";
 import MenuArt, { MENU_ITEMS } from "./MenuArt.js";
 
 export default class MenuScreen {
@@ -53,13 +54,19 @@ export default class MenuScreen {
         <div class="menu-dialog__board"></div>
         <div class="leaderboard-accessible" aria-live="polite"></div>
       </div>
-      <form method="dialog"><button class="menu__start menu-dialog__back" autofocus>Retour</button></form>
+      <form class="menu-dialog__actions" method="dialog">
+        <button type="submit" class="hud__button" autofocus><span class="hud__button-label">Retour</span></button>
+      </form>
     `;
     this.heading = this.dialog.querySelector("h2");
     this.scoreBoard = new LeaderboardBoard();
     this.scoreBoard.canvas.setAttribute("aria-hidden", "true");
     this.dialog.querySelector(".menu-dialog__board").append(this.scoreBoard.canvas);
     this.dialogBody = this.dialog.querySelector("[aria-live]");
+    const garland = createCornerGarland();
+    garland.className = "menu-dialog__garland";
+    garland.setAttribute("aria-hidden", "true");
+    this.dialog.append(garland);
     root.append(this.panel, this.dialog);
     // Les contrôleurs restent inactifs derrière le classement et la confirmation Axis.
     this.exitPending = false;
@@ -142,7 +149,7 @@ export default class MenuScreen {
     this.dialog.showModal();
     this.dialog.scrollTop = 0;
     try {
-      const [scores] = await Promise.all([getTopScores(), document.fonts.load('700 84px "Pixelify Sans"')]);
+      const scores = await getTopScores();
       if (status.isConnected) {
         this.scoreBoard.paint(scores);
         status.replaceWith(createScoreTable(scores));

@@ -1,11 +1,14 @@
 import { UI_COLORS } from "./colors.js";
+import { createCandyCaneImage } from "./Components/MenuCandy.js";
 import HUD from "./Screens/HUD.js";
 import MenuScreen from "./Screens/MenuScreen.js";
+import { loadPixelFont } from "./typography.js";
 
 export default class UI {
   constructor(root) {
     this.root = root;
     for (const [name, color] of Object.entries(UI_COLORS)) root.style.setProperty(`--ui-${name}`, color);
+    root.style.setProperty("--menu-candy", `url("${createCandyCaneImage()}")`);
     this.menu = new MenuScreen(root);
     this.hud = new HUD(root);
     this.transitionFade = document.createElement("div");
@@ -13,6 +16,12 @@ export default class UI {
     this.transitionFade.setAttribute("aria-hidden", "true");
     this.transitionFade.hidden = true;
     root.append(this.transitionFade);
+  }
+
+  async prepare() {
+    await loadPixelFont();
+    this.menu.art.prepare();
+    this.hud.render();
   }
 
   setTransitionFade(opacity) {

@@ -2,6 +2,7 @@ import { CanvasTexture, LinearFilter, SRGBColorSpace, Vector4 } from "three/webg
 import { Fn, If, all, floor, mix, smoothstep, texture, uniform, vec2 } from "three/tsl";
 import { UI_COLORS } from "../colors.js";
 import { drawCandyCane } from "../Components/MenuCandy.js";
+import { pixelFont } from "../typography.js";
 import MenuTitle from "./MenuTitle.js";
 
 export const MENU_ITEMS = ["Jouer", "Classement", "Quitter"];
@@ -16,8 +17,8 @@ const MENU_TOP = FIRST_ROW - 76;
 const MENU_HEIGHT = HEIGHT - MENU_TOP;
 const BUTTON_WIDTH = 560;
 const LABEL_INSET = 58;
-const MENU_FONT = "700 60px Arial, sans-serif";
-const PLAY_FONT = "700 66px Arial, sans-serif";
+const MENU_FONT = pixelFont(66);
+const PLAY_FONT = pixelFont(72);
 const TITLE_SIZE = 0.94;
 const ENTRANCE_SECONDS = 1.65;
 
@@ -26,22 +27,25 @@ function drawMenuLabel(ctx, label, left, centerY, active) {
   const baseline = centerY + (actualBoundingBoxAscent - actualBoundingBoxDescent) / 2;
   const face = ctx.createLinearGradient(0, baseline - actualBoundingBoxAscent, 0, baseline + actualBoundingBoxDescent);
   ctx.save();
-  ctx.fillStyle = active ? "#8c5a29" : UI_COLORS.ink;
-  ctx.fillText(label, left, baseline + 6);
   if (active) {
     face.addColorStop(0, "#fff2bd");
     face.addColorStop(0.46, "#ffdc78");
     face.addColorStop(1, "#efa733");
+    ctx.fillStyle = face;
     ctx.shadowColor = "#ffab35a8";
     ctx.shadowBlur = 16;
+    ctx.fillText(label, left, baseline);
+    ctx.shadowBlur = 0;
   } else {
     face.addColorStop(0, UI_COLORS.cream);
     face.addColorStop(1, UI_COLORS.paper);
   }
-  ctx.strokeStyle = active ? "#855622" : "#603c3a";
-  ctx.lineWidth = active ? 5 : 4.5;
+
+  ctx.fillStyle = UI_COLORS.ink;
+  ctx.fillText(label, left, baseline + 7);
+  ctx.strokeStyle = "#603c3a";
+  ctx.lineWidth = 5.5;
   ctx.strokeText(label, left, baseline);
-  ctx.shadowBlur = 0;
   ctx.fillStyle = face;
   ctx.fillText(label, left, baseline);
   ctx.restore();
