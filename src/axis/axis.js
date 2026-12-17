@@ -1,7 +1,5 @@
 import { Axis } from "axis-api";
 
-// Voir Controller.js pour l'utilisation de la barre
-
 export const barreState = { x: 0, r: 0 };
 export const barre = Axis.getAlternativeController("babyfoot");
 Axis.registerKeys("Enter", "a", 1);

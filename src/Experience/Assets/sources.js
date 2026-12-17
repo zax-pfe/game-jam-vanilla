@@ -9,13 +9,11 @@ export default [
   { name: "santa", path: "models/Santa/Santa Animated.glb" },
   { name: "santaIntro", path: "models/Santa/Santa Intro.glb" },
   { name: "chimneyDecor", path: "models/chimney/decor.glb", optional: true },
-  { name: "bottle", path: "models/Collectibles/bottle.glb", optional: true },
+  { name: "bottle", path: "models/Collectibles/bottle.glb" },
 
   // Objets à ramasser (World/Collectible/)
   { name: "cookie", path: "models/Collectibles/cookie.glb" },
   { name: "shot", path: "models/Collectibles/shot.glb" },
-  // « Whiskey » d'ansron55 (Sketchfab, licence CC BY : créditer l'auteur), allégé dans Blender.
-  { name: "whiskey", path: "models/Collectibles/whiskey.glb" },
 
   // Textures
   { name: "brickColor", type: "texture", path: "textures/chimney/brick-base-color-dark.webp", optional: true },

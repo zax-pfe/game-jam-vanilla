@@ -9,15 +9,33 @@ import {
   MeshBasicNodeMaterial,
   Vector3,
 } from "three/webgpu";
-import { modelWorldMatrix, normalLocal, positionLocal, sin, time, uniform } from "three/tsl";
+import {
+  modelWorldMatrix,
+  normalLocal,
+  positionLocal,
+  sin,
+  time,
+  uniform,
+} from "three/tsl";
+import { STAR, createStar } from "./star.js";
 
-// Contour lumineux de tous les objets à ramasser (réglable dans #debug > Collectibles).
-export const outline = {
-  color: uniform(new Color("#c4692a")),
-  width: uniform(0.01),
-  glow: uniform(0.1),
-  pulse: uniform(0.45),
-};
+// Contour lumineux des objets à ramasser : chaque type a le sien (static outline), réglable dans
+// #debug > Collectibles. La couleur finale = color × glow : au-dessus de 1, le bloom le fait rayonner.
+const outlines = new Map();
+
+/** Les réglages du contour d'un type d'objet (créés une fois, partagés par tous ses exemplaires). */
+export function outlineOf(Item) {
+  if (!outlines.has(Item)) {
+    const { color, width, glow, pulse } = Item.outline;
+    outlines.set(Item, {
+      color: uniform(new Color(color)),
+      width: uniform(width),
+      glow: uniform(glow),
+      pulse: uniform(pulse),
+    });
+  }
+  return outlines.get(Item);
+}
 
 /**
  * Un objet à ramasser : ce que TOUS les objets ont en commun.
@@ -33,6 +51,10 @@ export default class Collectible {
   // Attrapé s'il passe à moins de `xy` du Père Noël ; aspiré dès qu'il est à `ahead` devant lui.
   static reach = { ahead: 1.5, behind: 0.6, xy: 1.2 };
   static size = 0.6; // taille à l'écran (le plus grand côté du modèle)
+  // Contour : doré par défaut (les bonus sont chauds et lumineux). Un objet peut écrire le sien.
+  static outline = { color: "#ffb347", width: 0.015, glow: 1.6, pulse: 0.35 };
+  // Objets rares : une étoile discrète derrière, de la couleur de leur rôle (null = pas d'étoile).
+  static star = null;
 
   /** Ce que fait l'objet quand il est avalé. Chaque objet écrit le sien. */
   onEat() {}
@@ -53,11 +75,13 @@ export default class Collectible {
     const box = new Box3().setFromObject(model);
     const fileSize = box.getSize(new Vector3());
     model.position.sub(box.getCenter(new Vector3()));
-    addOutline(model);
+    addOutline(model, outlineOf(this.constructor));
 
     // Le côté le plus fin (l'épaisseur) regarde la caméra.
-    if (fileSize.y < fileSize.x && fileSize.y < fileSize.z) this.wrapper.rotation.x = Math.PI / 2;
-    else if (fileSize.x < fileSize.y && fileSize.x < fileSize.z) this.wrapper.rotation.y = Math.PI / 2;
+    if (fileSize.y < fileSize.x && fileSize.y < fileSize.z)
+      this.wrapper.rotation.x = Math.PI / 2;
+    else if (fileSize.x < fileSize.y && fileSize.x < fileSize.z)
+      this.wrapper.rotation.y = Math.PI / 2;
 
     this.wrapper.add(model);
     this.spin.add(this.wrapper);
@@ -65,7 +89,17 @@ export default class Collectible {
     parent.add(this.root);
 
     this.baseScale = 1 / Math.max(fileSize.x, fileSize.y, fileSize.z);
-    this.settings = { size: this.constructor.size, spin: 0.6, tilt: 20, bob: 0.12 };
+    if (this.constructor.star) {
+      this.star = createStar(this.constructor.star);
+      this.star.position.z = -0.2 / this.constructor.size / this.baseScale;
+      this.root.add(this.star);
+    }
+    this.settings = {
+      size: this.constructor.size,
+      spin: 0.6,
+      tilt: 20,
+      bob: 0.12,
+    };
     this.home = new Vector3();
     this.elapsed = 0;
     this.reset();
@@ -79,7 +113,6 @@ export default class Collectible {
     this.root.scale.setScalar(this.settings.size * this.baseScale);
   }
 
-
   /** Attrapé : il va filer dans la bouche du Père Noël (comme Kirby). */
   startEating() {
     this.collected = true;
@@ -91,7 +124,11 @@ export default class Collectible {
     this.elapsed += delta;
     this.mixer?.update(delta);
     const { spin, tilt, bob, size } = this.settings;
-    this.spin.rotation.set(MathUtils.degToRad(tilt), this.elapsed * spin * Math.PI * 2, 0);
+    this.spin.rotation.set(
+      MathUtils.degToRad(tilt),
+      this.elapsed * spin * Math.PI * 2,
+      0,
+    );
 
     if (this.eating) {
       if (!this.root.visible) return false; // déjà avalé
@@ -100,12 +137,21 @@ export default class Collectible {
       const k = this.eating.t;
       this.root.position.lerpVectors(this.eating.from, mouth, k * k);
       const base = size * this.baseScale;
-      this.root.scale.set(base * (1 - 0.7 * k), base * (1 + 0.8 * k), base * (1 - 0.7 * k));
+      this.root.scale.set(
+        base * (1 - 0.7 * k),
+        base * (1 + 0.8 * k),
+        base * (1 - 0.7 * k),
+      );
       if (k < 1) return false;
       this.root.visible = false;
       return true;
     }
 
+    if (this.star) {
+      this.star.material.rotation = this.elapsed * STAR.spin;
+      const breathe = 1 + Math.sin(this.elapsed * 2.2) * STAR.breathe;
+      this.star.scale.setScalar((STAR.size * breathe) / this.baseScale);
+    }
     this.root.position.x = this.home.x;
     this.root.position.y = this.home.y + Math.sin(this.elapsed * 3) * bob;
     this.root.position.z = this.home.z;
@@ -117,11 +163,17 @@ export default class Collectible {
  * Coque inversée : une copie du maillage, gonflée le long de ses normales,
  * dont on ne dessine que l'intérieur (BackSide). Le vrai objet la cache, sauf sur les bords.
  */
-function addOutline(model) {
+function addOutline(model, outline) {
   const material = new MeshBasicNodeMaterial({ side: BackSide });
   const scale = modelWorldMatrix.element(0).xyz.length();
-  material.positionNode = positionLocal.add(normalLocal.mul(outline.width.div(scale)));
-  const pulse = sin(time.mul(5)).mul(0.5).add(0.5).mul(outline.pulse).oneMinus();
+  material.positionNode = positionLocal.add(
+    normalLocal.mul(outline.width.div(scale)),
+  );
+  const pulse = sin(time.mul(5))
+    .mul(0.5)
+    .add(0.5)
+    .mul(outline.pulse)
+    .oneMinus();
   material.colorNode = outline.color.mul(outline.glow).mul(pulse);
 
   const meshes = [];

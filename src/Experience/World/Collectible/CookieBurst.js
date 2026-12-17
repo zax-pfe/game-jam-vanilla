@@ -1,4 +1,11 @@
-import { BoxGeometry, Color, Group, Mesh, MeshBasicNodeMaterial, Vector3 } from "three/webgpu";
+import {
+  BoxGeometry,
+  Color,
+  Group,
+  Mesh,
+  MeshBasicNodeMaterial,
+  Vector3,
+} from "three/webgpu";
 
 /**
  * Le cookie éclate en miettes : plein de petits morceaux bruns qui jaillissent,
@@ -23,14 +30,17 @@ export default class CookieBurst {
     this.group.name = "Cookie burst";
     parent.add(this.group);
 
-    const shape = new BoxGeometry(1, 0.8, 0.4); // éclats plats plutôt que des cubes
-    // 2 bruns, pour que ça ressemble à de la pâte et du chocolat.
-    const dough = new MeshBasicNodeMaterial({ color: new Color("#a8642c") });
-    const chocolate = new MeshBasicNodeMaterial({ color: new Color("#4a2612") });
+    const shape = new BoxGeometry(1, 0.8, 0.4);
+    const dough = new MeshBasicNodeMaterial({
+      color: new Color("#ffc46b").multiplyScalar(1.3),
+    });
+    const chocolate = new MeshBasicNodeMaterial({
+      color: new Color("#6b3a1c"),
+    });
 
     this.particles = [];
     for (let i = 0; i < POOL; i++) {
-      const mesh = new Mesh(shape, i % 4 === 0 ? chocolate : dough);
+      const mesh = new Mesh(shape, i % 5 === 0 ? chocolate : dough);
       mesh.visible = false;
       this.group.add(mesh);
       this.particles.push({ mesh, velocity: new Vector3(), age: 0, size: 1 });
@@ -52,7 +62,11 @@ export default class CookieBurst {
       // Dans tous les sens, plutôt vers le haut : elles retombent ensuite.
       const angle = Math.random() * Math.PI * 2;
       const speed = BURST.speed * (0.5 + 0.5 * scale) * (0.5 + Math.random());
-      particle.velocity.set(Math.cos(angle) * speed, Math.sin(angle) * speed + 1.5, (Math.random() - 0.2) * 1.5);
+      particle.velocity.set(
+        Math.cos(angle) * speed,
+        Math.sin(angle) * speed + 1.5,
+        (Math.random() - 0.2) * 1.5,
+      );
     }
   }
 

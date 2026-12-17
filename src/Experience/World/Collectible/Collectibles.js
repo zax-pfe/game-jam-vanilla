@@ -1,15 +1,15 @@
 import { Vector3 } from "three/webgpu";
 import { OBSTACLE_SPACING } from "../../Game/config.js";
-import { outline } from "./Collectible.js";
+import { outlineOf } from "./Collectible.js";
 import Cookie from "./Cookie.js";
 import Shot from "./Shot.js";
-import Whiskey from "./Whiskey.js";
+import Bottle from "./Bottle.js";
 import CookieBurst, { BURST } from "./CookieBurst.js";
 import SantaEffects from "./SantaEffects.js";
 import { RULES, planSegment } from "./placement.js";
 
 // Objets de la partie
-const TYPES = [Cookie, Shot, Whiskey];
+const TYPES = [Cookie, Shot, Bottle];
 
 const MOUTH = { y: 0.25, z: 0.3 };
 const AHEAD = 70;
@@ -127,13 +127,15 @@ export default class Collectibles {
     folder.add(RULES, "shotChance", 0, 1, 0.05).name("Shots : chance par mur");
     folder.add(RULES.shots, "min", 0, 4, 1).name("Shots : min");
     folder.add(RULES.shots, "max", 0, 4, 1).name("Shots : max");
-    folder.add(RULES, "whiskeyChance", 0, 1, 0.05).name("Whisky : chance par mur");
-    folder.addColor(outline.color, "value").name("Contour : couleur");
-    folder
-      .add(outline.width, "value", 0, 0.15, 0.005)
-      .name("Contour : épaisseur");
-    folder.add(outline.glow, "value", 0, 5, 0.1).name("Contour : brillance");
-    folder.add(outline.pulse, "value", 0, 1, 0.05).name("Contour : clignote");
+    folder.add(RULES, "bottleChance", 0, 1, 0.05).name("Bouteille : chance par mur");
+    for (const Item of TYPES) {
+      const outline = outlineOf(Item);
+      const name = `Contour ${Item.type}`;
+      folder.addColor(outline.color, "value").name(`${name} : couleur`);
+      folder.add(outline.width, "value", 0, 0.15, 0.005).name(`${name} : épaisseur`);
+      folder.add(outline.glow, "value", 0, 5, 0.1).name(`${name} : brillance`);
+      folder.add(outline.pulse, "value", 0, 1, 0.05).name(`${name} : clignote`);
+    }
     folder
       .add(Cookie.reach, "xy", 0.2, 3, 0.05)
       .name("Cookie : ramassage rayon");

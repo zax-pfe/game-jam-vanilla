@@ -31,7 +31,10 @@ export default class Experience {
     this.sound = new SoundManager(this.debug);
     this.listenButtons(uiRoot);
     this.scenes.onChange = (name) => this.sound.onSceneChange(name);
-    this.scenes.onCollect = (Item) => this.sound.collect(Item.sound, Item.voiceChance);
+    this.scenes.onCollect = (Item) => {
+      this.sound.collect(Item.sound, Item.voiceChance);
+      if (Item.drunk) this.sound.drunk(Item.drunk); // objet alcoolisé : le son s'étouffe (voir SoundManager)
+    };
     // Une scène demande un son à un moment précis (ex. le saut de l'intro).
     // ifQuiet : seulement si aucune voix ne parle déjà (le glouglou pendant le menu).
     // fadeIn : le son monte en fondu (secondes), ex. le vent quand il entre dans la cheminée.

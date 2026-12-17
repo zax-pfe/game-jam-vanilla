@@ -164,13 +164,13 @@ export default {
     files: ["voice-01", "voice-02", "voice-03", "voice-04", "voice-05"],
     volume: MIX.voice,
   },
-  whiskeySfx: {
+  lifeBottleSfx: {
     type: "sfx",
     folder: "sounds/collectible/shot/",
     files: ["sfx-glass"],
     volume: MIX.sfx,
   },
-  whiskey: {
+  lifeBottle: {
     type: "voice",
     folder: "sounds/animation/",
     files: ["voice-drink"],

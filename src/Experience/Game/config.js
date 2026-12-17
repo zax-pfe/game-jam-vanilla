@@ -54,7 +54,7 @@ export const GAME_SETTINGS = {
   points: { Perfect: 250, Excellent: 200, Good: 150, OK: 100, Cheater: 30, "Not passed": 0 },
   // Points d’un objet ramassé (clé = static type de l’objet, voir World/Collectible/).
   // Pas multipliés par le combo, et ils ne le cassent pas.
-  collectibles: { cookie: 200, shot: 0, whiskey: 0 },
+  collectibles: { cookie: 200, shot: 0, bottle: 0 },
   // Combo selon le nombre de Excellent et Perfect (« HOLY SHIT! ») d’affilée, du plus long au plus court.
   // Il multiplie les points des portes. Toute autre note le remet à zéro.
   combos: [

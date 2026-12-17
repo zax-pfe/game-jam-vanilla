@@ -9,6 +9,7 @@ import soundLibrary from "./soundLibrary.js";
  *   collect("cookie")    bonus ramassé : bruitage un demi-ton plus aigu à chaque fois, parfois une réplique
  *   resetSeries()        piège touché : la série de notes repart du bas
  *   stop("wind")         arrête un son en fondu
+ *   drunk(3)             il a bu : tout le son est étouffé pendant 3 s, puis redevient net
  *
  * Les sons liés aux scènes (menu, départ, vent) sont gérés ici, dans onSceneChange().
  * Si le navigateur bloque encore le son (pas encore de clic ni de touche),
@@ -146,6 +147,42 @@ export default class SoundManager {
     this.series = {};
   }
 
+  /**
+   * Il a bu : TOUT le son devient étouffé (comme sous l'eau, ou à travers un mur), un peu plus grave,
+   * pendant `seconds`, puis redevient net. Un 2e verre pendant l'effet le relance.
+   *
+   * Comment : Howler envoie tous les sons dans Howler.masterGain, puis vers les haut-parleurs.
+   * On glisse un filtre « passe-bas » (il coupe les aigus) entre les deux. 20 000 Hz = pas d'effet,
+   * 600 Hz = très étouffé.
+   */
+  drunk(seconds = 3, { muffle = 600, rate = 0.94 } = {}) {
+    const ctx = Howler.ctx;
+    if (!ctx || !Howler.masterGain) return;
+    if (!this.filter) {
+      this.filter = ctx.createBiquadFilter();
+      this.filter.type = "lowpass";
+      this.filter.frequency.value = 20000;
+      Howler.masterGain.disconnect();
+      Howler.masterGain.connect(this.filter);
+      this.filter.connect(ctx.destination);
+    }
+    const now = ctx.currentTime;
+    const frequency = this.filter.frequency;
+    frequency.cancelScheduledValues(now);
+    frequency.setValueAtTime(frequency.value, now);
+    frequency.exponentialRampToValueAtTime(muffle, now + 0.25);
+    frequency.setValueAtTime(muffle, now + seconds);
+    frequency.exponentialRampToValueAtTime(20000, now + seconds + 1.2);
+
+    clearTimeout(this.drunkTimer);
+    for (const name of ["gameMusic", "wind"])
+      for (const sound of this.sounds[name] ?? []) sound.rate(rate);
+    this.drunkTimer = setTimeout(() => {
+      for (const name of ["gameMusic", "wind"])
+        for (const sound of this.sounds[name] ?? []) sound.rate(1);
+    }, seconds * 1000);
+  }
+
   setMuted(muted) {
     this.muted = muted;
     Howler.mute(muted);
@@ -165,10 +202,11 @@ export default class SoundManager {
     add("Mur réussi", () => this.play("wallSuccess"));
     add("Mur percuté", () => this.play("wallHit"));
     add("Coincé", () => this.play("wallStuck"));
-    for (const type of ["cookie", "shot", "whiskey", "letter"]) {
+    for (const type of ["cookie", "shot", "lifeBottle", "letter"]) {
       add(`Ramasser : ${type}`, () => this.collect(type, 1)); // la voix à chaque appui
     }
     add("Toucher un piège (reset)", () => this.resetSeries());
+    add("Il a bu (son étouffé 3 s)", () => this.drunk(3));
     add("Perdu", () => this.play("lose"));
     add("Gagné", () => this.play("win"));
 

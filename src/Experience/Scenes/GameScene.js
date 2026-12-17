@@ -1,3 +1,4 @@
+import leds from "../Light/LedManager.js";
 import {
   Color,
   Group,
@@ -76,8 +77,15 @@ export default class GameScene extends BaseScene {
     this.smoke = new ChimneySmoke(this.instance, this.chimney);
     this.game = new GameManager();
     this.hud?.connect(this.game);
-    this.chimney.scroll.value = getStartScroll(INTRO_FALL_DURATION, this.cameraPosition[2], this.game.fallSpeed);
-    this.game.on("damage", () => this.camera.shake());
+    this.chimney.scroll.value = getStartScroll(
+      INTRO_FALL_DURATION,
+      this.cameraPosition[2],
+      this.game.fallSpeed,
+    );
+    this.game.on("damage", () => {
+      this.camera.shake();
+      leds.hit();
+    });
     this.controller = new ControllerAbuse();
     this.warningFacing = new Quaternion();
     this.worldElapsed = 0;
@@ -94,16 +102,31 @@ export default class GameScene extends BaseScene {
     this.santaRoll.name = "Santa Roll";
     this.instance.add(this.santaRoll);
     this.santa = new Santa(this.santaRoll, items.get("santa"));
-    this.santa.root.rotation.set(MathUtils.degToRad(-105), 0, MathUtils.degToRad(1));
+    this.santa.root.rotation.set(
+      MathUtils.degToRad(-105),
+      0,
+      MathUtils.degToRad(1),
+    );
     this.environment.lightSanta(this.santa.root);
-    this.collectibles = new Collectibles(this.instance, items, this.santaRoll, this.santa, MOVE_RANGE);
+    this.collectibles = new Collectibles(
+      this.instance,
+      items,
+      this.santaRoll,
+      this.santa,
+      MOVE_RANGE,
+    );
     // Item = le type d’objet ramassé (Cookie…) : Item.type pour les points, Item.sound pour le son.
     this.collectibles.onCollect = (Item) => {
       this.game.collect(Item); // les points (GameManager.js)
       this.onCollect?.(Item); // le son (Experience.js)
     };
     this.obstacles = new Obstacles(
-      this.instance, this.chimney, this.santa, this.santa.root.rotation, this.camera.instance, this.decorations,
+      this.instance,
+      this.chimney,
+      this.santa,
+      this.santa.root.rotation,
+      this.camera.instance,
+      this.decorations,
     );
     this.obstacles.on("passage", (passage) => {
       this.game.pass(passage);
@@ -114,8 +137,10 @@ export default class GameScene extends BaseScene {
     applyWorldEffects(this.instance, vents);
     this.collectibles.prepare = (object) => applyWorldEffects(object, vents);
     // Les décors sont clonés au fil du défilement : on traite aussi les modèles sources.
-    for (const model of Object.values(this.decorations.models).flat()) applyWorldEffects(model, vents);
-    if (this.decorations.obstacleGarland) applyWorldEffects(this.decorations.obstacleGarland, vents);
+    for (const model of Object.values(this.decorations.models).flat())
+      applyWorldEffects(model, vents);
+    if (this.decorations.obstacleGarland)
+      applyWorldEffects(this.decorations.obstacleGarland, vents);
     this.obstacles.prepareReveal();
     if (this.canvas) {
       this.mouse = new MouseController(this.canvas, (x, y, now) =>
@@ -132,9 +157,10 @@ export default class GameScene extends BaseScene {
   setPlayer(roll, size) {
     if (this.game.status !== "playing") return;
     this.santaRoll.rotation.z = roll;
-    const scale = size <= 0.5
-      ? MathUtils.lerp(PLAYER_MAX_SCALE, 1, size * 2)
-      : MathUtils.lerp(1, PLAYER_MIN_SCALE, (size - 0.5) * 2);
+    const scale =
+      size <= 0.5
+        ? MathUtils.lerp(PLAYER_MAX_SCALE, 1, size * 2)
+        : MathUtils.lerp(1, PLAYER_MIN_SCALE, (size - 0.5) * 2);
     this.santa.root.scale.setScalar(scale);
     this.updatePassageDebug?.();
   }
@@ -174,11 +200,16 @@ export default class GameScene extends BaseScene {
   get speedEffect() {
     if (this.game.status === "paused") return 0;
     // À la fin, les effets de vitesse retombent avec le défilement.
-    const endRatio = this.game.status === "playing" ? 1 : this.depthEnding?.effectRatio ?? 0;
+    const endRatio =
+      this.game.status === "playing" ? 1 : (this.depthEnding?.effectRatio ?? 0);
     if (endRatio === 0) return 0;
 
     const speedRatio = this.game.fallSpeed / REFERENCE_FALL_SPEED;
-    const progress = MathUtils.smoothstep(speedRatio, 1, FULL_SPEED_EFFECT_RATIO);
+    const progress = MathUtils.smoothstep(
+      speedRatio,
+      1,
+      FULL_SPEED_EFFECT_RATIO,
+    );
     const intensity = MathUtils.lerp(INITIAL_SPEED_EFFECT, 1, progress);
     return intensity * speedRatio * this.game.timeScale * endRatio;
   }
@@ -195,7 +226,8 @@ export default class GameScene extends BaseScene {
       const now = performance.now();
       if (now - this.warningStarted >= 1800 && this.controller.isQuiet(now)) {
         this.santaRoll.rotation.z = this.previousRoll;
-        this.obstacles.rotationTarget = this.obstacles.active?.rotation ?? this.obstacles.freeRotation;
+        this.obstacles.rotationTarget =
+          this.obstacles.active?.rotation ?? this.obstacles.freeRotation;
         this.controller.reset();
         this.game.resume();
       }
@@ -210,7 +242,9 @@ export default class GameScene extends BaseScene {
     if (this.game.elapsed >= INTRO_FALL_DURATION) this.obstacles.posing = true;
     this.chimney.fallSpeed = this.game.fallSpeed;
     this.game.updateTimeScale(this.nearestWallDistance());
-    this.advanceTunnel(Math.min(activeTime, MAX_PLAY_STEP) * this.game.timeScale);
+    this.advanceTunnel(
+      Math.min(activeTime, MAX_PLAY_STEP) * this.game.timeScale,
+    );
     this.updatePassageDebug?.();
     this.hud?.update(this.game, this.santaRoll.rotation.z, realDelta);
     this.game.checkEnd();
@@ -247,7 +281,8 @@ export default class GameScene extends BaseScene {
     const { position } = this.santaRoll;
     for (const axis of ["x", "y"]) {
       const target = direction[axis] * MOVE_RANGE[axis];
-      this.velocity[axis] += (target - position[axis]) * SPRING.stiffness * delta;
+      this.velocity[axis] +=
+        (target - position[axis]) * SPRING.stiffness * delta;
       this.velocity[axis] *= SPRING.damping;
       position[axis] += this.velocity[axis] * delta;
     }
@@ -317,7 +352,11 @@ export default class GameScene extends BaseScene {
       startSantaScale: scale.x,
       startRoll: this.santaRoll.rotation.z,
       startOffset: this.santaRoll.position.clone(),
-      santaPosition: new Vector3(0, this.chimney.height * 0.32, position.z + 0.12),
+      santaPosition: new Vector3(
+        0,
+        this.chimney.height * 0.32,
+        position.z + 0.12,
+      ),
       santaRotation: new Quaternion(Math.SQRT1_2, 0, 0, Math.SQRT1_2),
     };
     this.instance.background = END_FOG;
@@ -339,7 +378,9 @@ export default class GameScene extends BaseScene {
       const transitionEnd = END_DURATION + END_FADE_DURATION;
       if (shot.elapsed >= transitionEnd) return;
       shot.elapsed = Math.min(shot.elapsed + delta, transitionEnd);
-      this.hud?.setEndingFade(MathUtils.smoothstep(shot.elapsed, END_DURATION, transitionEnd));
+      this.hud?.setEndingFade(
+        MathUtils.smoothstep(shot.elapsed, END_DURATION, transitionEnd),
+      );
       if (shot.elapsed >= transitionEnd) this.onFinish?.(this.game.result);
       return;
     }
@@ -460,7 +501,10 @@ export default class GameScene extends BaseScene {
 
   updatePassageCamera() {
     const passedZ = this.camera.instance.position.z + OBSTACLE_THICKNESS / 2;
-    const returnZ = Math.max(passedZ + 0.1, Math.min(passedZ + 3.8, this.chimney.recycleZ));
+    const returnZ = Math.max(
+      passedZ + 0.1,
+      Math.min(passedZ + 3.8, this.chimney.recycleZ),
+    );
     for (const { mesh, center } of this.obstacles.walls) {
       const z = mesh.position.z;
       const approachZ = z - this.santa.root.position.z;
@@ -504,7 +548,8 @@ export default class GameScene extends BaseScene {
     wallFade.add(fadeOut, "start", 0, 15, 0.1).name("Start (m)");
     wallFade.add(fadeOut, "end", 0, 15, 0.1).name("End (m)");
     const cross = debug.addFolder("X cross light", obstacles);
-    const { yellowColor, blueColor, yellowIntensity, blueIntensity } = this.obstacles.crossLights;
+    const { yellowColor, blueColor, yellowIntensity, blueIntensity } =
+      this.obstacles.crossLights;
     cross.add(yellowIntensity, "value", 0, 3, 0.05).name("Yellow intensity");
     cross.addColor(yellowColor, "value").name("Yellow color");
     cross.add(blueIntensity, "value", 0, 3, 0.05).name("Blue intensity");
@@ -527,14 +572,20 @@ export default class GameScene extends BaseScene {
     const tunnel = debug.addFolder("Tunnel", lights);
     tunnel.add(environment.ambient, "intensity", 0, 5, 0.01).name("Ambient");
     tunnel.addColor(environment.ambient, "color").name("Ambient color");
-    const [nearGlow, deepGlow] = environment.tunnelLights.map(({ light }) => light);
+    const [nearGlow, deepGlow] = environment.tunnelLights.map(
+      ({ light }) => light,
+    );
     tunnel.add(nearGlow, "intensity", 0, 160, 1).name("Near glow");
     tunnel.add(deepGlow, "intensity", 0, 160, 1).name("Deep glow");
     tunnel.add(environment.coolFill, "intensity", 0, 120, 1).name("Cool fill");
     const santaLights = debug.addFolder("Santa lights", lights);
-    santaLights.add(environment.santaFill, "intensity", 0, 160, 1).name("Key intensity");
+    santaLights
+      .add(environment.santaFill, "intensity", 0, 160, 1)
+      .name("Key intensity");
     santaLights.addColor(environment.santaFill, "color").name("Key color");
-    santaLights.add(environment.santaRim, "intensity", 0, 120, 1).name("Rim intensity");
+    santaLights
+      .add(environment.santaRim, "intensity", 0, 120, 1)
+      .name("Rim intensity");
     santaLights.addColor(environment.santaRim, "color").name("Rim color");
   }
 
@@ -547,18 +598,33 @@ export default class GameScene extends BaseScene {
     };
     folder.add({ play }, "play").name("Play ending");
     const depth = folder.addFolder("Depth settings").close();
-    depth.add(ENDING_SETTINGS, "santaAnimation", [...this.santa.actions.keys()]).name("Santa animation");
+    depth
+      .add(ENDING_SETTINGS, "santaAnimation", [...this.santa.actions.keys()])
+      .name("Santa animation");
     depth.add(ENDING_SETTINGS, "distance", 5, 50, 1).name("Distance (m)");
-    depth.add(ENDING_SETTINGS, "easePower", 1, 5, 0.1).name("Ease in-out power");
-    depth.add(ENDING_SETTINGS, "slowDuration", 0.2, 5, 0.1).name("Slow down (s)");
+    depth
+      .add(ENDING_SETTINGS, "easePower", 1, 5, 0.1)
+      .name("Ease in-out power");
+    depth
+      .add(ENDING_SETTINGS, "slowDuration", 0.2, 5, 0.1)
+      .name("Slow down (s)");
     depth.add(ENDING_SETTINGS, "duration", 1, 8, 0.1).name("Before black (s)");
-    depth.add(ENDING_SETTINGS, "fadeDuration", 0.1, 3, 0.1).name("Fade to black (s)");
+    depth
+      .add(ENDING_SETTINGS, "fadeDuration", 0.1, 3, 0.1)
+      .name("Fade to black (s)");
   }
 
   setPassageDebug(folder) {
-    const labels = ["Pose", "Player angle", "Wall angle", "Angle to target", "Player scale", "Wall scale"];
-    const values = Object.fromEntries(labels.map(label => [label, "—"]));
-    const inputs = labels.map(label => {
+    const labels = [
+      "Pose",
+      "Player angle",
+      "Wall angle",
+      "Angle to target",
+      "Player scale",
+      "Wall scale",
+    ];
+    const values = Object.fromEntries(labels.map((label) => [label, "—"]));
+    const inputs = labels.map((label) => {
       const { input } = folder.addString(values, label);
       input.readOnly = true;
       return input;

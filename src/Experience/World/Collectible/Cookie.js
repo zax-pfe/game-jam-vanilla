@@ -7,6 +7,21 @@ export default class Cookie extends Collectible {
   static sound = "cookie";
   static voiceChance = 0.4; // une réplique 2 fois sur 5
   static reach = { ahead: 1.5, behind: 0.6, xy: 1.2 };
+  static outline = { ...Collectible.outline, width: 0.005 }; // contour fin : il y en a beaucoup
+  static glow = 0.45; // sa texture brille un peu : il ne se perd plus dans les briques sombres
+
+  constructor(...args) {
+    super(...args);
+    this.model.traverse((child) => {
+      const material = child.material;
+      // Pas le contour (sans emissive) ; matériau partagé par tous les cookies : une seule fois.
+      if (!material?.emissive || material.userData.glow) return;
+      material.emissiveMap = material.map;
+      material.emissive.setScalar(Cookie.glow);
+      material.userData.glow = true;
+      material.needsUpdate = true;
+    });
+  }
 
   onEat({ crumbs, santa }) {
     crumbs();
