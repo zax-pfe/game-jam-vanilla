@@ -35,6 +35,30 @@ const CAMERA_OVER_SHAFT = 9.63;
 const DIVE_FADE_START = 10.19;
 const DIVE_BLACK = 10.47;
 const CAMERA_FOLLOW_HEIGHT = 2.7;
+// Gorgée dans « Sitting + Drinking » : la bouteille arrive à la bouche à 9,4 s (et y reste jusqu'à 12,9 s).
+const DRINK_AT = 9.45;
+// Sons de l'intro, en secondes dans le clip « Full Intro » (mesurés sur les os du Père Noël).
+// [moment, son, options, version] : sans version, le son joue à chaque fois.
+// Deux versions des voix, tirées au hasard à chaque partie :
+//   "courte" = « hop » + « allez allez » en se levant, puis une phrase devant la cheminée ;
+//   "longue" = une seule longue phrase, de quand il se lève jusqu'à l'élan du saut.
+const LONG_VERSION_CHANCE = 1 / 3;
+const INTRO_SOUNDS = [
+  [1.0, "bottleSfx"], // il lance la bouteille : le bruit part quand son bras est tendu (1 s)
+  [2.4, "getUpHop", null, "courte"], // « hop » : les hanches décollent du toit
+  [3.15, "getUp", null, "courte"], // « allez allez », une fois debout (2,4 à 3,9 s)
+  [5.65, "introChimney", { ifQuiet: true }, "courte"], // devant la cheminée (~2,8 s), seulement s'il s'est tu
+  [2.4, "introLong", null, "longue"], // la longue phrase (5,7 s) : finit à 8,1 s, avant l'élan
+  [3.0, "steps"], // pas dans la neige : chaque pied qui se repose
+  [4.1, "steps"],
+  [4.7, "steps"],
+  [5.35, "steps"],
+  [JUMP_TAKEOFF - 0.17, "jump"], // « hop » de l'élan (dossier jump/, voice-01 ou 02) : les jambes poussent (8,8 s)
+  [JUMP_TAKEOFF, "jumpSfx"], // il quitte le toit
+  [JUMP_TAKEOFF + 0.5, "startGame"], // réplique de départ (« Hiya », « Banzai »…)
+  [DIVE_FADE_START, "wallSuccessSfx"], // whoosh : il entre dans le conduit
+  [DIVE_FADE_START + 0.15, "wind", { fadeIn: 0.8 }], // le vent de la chute démarre et continue dans la partie
+];
 const CITY_BACKDROP_POSITION = [-0.82, 22, -34];
 const SANTA_LIGHT_HEIGHT = new Vector3(0, 0.98, 0);
 const SANTA_KEY_OFFSET = new Vector3(-1.05, 0.85, 2.3);
@@ -156,13 +180,14 @@ export default class IntroScene extends BaseScene {
     const previousTime = action?.time ?? 0;
     this.santa.update(this.phase === "intro" ? delta * this.sequence.speed : delta);
     const time = action?.time ?? 0;
-    if (this.phase === "idle" && (previousTime < 1.7 || time < previousTime) && time >= 1.7) {
+    if (this.phase === "idle" && (previousTime < DRINK_AT || time < previousTime) && time >= DRINK_AT) {
       this.onSound?.("drink", { ifQuiet: true });
     }
     if (action === this.sequenceAction) {
-      // Les sons suivent les repères du clip complet conservé dans cette version.
-      for (const [at, sound] of [[JUMP_TAKEOFF, "jumpSfx"], [JUMP_TAKEOFF + 0.5, "startGame"], [DIVE_FADE_START, "wallSuccessSfx"]]) {
-        if (previousTime < at && time >= at) this.onSound?.(sound);
+      // Les sons suivent les repères du clip complet (INTRO_SOUNDS, en haut du fichier).
+      for (const [at, sound, options, version] of INTRO_SOUNDS) {
+        if (version && version !== this.voiceVersion) continue;
+        if (previousTime < at && time >= at) this.onSound?.(sound, options ?? undefined);
       }
     }
     if (this.phase === "complete") return;
@@ -255,6 +280,7 @@ export default class IntroScene extends BaseScene {
     santa.rig.visible = true;
     this.santaShadow.strength.value = this.shadowStrength;
     this.phase = "intro";
+    this.voiceVersion = Math.random() < LONG_VERSION_CHANCE ? "longue" : "courte";
     this.setDiveFade = setDiveFade;
 
     this.sequenceAction = santa.actions.get(INTRO_ANIMATION);

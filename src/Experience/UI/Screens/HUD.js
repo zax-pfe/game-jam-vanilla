@@ -537,6 +537,8 @@ export default class HUD {
     this.wallsCleared.textContent = result?.passages === undefined ? "—" : result.passed + " / " + result.passages;
     this.survivalTime.textContent = Number.isFinite(result?.elapsed) ? formatDuration(Math.floor(result.elapsed)) : "—";
     this.signatureScore.textContent = comboFormat.format(score);
+    this.resultSounds = !instant && !this.reducedMotion.matches;
+    if (this.resultSounds) this.onResultSound?.("card"); // le score arrive
     this.resultReveal = {
       score,
       elapsed: 0,
@@ -612,6 +614,7 @@ export default class HUD {
         element.classList.remove("is-leaving");
       }
       for (const element of next) element.hidden = false;
+      if (this.resultSounds) this.onResultSound?.("line");
       if (view === "entry") this.signature.open(this.onSignScore, () => this.finishSigning());
       else (view === "invite" ? this.signButton : this.replay).focus({ preventScroll: true });
     };

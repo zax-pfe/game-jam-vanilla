@@ -42,6 +42,14 @@ const EXIT_SECONDS = {
   [PAGES.controls]: CONTROLS_EXIT_SECONDS,
   [PAGES.scores]: SCORES_EXIT_SECONDS,
 };
+// Whoosh quand le titre tombe : avancée de l'entrée (0 → 1) où le son part.
+// Le whoosh est le plus fort 0,17 s après son début : il part juste avant que le morceau touche le sol.
+//   HOLY touche à 0,265 (0,44 s), les lettres de SHIT entre 0,44 et 0,55, le « ! » à 0,595.
+const TITLE_FALL_SOUNDS = [
+  { at: 0.16, part: "holy" },
+  { at: 0.38, part: "shit" },
+  { at: 0.49, part: "punctuation" },
+];
 
 function createMap(height) {
   const canvas = document.createElement("canvas");
@@ -164,13 +172,21 @@ export default class MenuArt {
     this.onLeft?.();
   }
 
+  updateEntrance(delta) {
+    const before = this.entrance.value;
+    this.entrance.value = Math.min(1, before + delta / ENTRANCE_SECONDS);
+    for (const { at, part } of TITLE_FALL_SOUNDS) {
+      if (before < at && this.entrance.value >= at) this.onTitleFall?.(part);
+    }
+  }
+
   update(delta) {
     if (!this.visible.value) return;
     const page = this.page.value;
     if (!this.leaving) {
       if (page === PAGES.scores) this.scores.update(delta);
       else if (page === PAGES.controls) this.controlsTime.value = Math.min(CONTROLS_IN_SECONDS, this.controlsTime.value + delta);
-      else this.entrance.value = Math.min(1, this.entrance.value + delta / ENTRANCE_SECONDS);
+      else this.updateEntrance(delta);
       return;
     }
     this.exit.value += delta;
