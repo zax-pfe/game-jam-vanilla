@@ -26,6 +26,7 @@ export default class Experience {
     this.scenes = new SceneManager(this);
     this.ui.menu.onStart = () => {
       this.sound.stopLoop(); // la voix du menu s'arrête en fondu
+      this.sound.stop("menuMusic", 1200); // la musique du menu aussi : on quitte le menu
       return this.scenes.startGame();
     };
     this.sound = new SoundManager(this.debug);

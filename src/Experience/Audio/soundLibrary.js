@@ -22,7 +22,7 @@ export default {
     type: "sfx",
     folder: "sounds/ui/",
     files: ["sfx-score"],
-    volume: 0.55,
+    volume: 0.15, // le tic du score qui défile : très discret (24 tics d'affilée)
   },
   // Les 10 dernières secondes : un bip par seconde (« Digital watch beep », cb9382, Freesound, CC0).
   uiCountdown: {
@@ -91,12 +91,20 @@ export default {
 
   // Musique de la partie. game-sound-loop = game-sound.mp3 dont la fin est fondue
   // dans le début (4 s) : la boucle se raccorde sans coupure ni silence.
+  // Musique du menu seulement : Jingle Bells en 8 bits, en boucle, bien en dessous des voix du Père Noël.
+  menuMusic: {
+    type: "music",
+    folder: "sounds/music/",
+    files: ["menu-jingle-bells"],
+    loop: true,
+    volume: 0.24, // le fichier est fort (−12 LUFS) : ≈ −25 LUFS dans le jeu, sous les voix (≈ −17)
+  },
   gameMusic: {
     type: "music",
     folder: "sounds/ambience/",
     files: ["game-sound-loop"],
     loop: true,
-    volume: MIX.music,
+    volume: 0.8, // fichier remonté de 6 dB le 17 décembre ; 0,8 ≈ −17 LUFS dans le jeu
   },
 
   wind: {
