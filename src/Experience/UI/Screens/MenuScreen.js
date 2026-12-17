@@ -1,8 +1,7 @@
 import Axis, { barre } from "../../../axis/axis.js";
-import { getTopScores, SCORE_LIMIT } from "../../../axis/leaderboard.js";
+import { getTopScores } from "../../../axis/leaderboard.js";
 import createScoreTable from "../Components/ScoreTable.js";
-import LeaderboardBoard from "../Components/LeaderboardBoard.js";
-import { createCornerGarland } from "../Components/MenuGarland.js";
+import { createTestScores, USE_TEST_SCORES } from "../testScores.js";
 import MenuArt, { MENU_ITEMS } from "./MenuArt.js";
 
 export default class MenuScreen {
@@ -21,13 +20,12 @@ export default class MenuScreen {
     this.panel.lang = "fr";
     this.panel.setAttribute("aria-label", "Ho Ho Holy Shit!");
     this.panel.hidden = true;
-    const actions = [() => this.start(), () => this.openScores(), () => this.showPage("controls"), () => this.exit()];
+    const actions = [() => this.start(), () => this.showPage("scores"), () => this.showPage("controls"), () => this.exit()];
     this.buttons = MENU_ITEMS.map((label, index) => {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "menu__action";
       button.textContent = label;
-      if (index === 1) button.setAttribute("aria-haspopup", "dialog");
       button.addEventListener("pointerenter", () => this.select(index));
       button.addEventListener("focus", () => this.select(index));
       button.addEventListener("click", actions[index]);
@@ -51,31 +49,13 @@ export default class MenuScreen {
     this.message.className = "menu__message";
     this.message.setAttribute("role", "status");
     this.panel.append(...this.buttons, this.back, this.message);
-    this.dialog = document.createElement("dialog");
-    this.dialog.className = "menu-dialog";
-    this.dialog.lang = "fr";
-    this.dialog.setAttribute("aria-labelledby", "intro-dialog-title");
-    this.dialog.innerHTML = `
-      <h2 id="intro-dialog-title" class="leaderboard-accessible"></h2>
-      <div class="menu-dialog__body">
-        <div class="menu-dialog__board"></div>
-        <div class="leaderboard-accessible" aria-live="polite"></div>
-      </div>
-      <form class="menu-dialog__actions" method="dialog">
-        <button type="submit" class="hud__button" autofocus><span class="hud__button-label">Retour</span></button>
-      </form>
-    `;
-    this.heading = this.dialog.querySelector("h2");
-    this.scoreBoard = new LeaderboardBoard();
-    this.scoreBoard.canvas.setAttribute("aria-hidden", "true");
-    this.dialog.querySelector(".menu-dialog__board").append(this.scoreBoard.canvas);
-    this.dialogBody = this.dialog.querySelector("[aria-live]");
-    const garland = createCornerGarland();
-    garland.className = "menu-dialog__garland";
-    garland.setAttribute("aria-hidden", "true");
-    this.dialog.append(garland);
-    root.append(this.panel, this.dialog);
-    // Les contrôleurs restent inactifs derrière le classement et la confirmation Axis.
+    // Version du classement pour les lecteurs d'écran : l'image est dessinée dans le canvas.
+    this.scoresText = document.createElement("div");
+    this.scoresText.className = "leaderboard-accessible";
+    this.scoresText.setAttribute("aria-live", "polite");
+    this.panel.append(this.scoresText);
+    root.append(this.panel);
+    // Les contrôleurs restent inactifs derrière la confirmation Axis.
     this.exitPending = false;
     this.onExitAttempted = () => {
       clearTimeout(this.exitReset);
@@ -90,22 +70,22 @@ export default class MenuScreen {
       }, 0);
     };
     this.onAxisKey = (event) => {
-      if (this.panel.hidden || this.dialog.open || this.exitPending) return;
-      if (event.key === "x" && this.page === "controls") this.back.click();
+      if (this.panel.hidden || this.exitPending) return;
+      if (event.key === "x" && this.page !== "menu") this.back.click();
       if (event.key !== "a") return;
       // Dans le navigateur, Entrée active déjà le bouton qui a le focus.
       if (!Axis.ipcRenderer && this.panel.contains(document.activeElement)) return;
       this.currentButton.click();
     };
     this.onAxisMove = ({ id, direction }) => {
-      if (!Axis.ipcRenderer || id !== 1 || this.panel.hidden || this.dialog.open || this.exitPending) return;
+      if (!Axis.ipcRenderer || id !== 1 || this.panel.hidden || this.exitPending) return;
       const step = { up: -1, down: 1 }[direction];
       if (step) this.moveFocus(step);
     };
     this.wasPushed = false;
     this.onBarMessage = (event) => {
       const isPushed = event.data.switch === "1";
-      if (isPushed && !this.wasPushed && !this.panel.hidden && !this.dialog.open && !this.exitPending) this.currentButton.click();
+      if (isPushed && !this.wasPushed && !this.panel.hidden && !this.exitPending) this.currentButton.click();
       this.wasPushed = isPushed;
     };
     Axis.addEventListener("keydown", this.onAxisKey);
@@ -117,24 +97,35 @@ export default class MenuScreen {
   }
 
   get currentButton() {
-    return this.page === "controls" ? this.back : this.buttons[this.selected];
+    return this.page === "menu" ? this.buttons[this.selected] : this.back;
   }
 
   moveFocus(step) {
-    if (this.page === "controls") this.back.focus();
+    if (this.page !== "menu") this.back.focus();
     else this.buttons[(this.selected + step + this.buttons.length) % this.buttons.length].focus();
   }
 
   setPage(page) {
     this.page = page;
     for (const button of this.buttons) button.hidden = page !== "menu";
-    this.back.hidden = page !== "controls";
+    this.back.hidden = page === "menu";
+    this.scoresText.hidden = page !== "scores";
   }
 
-  /** Passe du menu aux contrôles, ou l'inverse : l'écran actuel sort, puis l'autre arrive. */
+  placeBack() {
+    const { area } = this.art.back;
+    const { style } = this.back;
+    style.left = area.left - this.panelLeft + "px";
+    style.setProperty("--menu-y", area.centerY - this.panelTop + "px");
+    style.width = area.width + "px";
+    style.height = area.height + "px";
+  }
+
+  /** Passe du menu au classement ou aux contrôles, ou l'inverse : l'écran actuel sort, puis l'autre arrive. */
   showPage(page) {
     if (this.panel.hidden || this.page === page || this.exitPending) return;
     this.message.textContent = "";
+    if (page === "scores") this.loadScores();
     this.panel.hidden = true; // aucune commande pendant la transition
     this.art.leave(true, () => {
       this.setPage(page);
@@ -152,15 +143,17 @@ export default class MenuScreen {
   }
 
   resize(width, height) {
-    const { buttonLeft, backLeft, buttonWidth, buttonHeight, ...bounds } = this.art.resize(width, height);
+    const { buttonLeft, buttonWidth, buttonHeight, ...bounds } = this.art.resize(width, height);
     for (const [property, value] of Object.entries(bounds)) this.panel.style[property] = value + "px";
-    for (const [index, button] of [...this.buttons, this.back].entries()) {
-      const isBack = button === this.back;
-      button.style.setProperty("--menu-y", (isBack ? this.art.backPosition : this.art.rowPosition(index)) * 100 + "%");
-      button.style.left = (isBack ? backLeft : buttonLeft) + "px";
+    for (const [index, button] of this.buttons.entries()) {
+      button.style.setProperty("--menu-y", this.art.rowPosition(index) * 100 + "%");
+      button.style.left = buttonLeft + "px";
       button.style.width = buttonWidth + "px";
       button.style.height = buttonHeight + "px";
     }
+    this.panelLeft = bounds.left;
+    this.panelTop = bounds.top;
+    this.placeBack();
     if (!this.panel.hidden) this.art.draw(this.selected);
   }
 
@@ -174,30 +167,22 @@ export default class MenuScreen {
       this.setPage("menu");
       this.selected = 0;
       this.art.draw(0);
-    } else if (this.dialog.open) {
-      this.dialog.close();
     }
   }
 
-  async openScores() {
-    if (this.dialog.open) return;
-    this.dialog.classList.add("menu-dialog--scores");
-    this.heading.textContent = `Classement · Top ${SCORE_LIMIT}`;
-    const status = document.createElement("p");
-    status.textContent = "Chargement…";
-    this.scoreBoard.paint([], { message: status.textContent });
-    this.dialogBody.replaceChildren(status);
-    this.dialog.showModal();
-    this.dialog.scrollTop = 0;
+  async loadScores() {
+    const request = (this.scoresRequest = {});
+    const show = (scores, message) => {
+      if (this.scoresRequest !== request) return;
+      this.art.scores.setScores(scores, { message, animate: !this.reducedMotion.matches });
+      if (scores.length) this.scoresText.replaceChildren(createScoreTable(scores));
+      else this.scoresText.textContent = message;
+    };
+    show([], "Chargement…");
     try {
-      const scores = await getTopScores();
-      if (status.isConnected) {
-        this.scoreBoard.paint(scores);
-        status.replaceWith(createScoreTable(scores));
-      }
+      show(USE_TEST_SCORES ? createTestScores() : await getTopScores(), "Aucun score enregistré.");
     } catch (error) {
-      status.textContent = "Classement indisponible.";
-      if (status.isConnected) this.scoreBoard.paint([], { message: status.textContent });
+      show([], "Classement indisponible.");
       console.error(error);
     }
   }
@@ -232,7 +217,6 @@ export default class MenuScreen {
     Axis.removeEventListener("exit:completed", this.onExitFinished);
     barre.removeEventListener("message", this.onBarMessage);
     this.reducedMotion.removeEventListener("change", this.updateMotion);
-    this.dialog.remove();
     this.panel.remove();
     this.art.destroy();
   }

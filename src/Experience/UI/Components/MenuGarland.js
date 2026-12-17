@@ -1,5 +1,3 @@
-import { UI_COLORS } from "../colors.js";
-
 const BULB_COLORS = [
   ["#FF492D", "#FFE2BE"],
   ["#6CEF53", "#E1FFCA"],
@@ -38,22 +36,4 @@ export function drawMenuGarland(ctx, [startX, startY], [controlX, controlY], [en
     ctx.fillRect(x - 1.55, y + 4.7, 2.5, 3.8);
   }
   ctx.restore();
-}
-
-export function createCornerGarland() {
-  const canvas = document.createElement("canvas");
-  canvas.width = 288;
-  canvas.height = 112;
-  const ctx = canvas.getContext("2d");
-  // Les deux attaches se posent sur les bords supérieur et droit du cadre.
-  const start = [5, 2];
-  const end = [canvas.width - 2, 94];
-  drawMenuGarland(ctx, start, [219, 19], end, [0.08, 0.19, 0.30, 0.42, 0.55, 0.69, 0.85]);
-  for (const [x, y] of [start, end]) {
-    ctx.fillStyle = "#583d2b";
-    ctx.fillRect(x - 2, y - 2, 4, 4);
-    ctx.fillStyle = UI_COLORS.brass;
-    ctx.fillRect(x - 1, y - 2, 2, 3);
-  }
-  return canvas;
 }

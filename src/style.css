@@ -64,34 +64,6 @@ body {
   outline: 0;
 }
 
-.menu-dialog {
-  width: min(100% - 2rem, 27rem);
-  box-sizing: border-box;
-  padding: clamp(1.1rem, 4vw, 2rem);
-  border: 2px solid var(--ui-brass);
-  border-radius: 0.15rem;
-  background: var(--ui-forest);
-  box-shadow: 4px 5px 0 #251b17, 0 12px 28px #100d0b88;
-  color: var(--ui-cream);
-  font: 550 1rem / 1.4 var(--pixel-font);
-  pointer-events: auto;
-}
-
-.menu-dialog::backdrop {
-  background: #150f0cc4;
-}
-
-.menu-dialog h2 {
-  margin: 0 0 0.9rem;
-  color: var(--ui-brass);
-  font: 700 clamp(1.35rem, 5vw, 1.8rem) / 1.2 var(--pixel-font);
-  text-transform: uppercase;
-}
-
-.menu-dialog__body > p {
-  margin: 0;
-}
-
 .menu__message {
   position: absolute;
   inset: auto 0 0;
