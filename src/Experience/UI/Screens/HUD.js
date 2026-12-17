@@ -10,6 +10,7 @@ import ComboLabel from "../Components/ComboLabel.js";
 import ScoreFire from "../Components/ScoreFire.js";
 import LifeBottle from "../Components/LifeBottle.js";
 import HudText from "../Components/HudText.js";
+import { createCandyCaneImage } from "../Components/MenuCandy.js";
 import ScoreSignature from "../Components/ScoreSignature.js";
 import { HUD_STYLE, PALETTES } from "../Components/hudStyle.js";
 
@@ -17,11 +18,7 @@ const LOW_TIME = 10; // secondes restantes à partir desquelles le chrono passe 
 const AXIS_ICONS = { a: axisA, i: axisI, s: axisS, x: axisX };
 
 const comboFormat = new Intl.NumberFormat("fr-FR");
-const RESULT_INTROS = {
-  time: "le chrono t’a coupé au milieu de la tournée. Voilà ton score.",
-  collision: "les murs ont gagné. Voilà les points que tu leur as arrachés.",
-  blacklisted: "les lutins t’ont viré, mais ils ont quand même compté tes points.",
-};
+const formatDuration = (seconds) => Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
 const TOP_SCORE_INVITES = [
   ["Bordel. Ça se fête.", "Les lutins te doivent une tournée. Tape ton pseudo avant qu’ils passent la note en frais de traîneau."],
   ["Les lutins ferment leur gueule.", "Pour une fois, t’as livré autre chose qu’une haleine de whisky. Signe."],
@@ -61,6 +58,7 @@ export default class HUD {
     this.root.className = "hud";
     this.root.hidden = true;
     this.root.lang = "fr";
+    this.root.style.setProperty("--menu-candy", `url("${createCandyCaneImage()}")`);
     this.reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     this.root.innerHTML = `
       <div class="hud__damage" aria-hidden="true"></div>
@@ -71,7 +69,6 @@ export default class HUD {
       </div>
       <div class="hud__overlay" hidden>
         <section class="hud__card" role="region" aria-label="État de la partie">
-          <img class="hud__letter-postmark" src="/textures/ui/santa-letter/north-pole-postmark.svg" alt="" aria-hidden="true">
           <div class="hud__card-content">
             <h1></h1>
             <p class="hud__details"></p>
@@ -81,32 +78,34 @@ export default class HUD {
                 <span class="hud__result-top" role="status" hidden>Dans le top ${SCORE_LIMIT} !</span>
               </div>
               <p class="hud__result-status" role="status" hidden></p>
-              <dl class="hud__result-breakdown" aria-label="Détail des points"></dl>
-              <dl class="hud__result-stats" aria-label="Résumé de la partie"></dl>
-              <div class="hud__result-rating">
-                <span class="hud__result-note">Note finale</span>
-                <strong class="hud__result-rank" data-result-rank></strong>
+              <dl class="hud__result-stats" aria-label="Résumé de la partie">
+                <div class="hud__result-line"><dt>Meilleur combo</dt><dd data-best-combo></dd></div>
+                <div class="hud__result-line"><dt>Murs franchis</dt><dd data-walls-cleared></dd></div>
+                <div class="hud__result-line"><dt>Temps de survie</dt><dd data-survival-time></dd></div>
+              </dl>
+              <div class="hud__result-line hud__result-grade">
+                <span class="hud__result-rank" data-result-rank role="img"></span>
                 <span class="hud__result-title" data-result-title></span>
               </div>
             </div>
           </div>
           <div class="hud__actions" hidden>
-            <button type="button" class="hud__button" data-replay data-axis-key="a">Rejouer</button>
-            <button type="button" class="hud__button hud__button--secondary" data-leaderboard data-axis-key="x">Classement</button>
+            <button type="button" class="hud__button hud__button--secondary" data-leaderboard data-axis-key="x"><span class="hud__button-label">Classement</span></button>
+            <button type="button" class="hud__button" data-replay data-axis-key="a"><span class="hud__button-label">Rejouer</span></button>
           </div>
         </section>
       </div>
       <nav class="hud__leaderboard-controls" aria-label="Classement" hidden>
-        <button type="button" class="hud__button hud__button--secondary" data-result-back data-axis-key="x">Retour au rapport</button>
-        <button type="button" class="hud__button" data-leaderboard-replay data-axis-key="a">Rejouer</button>
+        <button type="button" class="hud__button hud__button--secondary" data-result-back data-axis-key="x"><span class="hud__button-label">Retour au score</span></button>
+        <button type="button" class="hud__button" data-leaderboard-replay data-axis-key="a"><span class="hud__button-label">Rejouer</span></button>
       </nav>
       <dialog class="hud__sign-callout" aria-labelledby="score-invite-title" aria-describedby="score-invite-rank score-invite-body">
         <div class="hud__sign-ranking" id="score-invite-rank"></div>
         <h2 id="score-invite-title"></h2>
         <p id="score-invite-body"></p>
         <div class="hud__sign-actions">
-          <button type="button" class="hud__button" data-sign-score data-axis-key="s">Entrer mon pseudo</button>
-          <button type="button" class="hud__button hud__button--secondary" data-skip-score data-axis-key="i">Passer</button>
+          <button type="button" class="hud__button" data-sign-score data-axis-key="s"><span class="hud__button-label">Entrer mon pseudo</span></button>
+          <button type="button" class="hud__button hud__button--secondary" data-skip-score data-axis-key="i"><span class="hud__button-label">Passer</span></button>
         </div>
       </dialog>
       <section class="hud__signature" aria-label="Signer le score" tabindex="-1" hidden>
@@ -114,7 +113,7 @@ export default class HUD {
         <h2>Ton pseudo</h2>
         <output></output>
         <p role="status"></p>
-        <button type="button" class="hud__button hud__button--secondary">Annuler <kbd>W</kbd></button>
+        <button type="button" class="hud__button hud__button--secondary"><span class="hud__button-label">Annuler</span> <kbd>W</kbd></button>
       </section>
       <p class="hud__notice" role="status"></p>
       <div class="hud__ending-fade" aria-hidden="true"></div>`;
@@ -171,9 +170,10 @@ export default class HUD {
     this.resultScore = find("[data-result-score]");
     this.resultRank = find("[data-result-rank]");
     this.resultTitle = find("[data-result-title]");
-    this.resultBreakdown = find(".hud__result-breakdown");
-    this.resultStats = find(".hud__result-stats");
-    this.resultRating = find(".hud__result-rating");
+    this.resultLines = [...this.resultSummary.querySelectorAll(".hud__result-line")];
+    this.bestCombo = find("[data-best-combo]");
+    this.wallsCleared = find("[data-walls-cleared]");
+    this.survivalTime = find("[data-survival-time]");
     this.details = find(".hud__details");
     this.actions = find(".hud__actions");
     this.replay = find("[data-replay]");
@@ -206,8 +206,7 @@ export default class HUD {
       this.signature.open(this.onSignScore, () => {
         this.card.inert = false;
         this.showSigningOffer();
-        const nextButton = this.availableActions()[0];
-        nextButton?.focus({ preventScroll: true });
+        (this.signCallout.open ? this.signButton : this.replay).focus({ preventScroll: true });
       });
     };
     this.leaderboardControls = find(".hud__leaderboard-controls");
@@ -360,11 +359,8 @@ export default class HUD {
     this.root.hidden = false;
     this.statsBar.hidden = false;
     const remaining = Math.ceil(game.remaining);
-    const time =
-      Math.floor(remaining / 60) +
-      ":" +
-      String(remaining % 60).padStart(2, "0");
     const alert = remaining <= LOW_TIME || this.previewAlert;
+    const time = formatDuration(remaining);
     if (remaining <= LOW_TIME && this.timer.text !== time) this.pop(this.timer.element);
     this.timer.set(time, alert ? "danger" : "cream");
     this.updateCountdown(game.status === "playing" ? game.remaining : 0);
@@ -539,29 +535,19 @@ export default class HUD {
     this.root.hidden = false;
     this.overlay.hidden = false;
     this.cardContent.scrollTop = 0;
-    this.heading.textContent = "Cher désastre,";
+    this.heading.textContent = "Score final";
+    this.details.textContent = "";
     this.resultSummary.hidden = false;
     const score = result?.score ?? 0;
-    const { rank, rankTitle } = getScoreRank(score);
+    const { rank, rankTitle } = result?.rank && result?.rankTitle ? result : getScoreRank(score);
     this.resultScore.textContent = "0";
     this.resultRank.textContent = rank;
-    this.resultSummary.dataset.rank = rank;
+    this.resultRank.setAttribute("aria-label", `Note finale ${rank}`);
     this.resultTitle.textContent = result?.reason === "blacklisted" ? "Blacklisté du pôle Nord" : rankTitle;
-    this.details.textContent = RESULT_INTROS[result?.reason] ?? "voilà tes points. Les dégâts sont en supplément.";
-    const breakdown = [
-      ["Survie", comboFormat.format(result?.survivalScore ?? 0) + " pts"],
-      ["Figures réussies", comboFormat.format(result?.baseScore ?? 0) + " pts"],
-      ["Bonus de combo", "+" + comboFormat.format(result?.comboBonus ?? 0) + " pts"],
-    ];
-    if (result?.collectibleScore) breakdown.push(["Objets ramassés", comboFormat.format(result.collectibleScore) + " pts"]);
-    const stats = [
-      ["Meilleur combo", comboFormat.format(result?.bestCombo ?? 0) + " de suite"],
-    ];
-    if (result?.passages !== undefined) stats.push(["Passages réussis", result.passed + " / " + result.passages]);
-    this.setResultRows(this.resultBreakdown, breakdown);
-    this.setResultRows(this.resultStats, stats);
-    this.resultLines = [...this.resultSummary.querySelectorAll(".hud__result-line")];
-    this.resultRating.classList.remove("is-revealed");
+    this.bestCombo.textContent = comboFormat.format(result?.bestCombo ?? 0) + " de suite";
+    this.wallsCleared.textContent = result?.passages === undefined ? "—" : result.passed + " / " + result.passages;
+    this.survivalTime.textContent = Number.isFinite(result?.elapsed) ? formatDuration(Math.floor(result.elapsed)) : "—";
+    for (const line of this.resultLines) line.classList.remove("is-revealed");
     this.actions.hidden = true;
     if (!instant && !this.reducedMotion.matches) this.onResultSound?.("card"); // le bulletin arrive
     this.resultReveal = {
@@ -572,19 +558,6 @@ export default class HUD {
       instant,
     };
     this.updateResult(0);
-  }
-
-  setResultRows(list, rows) {
-    list.replaceChildren(...rows.map(([label, value]) => {
-      const line = document.createElement("div");
-      line.className = "hud__result-line";
-      const term = document.createElement("dt");
-      const amount = document.createElement("dd");
-      term.textContent = label;
-      amount.textContent = value;
-      line.append(term, amount);
-      return line;
-    }));
   }
 
   updateResult(delta) {
@@ -606,7 +579,7 @@ export default class HUD {
       this.showSigningOffer();
     }
     const revealed = reduced ? this.resultLines.length : Math.max(0, Math.min(
-      this.resultLines.length, Math.floor((reveal.elapsed - reveal.duration - 0.2) / 0.4) + 1,
+      this.resultLines.length, Math.floor((reveal.elapsed - reveal.duration - 0.15) / 0.24) + 1,
     ));
     while (reveal.revealed < revealed) {
       const line = this.resultLines[reveal.revealed++];
@@ -614,29 +587,21 @@ export default class HUD {
       if (!reduced) this.onResultSound?.("line");
       if (!reduced) this.followResultLine(line);
     }
-    const finish = reveal.duration + 0.2 + this.resultLines.length * 0.4 + 0.45;
+    const finish = reveal.duration + 0.15 + this.resultLines.length * 0.24;
     if (reduced || reveal.elapsed >= finish) {
       this.resultReveal = null;
-      this.resultRating.classList.add("is-revealed");
-      if (!reduced) {
-        this.onResultSound?.("rank"); // le tampon du rang tombe sur le bulletin
-        this.resultRankAnimation = this.resultRank.animate([
-          { transform: "scale(1.7) rotate(-18deg)", opacity: 0 },
-          { transform: "scale(0.95) rotate(-8deg)", opacity: 1, offset: 0.7 },
-          { transform: "scale(1) rotate(-8deg)", opacity: 1 },
-        ], { duration: 420, easing: "ease-out" });
-      }
       this.actions.hidden = false;
       this.showSigningOffer();
       const buttons = this.availableActions();
       if (!buttons.includes(document.activeElement)) {
-        buttons[0]?.focus({ preventScroll: true });
+        const preferred = buttons.includes(this.replay) ? this.replay : buttons[0];
+        preferred?.focus({ preventScroll: true });
       }
     }
   }
 
   followResultLine(line) {
-    const overflow = line.getBoundingClientRect().bottom - this.cardContent.getBoundingClientRect().bottom + 12;
+    const overflow = line.getBoundingClientRect().bottom - this.cardContent.getBoundingClientRect().bottom;
     if (overflow > 0) {
       this.cardContent.scrollBy({ top: overflow, behavior: this.reducedMotion.matches ? "instant" : "smooth" });
     }
@@ -696,8 +661,6 @@ export default class HUD {
     this.setSigning({ message: "", place: null, canSign: false });
     this.signHeading.textContent = "";
     this.resultReveal = null;
-    this.resultLines = [];
-    this.resultRankAnimation?.cancel();
     this.resultSummary.hidden = true;
     this.overlay.inert = false;
     this.details.hidden = false;

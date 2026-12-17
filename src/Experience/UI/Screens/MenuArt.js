@@ -1,6 +1,7 @@
 import { CanvasTexture, LinearFilter, SRGBColorSpace, Vector4 } from "three/webgpu";
 import { Fn, If, all, floor, mix, smoothstep, texture, uniform, vec2 } from "three/tsl";
 import { UI_COLORS } from "../colors.js";
+import { drawCandyCane } from "../Components/MenuCandy.js";
 import MenuTitle from "./MenuTitle.js";
 
 export const MENU_ITEMS = ["Jouer", "Classement", "Quitter"];
@@ -28,36 +29,6 @@ export const TITLE_FALL_SOUNDS = [
   { at: 0.49, part: "punctuation" },
 ];
 
-const CANDY_CANE = [
-  "..WWrr...", ".WWrrWW..", "WWr...WW.", "rrW...rr.", ".W....Wr.",
-  "......WW.", "......rr.", "......rW.", "......WW.", "......rr.",
-  "......rW.", "......WW.", "......r..",
-];
-
-function drawCandyCane(ctx, x, y, direction) {
-  const white = new Path2D();
-  const red = new Path2D();
-  for (const [row, pixels] of CANDY_CANE.entries()) {
-    for (const [column, pixel] of [...pixels].entries()) {
-      if (pixel === ".") continue;
-      const path = pixel === "W" ? white : red;
-      path.rect(column - pixels.length / 2, row - CANDY_CANE.length / 2, 1, 1);
-    }
-  }
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(4 * direction, 4);
-  ctx.strokeStyle = UI_COLORS.ink;
-  ctx.lineWidth = 0.9;
-  ctx.stroke(white);
-  ctx.stroke(red);
-  ctx.fillStyle = UI_COLORS.cream;
-  ctx.fill(white);
-  ctx.fillStyle = "#b94c55";
-  ctx.fill(red);
-  ctx.restore();
-}
-
 function drawMenuLabel(ctx, label, left, centerY, active) {
   const { width, actualBoundingBoxAscent, actualBoundingBoxDescent } = ctx.measureText(label);
   const baseline = centerY + (actualBoundingBoxAscent - actualBoundingBoxDescent) / 2;
@@ -75,8 +46,8 @@ function drawMenuLabel(ctx, label, left, centerY, active) {
     face.addColorStop(0, UI_COLORS.cream);
     face.addColorStop(1, UI_COLORS.paper);
   }
-  ctx.strokeStyle = active ? "#855622" : UI_COLORS.forest;
-  ctx.lineWidth = active ? 5 : 6;
+  ctx.strokeStyle = active ? "#855622" : "#603c3a";
+  ctx.lineWidth = active ? 5 : 4.5;
   ctx.strokeText(label, left, baseline);
   ctx.shadowBlur = 0;
   ctx.fillStyle = face;

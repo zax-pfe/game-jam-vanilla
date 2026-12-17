@@ -30,8 +30,8 @@ export default class OutroScene extends BaseScene {
     await document.fonts.load('700 48px "Pixelify Sans"');
     this.leaderboard = new OutroLeaderboard(environment.getObjectByName("Leaderboard_Surface"));
     this.hud.onScoreTick = (step) => this.onSound?.("uiScore", { rate: 1 + step * 0.012 });
-    // Whoosh quand les éléments du bilan tombent : le bulletin, chaque ligne (plus doux), le tampon du rang.
-    const resultWhoosh = { card: { rate: 0.9 }, line: { rate: 1.3, volume: 0.35 }, rank: { rate: 0.8 } };
+    // Whoosh quand les éléments du bilan tombent : le bulletin, puis chaque ligne (plus doux).
+    const resultWhoosh = { card: { rate: 0.9 }, line: { rate: 1.3, volume: 0.35 } };
     this.hud.onResultSound = (kind) => this.onSound?.("uiWhoosh", resultWhoosh[kind]);
     this.hud.onLeaderboard = () => this.showLeaderboard();
     this.hud.onReturnToResult = () => this.returnToResult();
@@ -322,8 +322,7 @@ export default class OutroScene extends BaseScene {
   setDebug(debug) {
     this.santa.setDebug(this.addDebugFolder(debug, "Santa"));
     const preview = { score: 3800, replay: () => this.showResult({
-      score: preview.score, reason: "time", best: preview.score, bestCombo: 3, cheated: true,
-      achievements: ["Alcoolémie artistique", "Santa sur mesure"],
+      score: preview.score, elapsed: 54, bestCombo: 3, passed: 8, passages: 11, cheated: true,
     }) };
     const folder = this.addDebugFolder(debug, "Result preview");
     folder.add(preview, "score", 0, 6000, 50).name("Score");

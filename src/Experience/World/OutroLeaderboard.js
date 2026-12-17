@@ -29,6 +29,8 @@ export default class OutroLeaderboard {
     const height = Math.max(size.y, size.x / aspect) * 1.27;
     const distance = height / (2 * Math.tan(fov * Math.PI / 360));
     const normal = new Vector3(0, 0, 1).transformDirection(this.surface.matrixWorld);
+    const right = new Vector3().crossVectors(new Vector3(0, 1, 0), normal).normalize();
+    target.addScaledVector(right, height * aspect * 0.05);
     return { position: target.clone().addScaledVector(normal, distance), target, fov };
   }
 }
