@@ -25,6 +25,12 @@ export default class KeyboardInput {
       return { x: joystick.x, y: joystick.y };
     }
 
+    // joystick 2
+    const joystick2 = Axis.joystick2.position;
+    if (joystick2.x !== 0 || joystick2.y !== 0) {
+      return { x: joystick2.x, y: joystick2.y };
+    }
+
     const x =
       Number(this.keys.has("ArrowRight")) - Number(this.keys.has("ArrowLeft"));
     const y =

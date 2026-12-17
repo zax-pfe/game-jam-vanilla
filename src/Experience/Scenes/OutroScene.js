@@ -8,6 +8,11 @@ import BaseScene from "./BaseScene.js";
 const OUTRO_FADE_END = 0.68;
 const OUTRO_ZOOM_START = 0.58;
 const OUTRO_ZOOM_END = 1.88;
+// Sons de l'arrivée : il atterrit au fond de la cheminée quand l'écran s'ouvre,
+// puis il parle (end/win si le chrono est fini, end/lose s'il a perdu toutes ses vies),
+// et recommence avec une autre réplique tant qu'on reste sur l'écran de fin.
+const OUTRO_VOICE_DELAY = 0.7; // secondes après l'atterrissage
+const OUTRO_VOICE_REPEAT = 6; // secondes de silence entre deux répliques
 
 export default class OutroScene extends BaseScene {
   constructor(_canvas, camera, hud) {
@@ -24,6 +29,9 @@ export default class OutroScene extends BaseScene {
     this.setEveningMaterials(environment);
     this.leaderboard = new OutroLeaderboard(environment.getObjectByName("Leaderboard_Surface"));
     this.hud.onScoreTick = (step) => this.onSound?.("uiScore", { rate: 1 + step * 0.012 });
+    // Whoosh quand les éléments du bilan tombent : le bulletin, puis chaque ligne (plus doux).
+    const resultWhoosh = { card: { rate: 0.9 }, line: { rate: 1.3, volume: 0.35 } };
+    this.hud.onResultSound = (kind) => this.onSound?.("uiWhoosh", resultWhoosh[kind]);
     this.hud.onLeaderboard = () => this.showLeaderboard();
     this.hud.onReturnToResult = () => this.returnToResult();
     this.hud.onSignScore = (username) => this.signScore(username);
@@ -339,10 +347,21 @@ export default class OutroScene extends BaseScene {
     this.phase = "entering";
     this.entranceElapsed = 0;
     this.onFade?.(1);
+    this.playArrivalSounds(result);
+  }
 
+  playArrivalSounds(result) {
+    clearTimeout(this.voiceTimer);
+    const won = result?.reason === "time";
+    this.onSound?.(won ? "landing" : "loseSfx");
+    this.voiceTimer = setTimeout(
+      () => this.onSound?.(won ? "win" : "lose", { repeat: OUTRO_VOICE_REPEAT }),
+      OUTRO_VOICE_DELAY * 1000,
+    );
   }
 
   leave(debug) {
+    clearTimeout(this.voiceTimer); // les répliques s'arrêtent : la scène suivante coupe la boucle (stopLoop)
     this.travel = null;
     this.phase = null;
     this.restoreControls();
@@ -356,6 +375,7 @@ export default class OutroScene extends BaseScene {
   destroy(debug) {
     this.leave(debug);
     this.hud.onScoreTick = null;
+    this.hud.onResultSound = null;
     this.hud.onLeaderboard = null;
     this.hud.onReturnToResult = null;
     this.hud.onSkipScore = null;

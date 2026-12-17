@@ -40,6 +40,13 @@ const ROW_EXIT_SECONDS = 0.32;
 const ROW_EXIT_DELAY = 0.05; // entre deux boutons, du bas vers le haut
 const CONTROLS_EXIT_SECONDS = ROW_EXIT_SECONDS + ROW_EXIT_DELAY * (CONTROLS_ROWS.length - 1);
 
+// Repères sonores du titre, légèrement avant l'impact des lettres.
+const TITLE_FALL_SOUNDS = [
+  { at: 0.16, part: "holy" },
+  { at: 0.38, part: "shit" },
+  { at: 0.49, part: "punctuation" },
+];
+
 function createMap(height) {
   const canvas = document.createElement("canvas");
   canvas.width = ART_WIDTH;
@@ -195,7 +202,13 @@ export default class MenuArt {
     const onControls = this.page.value === PAGES.controls;
     if (!this.leaving) {
       if (onControls) this.controlsTime.value = Math.min(CONTROLS_IN_SECONDS, this.controlsTime.value + delta);
-      else this.entrance.value = Math.min(1, this.entrance.value + delta / ENTRANCE_SECONDS);
+      else if (this.entrance.value < 1) {
+        const before = this.entrance.value;
+        this.entrance.value = Math.min(1, this.entrance.value + delta / ENTRANCE_SECONDS);
+        for (const { at, part } of TITLE_FALL_SOUNDS) {
+          if (before < at && this.entrance.value >= at) this.onTitleFall?.(part);
+        }
+      }
       return;
     }
     this.exit.value += delta;
