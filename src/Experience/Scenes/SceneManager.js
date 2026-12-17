@@ -9,6 +9,7 @@ export const SCENES = {
   outro: OutroScene,
 };
 
+const REPLAY_FADE_OUT = 0.4; // fondu au noir de « Rejouer », en secondes
 const GAME_BLACK_HOLD = 0.08;
 const GAME_FADE_IN = 0.48;
 
@@ -22,7 +23,7 @@ export default class SceneManager {
     this.ui = ui;
     this.hud = ui.hud;
     this.menu = ui.menu;
-    this.hud.onReplay = () => this.goTo("game");
+    this.hud.onReplay = () => this.replay();
     this.renderer = renderer;
     this.camera = camera;
     this.resources = resources;
@@ -34,6 +35,7 @@ export default class SceneManager {
     this.prepared = new Map(); // nom -> promesse de la scène prête à être affichée
     this.instances = new Set(); // scènes construites, à détruire à la fin
     this.revealTime = null;
+    this.fadeOut = null;
     this.destroyed = false;
   }
 
@@ -95,7 +97,7 @@ export default class SceneManager {
     this.menu.setOpen(false, { animate: true });
     try {
       const introFinished = intro.startAnimation((opacity) => this.ui.setTransitionFade(opacity));
-      await this.goTo("game", { introFinished });
+      await this.goTo("game", { covered: introFinished });
     } finally {
       if (this.current === intro && !this.destroyed) {
         intro.resetAnimation();
@@ -105,12 +107,27 @@ export default class SceneManager {
     }
   }
 
-  async goTo(name, { result = null, introFinished = null } = {}) {
+  /** « Rejouer » : l'écran de fin passe au noir, puis la partie apparaît en fondu. */
+  async replay() {
+    if (this.name === "game" || this.fadeOut) return;
+    const covered = new Promise((resolve) => {
+      this.fadeOut = { elapsed: 0, resolve };
+    });
+    try {
+      await this.goTo("game", { covered });
+    } finally {
+      this.fadeOut = null;
+      if (this.name !== "game" && !this.destroyed) this.ui.setTransitionFade(0);
+    }
+  }
+
+  /** covered : promesse tenue (true) quand l'écran est noir ; la scène suivante apparaît alors en fondu. */
+  async goTo(name, { result = null, covered = null } = {}) {
     if (!SCENES[name]) throw new Error(`Scène inconnue : ${name}`);
     while (this.loading) await this.loading;
     if (this.destroyed || this.name === name) return;
 
-    this.loading = this.switchTo(name, result, introFinished);
+    this.loading = this.switchTo(name, result, covered);
     try {
       await this.loading;
     } finally {
@@ -118,10 +135,10 @@ export default class SceneManager {
     }
   }
 
-  async switchTo(name, result, introFinished) {
+  async switchTo(name, result, covered) {
     const previous = this.current;
     const next = await this.prepare(name);
-    if (introFinished && !(await introFinished)) return;
+    if (covered && !(await covered)) return;
     if (this.destroyed) return;
     if (previous?.name === "game") {
       // Avant de détruire l'ancienne partie, pour que la suivante réutilise ses shaders compilés.
@@ -133,8 +150,7 @@ export default class SceneManager {
     if (this.debug.active) next.setDebug(this.debug);
 
     this.current = next;
-    this.revealTime = introFinished ? 0 : null;
-    this.ui.setTransitionFade(introFinished ? 1 : 0);
+    this.revealTime = covered ? 0 : null;
     this.time.resetFrame();
     this.camera.setPosition(next.cameraPosition, next.cameraTarget);
     this.renderer.setScene(next.instance, this.camera.instance);
@@ -148,6 +164,8 @@ export default class SceneManager {
     } else {
       previous?.leave(this.debug);
     }
+    // Après la sortie de l'ancienne scène, qui peut effacer le fondu.
+    this.ui.setTransitionFade(covered ? 1 : 0);
     // La sortie du jeu restaure son FOV : appliquer ensuite celui de la nouvelle scène.
     this.camera.instance.fov = next.cameraFov;
     this.camera.instance.updateProjectionMatrix();
@@ -156,6 +174,12 @@ export default class SceneManager {
   }
 
   update(delta, realDelta) {
+    if (this.fadeOut && this.name !== "game") {
+      const fade = this.fadeOut;
+      fade.elapsed += realDelta;
+      this.ui.setTransitionFade(MathUtils.smoothstep(fade.elapsed, 0, REPLAY_FADE_OUT));
+      if (fade.elapsed >= REPLAY_FADE_OUT) fade.resolve(true);
+    }
     if (this.revealTime !== null) {
       this.revealTime += delta;
       const progress = MathUtils.smoothstep(this.revealTime, GAME_BLACK_HOLD, GAME_BLACK_HOLD + GAME_FADE_IN);
@@ -167,6 +191,7 @@ export default class SceneManager {
 
   destroy() {
     this.destroyed = true;
+    this.fadeOut?.resolve(false);
     this.ui.setTransitionFade(0);
     for (const scene of this.instances) scene.destroy(this.debug);
     this.instances.clear();

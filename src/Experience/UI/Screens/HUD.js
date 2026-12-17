@@ -1,10 +1,7 @@
 import Axis from "../../../axis/axis.js";
-import axisA from "axis-api/src/templates/icons/icon-a.html?raw";
-import axisI from "axis-api/src/templates/icons/icon-i.html?raw";
-import axisS from "axis-api/src/templates/icons/icon-s.html?raw";
-import axisX from "axis-api/src/templates/icons/icon-x.html?raw";
 import { SCORE_LIMIT } from "../../../axis/leaderboard.js";
 import { getScoreRank } from "../../Game/ranks.js";
+import { addAxisIcon } from "../Components/AxisIcon.js";
 import GradeBanner from "../Components/GradeBanner.js";
 import ComboLabel from "../Components/ComboLabel.js";
 import ScoreFire from "../Components/ScoreFire.js";
@@ -14,7 +11,6 @@ import ScoreSignature from "../Components/ScoreSignature.js";
 import { HUD_STYLE, PALETTES } from "../Components/hudStyle.js";
 
 const LOW_TIME = 10; // secondes restantes à partir desquelles le chrono passe en alerte
-const AXIS_ICONS = { a: axisA, i: axisI, s: axisS, x: axisX };
 
 const comboFormat = new Intl.NumberFormat("fr-FR");
 const formatDuration = (seconds) => Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
@@ -47,6 +43,13 @@ function pop(element, { duration, tilt, strength = 1, reducedMotion }) {
   ], { duration, easing: "ease-out" });
 }
 const COUNTDOWN_FROM = 5;
+const VIEW_EXIT_MS = 320; // sortie d'une étape de l'écran de fin, définie dans OutroResult.css
+
+// Les contours du lettrage doré reprennent le texte depuis l'attribut data-text.
+function setArcadeText(element, text) {
+  element.textContent = text;
+  element.dataset.text = text;
+}
 
 
 export default class HUD {
@@ -72,59 +75,59 @@ export default class HUD {
             <p class="hud__details"></p>
             <div class="hud__result" hidden>
               <div class="hud__result-total">
-                <strong data-result-score>0</strong><span>pts</span>
+                <strong class="hud__arcade" data-result-score></strong><span>pts</span>
                 <span class="hud__result-top" role="status" hidden>Dans le top ${SCORE_LIMIT} !</span>
               </div>
-              <p class="hud__result-status" role="status" hidden></p>
-              <dl class="hud__result-stats" aria-label="Résumé de la partie">
-                <div class="hud__result-line"><dt>Meilleur combo</dt><dd data-best-combo></dd></div>
-                <div class="hud__result-line"><dt>Murs franchis</dt><dd data-walls-cleared></dd></div>
-                <div class="hud__result-line"><dt>Temps de survie</dt><dd data-survival-time></dd></div>
-              </dl>
-              <div class="hud__result-line hud__result-grade">
-                <span class="hud__result-rank" data-result-rank role="img"></span>
-                <span class="hud__result-title" data-result-title></span>
+              <div class="hud__result-summary" hidden>
+                <dl class="hud__result-stats" aria-label="Résumé de la partie">
+                  <div class="hud__result-line"><dt>Meilleur combo</dt><dd data-best-combo></dd></div>
+                  <div class="hud__result-line"><dt>Murs franchis</dt><dd data-walls-cleared></dd></div>
+                  <div class="hud__result-line"><dt>Temps de survie</dt><dd data-survival-time></dd></div>
+                </dl>
+                <div class="hud__result-line hud__result-grade">
+                  <span class="hud__result-rank hud__arcade" data-result-rank role="img"></span>
+                  <span class="hud__result-title" data-result-title></span>
+                </div>
+                <p class="hud__result-status" role="status" hidden></p>
               </div>
+              <section class="hud__invite" aria-labelledby="score-invite-title" aria-describedby="score-invite-body" hidden>
+                <p class="hud__invite-top">Tu entres dans le top ${SCORE_LIMIT} !</p>
+                <div class="hud__invite-heading">
+                  <span class="hud__invite-place hud__arcade" data-invite-place role="img"></span>
+                  <h2 id="score-invite-title"></h2>
+                </div>
+                <p class="hud__invite-body" id="score-invite-body"></p>
+              </section>
             </div>
           </div>
-          <div class="hud__actions" hidden>
+          <div class="hud__actions" data-result-actions hidden>
             <button type="button" class="hud__button hud__button--secondary" data-leaderboard data-axis-key="x"><span class="hud__button-label">Classement</span></button>
             <button type="button" class="hud__button" data-replay data-axis-key="a"><span class="hud__button-label">Rejouer</span></button>
           </div>
+          <div class="hud__actions" data-invite-actions hidden>
+            <button type="button" class="hud__button hud__button--secondary" data-skip-score data-axis-key="x"><span class="hud__button-label">Passer</span></button>
+            <button type="button" class="hud__button" data-sign-score data-axis-key="a"><span class="hud__button-label">Entrer mon pseudo</span></button>
+          </div>
+          <section class="hud__signature" aria-label="Signer le score" tabindex="-1" hidden>
+            <h2 class="hud__arcade" data-text="Ton pseudo">Ton pseudo</h2>
+            <p class="hud__signature-caption">Une signature. Pas un aveu.</p>
+            <div class="hud__signature-row hud__signature-row--head" aria-hidden="true"><span>Rang</span><span>Pseudo</span><span>Score</span></div>
+            <div class="hud__signature-row"><span data-signature-place></span><output></output><span data-signature-score></span></div>
+            <p class="hud__signature-status" role="status"></p>
+            <div class="hud__actions">
+              <button type="button" class="hud__button hud__button--secondary"><span class="hud__axis-letter" aria-hidden="true">W</span><span class="hud__button-label">Annuler</span></button>
+            </div>
+          </section>
         </section>
       </div>
       <nav class="hud__leaderboard-controls" aria-label="Classement" hidden>
         <button type="button" class="hud__button hud__button--secondary" data-result-back data-axis-key="x"><span class="hud__button-label">Retour au score</span></button>
         <button type="button" class="hud__button" data-leaderboard-replay data-axis-key="a"><span class="hud__button-label">Rejouer</span></button>
       </nav>
-      <dialog class="hud__sign-callout" aria-labelledby="score-invite-title" aria-describedby="score-invite-rank score-invite-body">
-        <div class="hud__sign-ranking" id="score-invite-rank"></div>
-        <h2 id="score-invite-title"></h2>
-        <p id="score-invite-body"></p>
-        <div class="hud__sign-actions">
-          <button type="button" class="hud__button" data-sign-score data-axis-key="s"><span class="hud__button-label">Entrer mon pseudo</span></button>
-          <button type="button" class="hud__button hud__button--secondary" data-skip-score data-axis-key="i"><span class="hud__button-label">Passer</span></button>
-        </div>
-      </dialog>
-      <section class="hud__signature" aria-label="Signer le score" tabindex="-1" hidden>
-        <span class="hud__signature-caption">Une signature. Pas un aveu.</span>
-        <h2>Ton pseudo</h2>
-        <output></output>
-        <p role="status"></p>
-        <button type="button" class="hud__button hud__button--secondary"><span class="hud__button-label">Annuler</span> <kbd>W</kbd></button>
-      </section>
       <p class="hud__notice" role="status"></p>
       <div class="hud__ending-fade" aria-hidden="true"></div>`;
     root.append(this.root);
-    for (const button of this.root.querySelectorAll("[data-axis-key]")) {
-      const { axisKey } = button.dataset;
-      const icon = document.createElement("span");
-      icon.className = "hud__axis-icon";
-      icon.setAttribute("aria-hidden", "true");
-      icon.innerHTML = AXIS_ICONS[axisKey];
-      button.prepend(icon);
-      button.setAttribute("aria-description", `Bouton ${axisKey.toUpperCase()} de la borne Axis`);
-    }
+    for (const button of this.root.querySelectorAll("[data-axis-key]")) addAxisIcon(button);
     const find = (selector) => this.root.querySelector(selector);
     this.statsBar = find(".hud__stats");
     this.score = new HudText("hud__score-value", "0", "gold");
@@ -163,50 +166,43 @@ export default class HUD {
     this.endingFade = find(".hud__ending-fade");
     this.heading = find("h1");
     this.card = find(".hud__card");
-    this.cardContent = find(".hud__card-content");
     this.resultSummary = find(".hud__result");
     this.resultScore = find("[data-result-score]");
     this.resultRank = find("[data-result-rank]");
     this.resultTitle = find("[data-result-title]");
-    this.resultLines = [...this.resultSummary.querySelectorAll(".hud__result-line")];
     this.bestCombo = find("[data-best-combo]");
     this.wallsCleared = find("[data-walls-cleared]");
     this.survivalTime = find("[data-survival-time]");
     this.details = find(".hud__details");
-    this.actions = find(".hud__actions");
     this.replay = find("[data-replay]");
     this.replay.onclick = () => this.navigate(this.onReplay);
     find("[data-leaderboard]").onclick = () => this.navigate(this.onLeaderboard);
-    this.signCallout = find(".hud__sign-callout");
     this.signHeading = find("#score-invite-title");
-    this.signRanking = find("#score-invite-rank");
     this.signPrompt = find("#score-invite-body");
-    this.signCallout.addEventListener("cancel", (event) => event.preventDefault());
-    this.signCallout.addEventListener("keydown", (event) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      event.stopPropagation();
-    });
+    this.invitePlace = find("[data-invite-place]");
     this.signStatus = find(".hud__result-status");
     this.topBadge = find(".hud__result-top");
     this.signButton = find("[data-sign-score]");
     this.skipScoreButton = find("[data-skip-score]");
     this.skipScoreButton.onclick = () => {
-      if (!this.signCallout.open) return;
-      this.onSkipScore?.();
-      if (!this.actions.hidden) this.replay.focus({ preventScroll: true });
+      if (this.view === "invite") this.onSkipScore?.();
     };
     this.signature = new ScoreSignature(find(".hud__signature"));
+    this.signaturePlace = find("[data-signature-place]");
+    this.signatureScore = find("[data-signature-score]");
     this.signButton.onclick = () => {
-      if (!this.onSignScore || !this.signCallout.open || Axis.virtualKeyboard.isOpen) return;
-      this.signCallout.close();
-      this.card.inert = true;
-      this.signature.open(this.onSignScore, () => {
-        this.card.inert = false;
-        this.showSigningOffer();
-        (this.signCallout.open ? this.signButton : this.replay).focus({ preventScroll: true });
-      });
+      if (this.view !== "invite" || !this.onSignScore) return;
+      this.signing = true;
+      this.showView("entry");
     };
+    // Étapes de l'écran de fin, une fois le score compté : éléments affichés par chacune.
+    this.cardContent = find(".hud__card-content");
+    this.views = {
+      summary: [this.cardContent, find(".hud__result-summary"), find("[data-result-actions]")],
+      invite: [this.cardContent, find(".hud__invite"), find("[data-invite-actions]")],
+      entry: [this.signature.panel],
+    };
+    this.view = null;
     this.leaderboardControls = find(".hud__leaderboard-controls");
     this.returnButton = find("[data-result-back]");
     find("[data-leaderboard-replay]").onclick = () => this.navigate(this.onReplay);
@@ -214,13 +210,9 @@ export default class HUD {
     this.axisExitPending = false;
     this.onAxisExitAttempted = () => {
       this.axisExitPending = true;
-      if (this.signCallout.open) this.signCallout.close();
     };
     this.onAxisExitCanceled = () => {
-      queueMicrotask(() => {
-        this.axisExitPending = false;
-        this.showSigningOffer();
-      });
+      queueMicrotask(() => { this.axisExitPending = false; });
     };
     this.onAxisExitCompleted = () => {
       queueMicrotask(() => { this.axisExitPending = false; });
@@ -501,8 +493,6 @@ export default class HUD {
     this.heading.textContent = "Du calme, bordel !";
     this.details.textContent = "Tu veux aller plus vite ? Très bien. Stabilise le contrôleur pour reprendre à +20 %.";
     this.showNotice("Bad Ass Achievement", "achievement");
-
-    this.actions.hidden = true;
   }
 
   resume() {
@@ -525,34 +515,34 @@ export default class HUD {
     this.endingFade.style.opacity = opacity;
   }
 
-  showResult(result, { instant = false } = {}) {
+  /** `signing` : voir setSigning. `instant` affiche le score sans le faire défiler. */
+  showResult(result, { instant = false, signing } = {}) {
     this.clearResult();
+    if (signing) this.setSigning(signing);
     this.showEnding();
     this.overlay.classList.add("hud__overlay--result");
 
     this.root.hidden = false;
     this.overlay.hidden = false;
-    this.cardContent.scrollTop = 0;
     this.heading.textContent = "Score final";
     this.details.textContent = "";
     this.resultSummary.hidden = false;
     const score = result?.score ?? 0;
     const { rank, rankTitle } = result?.rank && result?.rankTitle ? result : getScoreRank(score);
-    this.resultScore.textContent = "0";
-    this.resultRank.textContent = rank;
+    setArcadeText(this.resultScore, "0");
+    setArcadeText(this.resultRank, rank);
     this.resultRank.setAttribute("aria-label", `Note finale ${rank}`);
     this.resultTitle.textContent = result?.reason === "blacklisted" ? "Blacklisté du pôle Nord" : rankTitle;
     this.bestCombo.textContent = comboFormat.format(result?.bestCombo ?? 0) + " de suite";
     this.wallsCleared.textContent = result?.passages === undefined ? "—" : result.passed + " / " + result.passages;
     this.survivalTime.textContent = Number.isFinite(result?.elapsed) ? formatDuration(Math.floor(result.elapsed)) : "—";
-    for (const line of this.resultLines) line.classList.remove("is-revealed");
-    this.actions.hidden = true;
-    if (!instant && !this.reducedMotion.matches) this.onResultSound?.("card"); // le bulletin arrive
+    this.signatureScore.textContent = comboFormat.format(score);
+    this.resultSounds = !instant && !this.reducedMotion.matches;
+    if (this.resultSounds) this.onResultSound?.("card"); // le score arrive
     this.resultReveal = {
       score,
       elapsed: 0,
       duration: score ? 2.4 : 0.5,
-      revealed: 0,
       instant,
     };
     this.updateResult(0);
@@ -566,42 +556,16 @@ export default class HUD {
     const progress = reduced ? 1 : Math.min(reveal.elapsed / reveal.duration, 1);
     const eased = progress * progress * (3 - 2 * progress);
     const score = progress === 1 ? reveal.score : Math.floor(reveal.score * eased);
-    this.resultScore.textContent = comboFormat.format(score);
+    setArcadeText(this.resultScore, comboFormat.format(score));
     const tick = Math.floor(progress * 24);
     if (!reduced && tick > (reveal.tick ?? 0)) {
       reveal.tick = tick;
       this.onScoreTick?.(tick);
     }
-    if (progress === 1 && !this.resultScoreReady) {
-      this.resultScoreReady = true;
-      this.showSigningOffer();
-    }
-    const revealed = reduced ? this.resultLines.length : Math.max(0, Math.min(
-      this.resultLines.length, Math.floor((reveal.elapsed - reveal.duration - 0.15) / 0.24) + 1,
-    ));
-    while (reveal.revealed < revealed) {
-      const line = this.resultLines[reveal.revealed++];
-      line.classList.add("is-revealed");
-      if (!reduced) this.onResultSound?.("line");
-      if (!reduced) this.followResultLine(line);
-    }
-    const finish = reveal.duration + 0.15 + this.resultLines.length * 0.24;
-    if (reduced || reveal.elapsed >= finish) {
+    if (progress === 1) {
       this.resultReveal = null;
-      this.actions.hidden = false;
-      this.showSigningOffer();
-      const buttons = this.availableActions();
-      if (!buttons.includes(document.activeElement)) {
-        const preferred = buttons.includes(this.replay) ? this.replay : buttons[0];
-        preferred?.focus({ preventScroll: true });
-      }
-    }
-  }
-
-  followResultLine(line) {
-    const overflow = line.getBoundingClientRect().bottom - this.cardContent.getBoundingClientRect().bottom;
-    if (overflow > 0) {
-      this.cardContent.scrollBy({ top: overflow, behavior: this.reducedMotion.matches ? "instant" : "smooth" });
+      this.resultScoreReady = true;
+      this.updateView();
     }
   }
 
@@ -611,30 +575,71 @@ export default class HUD {
     this.overlay.classList.add("hud__overlay--leaving");
   }
 
+  /** `place` : rang obtenu dans le top, ou null. `canSign` : proposer au joueur d'entrer son pseudo. */
   setSigning({ message, place, canSign }) {
     this.signStatus.textContent = message;
-    this.signRanking.textContent = place ? `Top ${SCORE_LIMIT} · Place n° ${place}` : "";
+    this.signStatus.hidden = !message;
     this.topBadge.textContent = place ? `Top ${SCORE_LIMIT} · n° ${place}` : "";
-    this.scoreQualifies = Boolean(place);
     this.canSign = canSign;
-    this.showSigningOffer();
+    if (place) {
+      setArcadeText(this.invitePlace, `N°${place}`);
+      this.invitePlace.setAttribute("aria-label", `Place n° ${place}`);
+      this.signaturePlace.textContent = place;
+    }
+    this.updateView();
   }
 
-  showSigningOffer() {
-    this.topBadge.hidden = !this.resultScoreReady || !this.scoreQualifies;
-    this.signStatus.hidden = !this.resultScoreReady || !this.signStatus.textContent;
-    if (!this.resultScoreReady || !this.canSign) {
-      if (this.signCallout.open) this.signCallout.close();
-      return;
-    }
-    if (this.resultReveal || this.signCallout.open || this.card.inert || Axis.virtualKeyboard.isOpen || this.axisExitPending) return;
-    if (!this.signHeading.textContent) {
+  /** Choisit l'étape après le score : invitation à signer s'il entre dans le top, sinon le bilan. */
+  updateView() {
+    if (!this.resultScoreReady || this.signing) return;
+    this.topBadge.hidden = this.canSign || !this.topBadge.textContent;
+    if (this.canSign && !this.signHeading.textContent) {
       const [heading, prompt] = TOP_SCORE_INVITES[Math.floor(Math.random() * TOP_SCORE_INVITES.length)];
       this.signHeading.textContent = heading;
       this.signPrompt.textContent = prompt;
     }
-    this.signCallout.showModal();
-    this.signButton.focus({ preventScroll: true });
+    this.showView(this.canSign ? "invite" : "summary");
+  }
+
+  /** L'étape actuelle sort, puis la suivante arrive. Les éléments communs aux deux restent en place. */
+  showView(view) {
+    if (this.view === view) return;
+    const next = this.views[view];
+    const leaving = (this.views[this.view] ?? []).filter((element) => !next.includes(element));
+    this.view = view;
+    clearTimeout(this.viewTimer);
+    const enter = () => {
+      for (const element of leaving) {
+        element.hidden = true;
+        element.classList.remove("is-leaving");
+      }
+      for (const element of next) element.hidden = false;
+      if (this.resultSounds) this.onResultSound?.("line");
+      if (view === "entry") this.signature.open(this.onSignScore, () => this.finishSigning());
+      else (view === "invite" ? this.signButton : this.replay).focus({ preventScroll: true });
+    };
+    if (!leaving.length || this.reducedMotion.matches) {
+      enter();
+      return;
+    }
+    for (const element of leaving) element.classList.add("is-leaving");
+    this.viewTimer = setTimeout(enter, VIEW_EXIT_MS);
+  }
+
+  /** Pseudo enregistré : place au bilan. Saisie annulée : retour à l'invitation. */
+  finishSigning() {
+    this.signing = false;
+    this.updateView();
+  }
+
+  clearView() {
+    clearTimeout(this.viewTimer);
+    this.view = null;
+    this.signing = false;
+    for (const element of Object.values(this.views).flat()) {
+      element.hidden = element !== this.cardContent;
+      element.classList.remove("is-leaving");
+    }
   }
 
   showLeaderboard() {
@@ -646,16 +651,16 @@ export default class HUD {
 
   availableActions() {
     if (this.root.hidden) return [];
-    if (this.signCallout.open) return [...this.signCallout.querySelectorAll("button:not(:disabled)")];
     if (!this.leaderboardControls.hidden) return [...this.leaderboardControls.querySelectorAll("button:not(:disabled)")];
-    if (this.overlay.hidden || this.overlay.inert || this.card.inert) return [];
-    return this.actions.hidden ? [] : [...this.actions.querySelectorAll("button:not(:disabled)")];
+    if (this.overlay.hidden || this.overlay.inert) return [];
+    return [...this.card.querySelectorAll("button:not(:disabled)")].filter(button => !button.closest("[hidden], .is-leaving"));
   }
 
   clearResult() {
     this.signature.close({ force: true });
-    this.card.inert = false;
     this.resultScoreReady = false;
+    this.clearView();
+    this.topBadge.hidden = true;
     this.setSigning({ message: "", place: null, canSign: false });
     this.signHeading.textContent = "";
     this.resultReveal = null;

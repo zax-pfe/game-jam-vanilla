@@ -51,7 +51,7 @@ export default class OutroScene extends BaseScene {
     this.setEveningMaterials(environment);
     this.leaderboard = new OutroLeaderboard(environment.getObjectByName("Leaderboard_Surface"));
     this.hud.onScoreTick = (step) => this.onSound?.("uiScore", { rate: 1 + step * 0.012 });
-    // Whoosh quand les éléments du bilan tombent : le bulletin, puis chaque ligne (plus doux).
+    // Whoosh quand le score arrive, puis à chaque étape qui suit : bilan, invitation, pseudo (plus doux).
     const resultWhoosh = { card: { rate: 0.9 }, line: { rate: 1.3, volume: 0.35 } };
     this.hud.onResultSound = (kind) => this.onSound?.("uiWhoosh", resultWhoosh[kind]);
     this.hud.onLeaderboard = () => this.showLeaderboard();
@@ -247,8 +247,7 @@ export default class OutroScene extends BaseScene {
       this.applyView(this.resultView);
       this.restoreControls();
       this.phase = "result";
-      this.hud.showResult(this.result);
-      this.updateSigningOffer();
+      this.hud.showResult(this.result, { signing: this.signingOffer });
     }
   }
 
@@ -260,6 +259,10 @@ export default class OutroScene extends BaseScene {
     getTopScores()
       .then((scores) => {
         if (this.scoreEntry !== entry) return;
+        // Aperçu du debug : le faux score n'est ajouté qu'à l'affichage.
+        if (entry.previewScore) {
+          scores = [...scores, entry.previewScore].sort((a, b) => b.value - a.value).slice(0, SCORE_LIMIT);
+        }
         entry.scores = scores;
         this.leaderboard.paint(scores, { submissionId: entry.submissionId });
         if (entry.eligible && !entry.saved && !entry.expired) {
@@ -283,15 +286,26 @@ export default class OutroScene extends BaseScene {
       });
   }
 
-  updateSigningOffer() {
-    if (this.phase !== "result") return;
+  get signingOffer() {
     const { message, place, saved, skipped } = this.scoreEntry;
-    this.hud.setSigning({ message, place, canSign: Boolean(place && !saved && !skipped) });
+    return { message, place, canSign: Boolean(place && !saved && !skipped) };
+  }
+
+  updateSigningOffer() {
+    if (this.phase === "result") this.hud.setSigning(this.signingOffer);
   }
 
   async signScore(username) {
     const entry = this.scoreEntry;
     if (!entry?.place || entry.saved || entry.skipped || this.phase !== "result") return;
+    if (entry.preview) {
+      entry.submissionId = "preview";
+      entry.previewScore = { username, value: this.result.score, entryId: entry.submissionId };
+      entry.saved = true;
+      entry.message = "Aperçu · score non envoyé.";
+      this.updateSigningOffer();
+      return;
+    }
     const value = this.result.score;
     const scores = await getTopScores();
     if (this.scoreEntry !== entry) return;
@@ -321,7 +335,7 @@ export default class OutroScene extends BaseScene {
     this.refreshLeaderboard();
     this.instance.userData.sharpLeaderboard = true;
     this.hud.dismissResult();
-    this.startTravel(this.leaderboard.getView(this.camera.instance.aspect), "toLeaderboard", 0.38);
+    this.startTravel(this.leaderboard.getView(this.camera.instance.aspect), "toLeaderboard", 0.46);
   }
 
   returnToResult() {
@@ -364,8 +378,7 @@ export default class OutroScene extends BaseScene {
         this.hud.showLeaderboard();
       } else {
         this.phase = "result";
-        this.hud.showResult(this.result, { instant: true });
-        this.updateSigningOffer();
+        this.hud.showResult(this.result, { instant: true, signing: this.signingOffer });
       }
     }
   }
@@ -385,21 +398,40 @@ export default class OutroScene extends BaseScene {
 
   setDebug(debug) {
     this.santa.setDebug(this.addDebugFolder(debug, "Santa"));
+    const createResult = () => ({
+      score: preview.score,
+      elapsed: 54,
+      bestCombo: 3,
+      passed: 8,
+      passages: 11,
+      cheated: true,
+    });
     const preview = {
       score: 3800,
-      replay: () =>
-        this.showResult({
-          score: preview.score,
-          elapsed: 54,
-          bestCombo: 3,
-          passed: 8,
-          passages: 11,
-          cheated: true,
-        }),
+      place: 1,
+      replay: () => this.showResult(createResult()),
+      enterName: () => this.previewNameEntry(createResult(), preview.place),
     };
     const folder = this.addDebugFolder(debug, "Result preview");
     folder.add(preview, "score", 0, 6000, 50).name("Score");
     folder.add(preview, "replay").name("Replay score reveal");
+    folder.add(preview, "place", 1, SCORE_LIMIT, 1).name("High score place");
+    folder.add(preview, "enterName").name("Show high score name entry");
+  }
+
+  /** Ouvre tout de suite l'invitation à signer, sans vérifier ni envoyer de score à Axis. */
+  previewNameEntry(result, place) {
+    this.result = result;
+    this.scoreEntry = { preview: true, message: "", place };
+    this.instance.userData.sharpLeaderboard = false;
+    this.travel = null;
+    this.restoreControls();
+    this.frameSanta(this.camera.instance.aspect);
+    this.applyView(this.resultView);
+    this.onFade?.(0);
+    this.hud.hide();
+    this.phase = "result";
+    this.hud.showResult(result, { instant: true, signing: this.signingOffer });
   }
 
   showResult(result) {

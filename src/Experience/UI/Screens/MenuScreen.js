@@ -1,7 +1,7 @@
 import Axis, { barre } from "../../../axis/axis.js";
 import { getTopScores } from "../../../axis/leaderboard.js";
+import { addAxisIcon } from "../Components/AxisIcon.js";
 import createScoreTable from "../Components/ScoreTable.js";
-import { createTestScores, USE_TEST_SCORES } from "../testScores.js";
 import MenuArt, { MENU_ITEMS } from "./MenuArt.js";
 
 export default class MenuScreen {
@@ -34,9 +34,17 @@ export default class MenuScreen {
     this.page = "menu";
     this.back = document.createElement("button");
     this.back.type = "button";
-    this.back.className = "menu__action";
-    this.back.textContent = "Retour";
-    this.back.hidden = true;
+    this.back.className = "hud__button";
+    this.back.dataset.axisKey = "a";
+    this.back.innerHTML = '<span class="hud__button-label">Retour</span>';
+    addAxisIcon(this.back);
+    // Hors du panneau, pour rester visible pendant sa sortie.
+    this.backBar = document.createElement("nav");
+    this.backBar.className = "menu__back";
+    this.backBar.lang = "fr";
+    this.backBar.setAttribute("aria-label", "Retour au menu");
+    this.backBar.hidden = true;
+    this.backBar.append(this.back);
     this.back.addEventListener("click", () => this.showPage("menu"));
     this.panel.addEventListener("keydown", (event) => {
       const direction = { ArrowUp: -1, ArrowDown: 1 }[event.key];
@@ -48,25 +56,25 @@ export default class MenuScreen {
     this.message = document.createElement("p");
     this.message.className = "menu__message";
     this.message.setAttribute("role", "status");
-    this.panel.append(...this.buttons, this.back, this.message);
+    this.panel.append(...this.buttons, this.message);
     // Version du classement pour les lecteurs d'écran : l'image est dessinée dans le canvas.
     this.scoresText = document.createElement("div");
     this.scoresText.className = "leaderboard-accessible";
     this.scoresText.setAttribute("aria-live", "polite");
     this.panel.append(this.scoresText);
-    root.append(this.panel);
+    root.append(this.panel, this.backBar);
     // Les contrôleurs restent inactifs derrière la confirmation Axis.
     this.exitPending = false;
     this.onExitAttempted = () => {
       clearTimeout(this.exitReset);
       this.exitPending = true;
-      this.panel.inert = true;
+      this.panel.inert = this.backBar.inert = true;
     };
     this.onExitFinished = () => {
       // Le bouton A qui confirme la sortie ne doit pas aussi activer le menu.
       this.exitReset = setTimeout(() => {
         this.exitPending = false;
-        this.panel.inert = false;
+        this.panel.inert = this.backBar.inert = false;
       }, 0);
     };
     this.onAxisKey = (event) => {
@@ -74,7 +82,7 @@ export default class MenuScreen {
       if (event.key === "x" && this.page !== "menu") this.back.click();
       if (event.key !== "a") return;
       // Dans le navigateur, Entrée active déjà le bouton qui a le focus.
-      if (!Axis.ipcRenderer && this.panel.contains(document.activeElement)) return;
+      if (!Axis.ipcRenderer && (this.panel.contains(document.activeElement) || document.activeElement === this.back)) return;
       this.currentButton.click();
     };
     this.onAxisMove = ({ id, direction }) => {
@@ -108,17 +116,9 @@ export default class MenuScreen {
   setPage(page) {
     this.page = page;
     for (const button of this.buttons) button.hidden = page !== "menu";
-    this.back.hidden = page === "menu";
+    this.backBar.hidden = page === "menu";
+    this.backBar.classList.remove("menu__back--leaving");
     this.scoresText.hidden = page !== "scores";
-  }
-
-  placeBack() {
-    const { area } = this.art.back;
-    const { style } = this.back;
-    style.left = area.left - this.panelLeft + "px";
-    style.setProperty("--menu-y", area.centerY - this.panelTop + "px");
-    style.width = area.width + "px";
-    style.height = area.height + "px";
   }
 
   /** Passe du menu au classement ou aux contrôles, ou l'inverse : l'écran actuel sort, puis l'autre arrive. */
@@ -127,6 +127,7 @@ export default class MenuScreen {
     this.message.textContent = "";
     if (page === "scores") this.loadScores();
     this.panel.hidden = true; // aucune commande pendant la transition
+    this.backBar.classList.add("menu__back--leaving");
     this.art.leave(true, () => {
       this.setPage(page);
       this.panel.hidden = false;
@@ -151,15 +152,13 @@ export default class MenuScreen {
       button.style.width = buttonWidth + "px";
       button.style.height = buttonHeight + "px";
     }
-    this.panelLeft = bounds.left;
-    this.panelTop = bounds.top;
-    this.placeBack();
     if (!this.panel.hidden) this.art.draw(this.selected);
   }
 
   /** animate : à la fermeture, joue la sortie du titre et des boutons. */
   setOpen(open, { animate = false } = {}) {
     this.panel.hidden = !open;
+    this.backBar.hidden = true;
     if (open) this.art.enter();
     else this.art.leave(animate);
     if (open) {
@@ -180,7 +179,7 @@ export default class MenuScreen {
     };
     show([], "Chargement…");
     try {
-      show(USE_TEST_SCORES ? createTestScores() : await getTopScores(), "Aucun score enregistré.");
+      show(await getTopScores(), "Aucun score enregistré.");
     } catch (error) {
       show([], "Classement indisponible.");
       console.error(error);
@@ -218,6 +217,7 @@ export default class MenuScreen {
     barre.removeEventListener("message", this.onBarMessage);
     this.reducedMotion.removeEventListener("change", this.updateMotion);
     this.panel.remove();
+    this.backBar.remove();
     this.art.destroy();
   }
 }

@@ -2,7 +2,6 @@ import { CanvasTexture, LinearFilter, SRGBColorSpace, Vector4 } from "three/webg
 import { Fn, If, all, float, floor, mix, smoothstep, step, texture, uniform, vec2 } from "three/tsl";
 import { drawMenuLabel, ROW_FADE_SECONDS, ROW_EXIT_SECONDS, ROW_SLIDE } from "../Components/MenuLabel.js";
 import { pixelFont } from "../typography.js";
-import MenuBack, { BACK_IN_SECONDS } from "../Components/MenuBack.js";
 import { applyMenuVeil } from "../Components/MenuVeil.js";
 import MenuScores, { SCORES_EXIT_SECONDS } from "./MenuScores.js";
 import MenuTitle, { TITLE_EXIT_SECONDS } from "./MenuTitle.js";
@@ -35,7 +34,7 @@ const ENTRANCE_SECONDS = 1.65;
 const ROW_FADE_START = 0.73;
 const ROW_FADE = ROW_FADE_SECONDS / ENTRANCE_SECONDS;
 const ROW_STAGGER = (1 - ROW_FADE_START - ROW_FADE) / (MENU_ITEMS.length - 1);
-const CONTROLS_IN_SECONDS = Math.max((ROW_FADE + ROW_STAGGER * (CONTROLS_ROWS.length - 1)) * ENTRANCE_SECONDS, BACK_IN_SECONDS);
+const CONTROLS_IN_SECONDS = (ROW_FADE + ROW_STAGGER * (CONTROLS_ROWS.length - 1)) * ENTRANCE_SECONDS;
 const ROW_EXIT_DELAY = 0.05; // entre deux boutons, du bas vers le haut
 const CONTROLS_EXIT_SECONDS = ROW_EXIT_SECONDS + ROW_EXIT_DELAY * (CONTROLS_ROWS.length - 1);
 const EXIT_SECONDS = {
@@ -44,7 +43,9 @@ const EXIT_SECONDS = {
   [PAGES.scores]: SCORES_EXIT_SECONDS,
 };
 
-// Repères sonores du titre, légèrement avant l'impact des lettres.
+// Whoosh quand le titre tombe : avancée de l'entrée (0 → 1) où le son part.
+// Le whoosh est le plus fort 0,17 s après son début : il part juste avant que le morceau touche le sol.
+//   HOLY touche à 0,265 (0,44 s), les lettres de SHIT entre 0,44 et 0,55, le « ! » à 0,595.
 const TITLE_FALL_SOUNDS = [
   { at: 0.16, part: "holy" },
   { at: 0.38, part: "shit" },
@@ -93,7 +94,6 @@ export default class MenuArt {
     this.titleZoom = uniform(TITLE_SCALE.initial * TITLE_SIZE / 100);
     this.title = new MenuTitle();
     this.scores = new MenuScores();
-    this.back = new MenuBack();
     this.menuX = 78;
     this.rowGap = ROW_GAP;
     const artwork = texture(this.map);
@@ -104,11 +104,9 @@ export default class MenuArt {
       const result = base.toVar();
       If(visible.greaterThan(0).and(page.equal(PAGES.scores)), () => {
         this.scores.composite(result, screenUv, exit);
-        this.back.composite(result, screenUv, this.scores.pageTime, exit);
       }).ElseIf(visible.greaterThan(0), () => {
         If(page.equal(PAGES.controls), () => {
           applyMenuVeil(result, controlsTime, exit, CONTROLS_EXIT_SECONDS);
-          this.back.composite(result, screenUv, controlsTime, exit);
         });
         const uv = screenUv.sub(bounds.xy).div(bounds.zw).toVar();
         If(uv.x.greaterThanEqual(0).and(all(uv.lessThanEqual(1))), () => {
@@ -143,7 +141,6 @@ export default class MenuArt {
 
   prepare() {
     this.drawControls();
-    this.back.draw();
     return this.title.prepare();
   }
 
@@ -176,19 +173,21 @@ export default class MenuArt {
     this.onLeft?.();
   }
 
+  updateEntrance(delta) {
+    const before = this.entrance.value;
+    this.entrance.value = Math.min(1, before + delta / ENTRANCE_SECONDS);
+    for (const { at, part } of TITLE_FALL_SOUNDS) {
+      if (before < at && this.entrance.value >= at) this.onTitleFall?.(part);
+    }
+  }
+
   update(delta) {
     if (!this.visible.value) return;
     const page = this.page.value;
     if (!this.leaving) {
       if (page === PAGES.scores) this.scores.update(delta);
       else if (page === PAGES.controls) this.controlsTime.value = Math.min(CONTROLS_IN_SECONDS, this.controlsTime.value + delta);
-      else if (this.entrance.value < 1) {
-        const before = this.entrance.value;
-        this.entrance.value = Math.min(1, this.entrance.value + delta / ENTRANCE_SECONDS);
-        for (const { at, part } of TITLE_FALL_SOUNDS) {
-          if (before < at && this.entrance.value >= at) this.onTitleFall?.(part);
-        }
-      }
+      else this.updateEntrance(delta);
       return;
     }
     this.exit.value += delta;
@@ -207,7 +206,6 @@ export default class MenuArt {
     this.menuRowGap.value = this.rowGap;
     this.bounds.value.set((left - SIDE_BLEED * scale) / viewWidth, top / viewHeight, ART_WIDTH * scale / viewWidth, height / viewHeight);
     this.scores.resize(viewWidth, viewHeight);
-    this.back.resize(viewWidth, viewHeight);
     return {
       left, top, width, height,
       buttonLeft: this.menuX * scale,
@@ -255,6 +253,5 @@ export default class MenuArt {
     this.controlsMap.dispose();
     this.title.destroy();
     this.scores.destroy();
-    this.back.destroy();
   }
 }
