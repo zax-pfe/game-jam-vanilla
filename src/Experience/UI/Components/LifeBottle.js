@@ -1,5 +1,5 @@
 import { UI_COLORS } from "../colors.js";
-import { glyphPath } from "./glyphs.js";
+import { pixelFont } from "../typography.js";
 import { HudShape, paint, paintSilhouette, PALETTES, SLANT } from "./hudStyle.js";
 
 // Bouteille de whisky couchée dont le niveau représente les vies restantes.
@@ -32,13 +32,6 @@ const bands = (list) => list.flatMap(([end, color], index) => [[index ? list[ind
 const WHISKY = bands([[0.45, "#ffc632"], [0.76, "#f29410"], [1, "#bb5905"]]);
 const CORK_COLORS = bands([[0.4, "#ecb87c"], [0.66, "#c58449"], [1, "#8a4f2c"]]);
 
-function labelLetters() {
-  const { x, y } = LABEL;
-  return [0, 1, 2].map((index) => {
-    return glyphPath("X", (column, row) => [x + 4 + index * 8.5 + column * 1.2, y + 4.5 + row * 0.9]);
-  }).join("");
-}
-
 export default class LifeBottle extends HudShape {
   constructor(className) {
     super(className, HEIGHT);
@@ -61,7 +54,10 @@ export default class LifeBottle extends HudShape {
       canvas.width = this.element.width;
       canvas.height = this.element.height;
       const context = canvas.getContext("2d");
-      drawLayer(context, (path, style) => paint(context, new Path2D(path), { ...options, ...style }));
+      drawLayer(context, (path, style) => {
+        const shape = typeof path === "string" ? new Path2D(path) : path;
+        paint(context, shape, { ...options, ...style });
+      });
       return canvas;
     };
     const createBack = (palette) => createLayer((context, add) => {
@@ -80,7 +76,11 @@ export default class LifeBottle extends HudShape {
       add(label, { fill: shadow, outline: 0.9 });
       add(label, { fill: UI_COLORS.cream });
       add(`M${x} ${y + 1.6}h${width}v1.2h${-width}ZM${x} ${y + height - 2.8}h${width}v1.2h${-width}Z`, { fill: bottom });
-      add(labelLetters(), { fill: shadow });
+      add((context) => {
+        context.font = pixelFont(13);
+        context.textBaseline = "alphabetic";
+        context.fillText("XXX", x + 4, y + 13, width - 8);
+      }, { fill: shadow });
       add(CORK, { fill: CORK_COLORS });
       add(COLLAR, { fill: top });
     });

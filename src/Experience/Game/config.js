@@ -18,7 +18,7 @@ export const OBSTACLE_EFFECTS = Object.freeze({
 export const REFERENCE_FALL_SPEED = 4.5; // vitesse à partir de laquelle les effets de vitesse montent
 
 // Chute libre en début de partie, en secondes : le Père Noël est de dos et aucun obstacle n’est visible.
-export const INTRO_FALL_DURATION = 3;
+export const INTRO_FALL_DURATION = 5;
 
 // Animation de fin (chrono à zéro ou plus de vies). Réglable dans le debug, dossier « Ending ».
 export const ENDING_STYLES = { "Fall into the depth": "depth", "Side view": "side" };

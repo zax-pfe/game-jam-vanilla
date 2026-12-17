@@ -91,16 +91,22 @@ export default class Experience {
   }
 
   async start() {
-    // Tous les assets du jeu sont chargés une fois ici, avant la première scène.
-    await Promise.all([this.debug.start(this), this.resources.load(sources), this.ui.menu.art.prepare()]);
+    // Tout est chargé une fois ici, avant la première scène : assets, sons, puis scènes et shaders.
+    await Promise.all([
+      this.debug.start(this), this.resources.load(sources), this.sound.load(), this.ui.prepare(),
+    ]);
     if (this.destroyed) return;
     this.sound.setDebug();
-    await this.scenes.goTo(START_SCENE);
-    if (this.destroyed) return;
+    this.resize();
+    // La boucle tourne déjà : le préchauffage de chaque scène occupe une image.
     await this.renderer.start((timestamp) => this.update(timestamp));
     if (this.destroyed) return;
+    await this.scenes.preload();
+    if (this.destroyed) return;
+    await this.scenes.goTo(START_SCENE);
+    this.ui.loading.remove();
+    if (this.destroyed) return;
 
-    this.resize();
     window.addEventListener("resize", this.resize);
     document.addEventListener("visibilitychange", this.resetFrame);
   }
@@ -118,7 +124,10 @@ export default class Experience {
     this.ui.menu.art.update(this.time.delta);
     this.scenes.update(this.time.delta, this.time.realDelta);
     const scene = this.scenes.current;
-    if (!scene) return;
+    if (!scene) {
+      this.renderer.renderWarmup();
+      return;
+    }
     this.camera.withShake(this.time.delta, () => {
       this.renderer.render(scene.instance, this.camera.instance, scene.speedEffect);
     });

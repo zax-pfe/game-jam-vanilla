@@ -6,28 +6,8 @@
   font-display: swap;
 }
 
-@font-face {
-  font-family: "Pixelify Sans";
-  src: url("/fonts/PixelifySans-VariableFont_wght.ttf") format("truetype");
-  font-style: normal;
-  font-weight: 400 700;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "FN Octahedron";
-  src: url("/fonts/FN-Octahedron.otf") format("opentype");
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: Lalezar;
-  src: url("/fonts/Lalezar-Regular.ttf") format("truetype");
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
+:root {
+  --pixel-font: "Chute de Noel Pixel", system-ui, sans-serif;
 }
 
 body {
@@ -44,13 +24,44 @@ body {
 .ui {
   position: fixed;
   inset: 0;
+  font-family: var(--pixel-font);
+  font-synthesis: none;
   pointer-events: none;
 }
+
+.ui__loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--ui-cream);
+  font: 1.5rem var(--pixel-font);
+}
+
+/*
+ * Les points s'allument un par un, puis s'éteignent ensemble. Seule l'opacité est animée :
+ * le navigateur peut continuer pendant que la préparation des scènes occupe la page.
+ */
+.ui__loading i {
+  display: inline-block;
+  font-style: normal;
+  opacity: 0;
+  will-change: opacity;
+  animation: 1.6s linear infinite loading-dot-1;
+}
+
+.ui__loading i:nth-child(2) { animation-name: loading-dot-2; }
+.ui__loading i:nth-child(3) { animation-name: loading-dot-3; }
+
+@keyframes loading-dot-1 { 0%, 24.9% { opacity: 0; } 25%, 100% { opacity: 1; } }
+@keyframes loading-dot-2 { 0%, 49.9% { opacity: 0; } 50%, 100% { opacity: 1; } }
+@keyframes loading-dot-3 { 0%, 74.9% { opacity: 0; } 75%, 100% { opacity: 1; } }
 
 .ui__error {
   margin: 1rem;
   color: #fff;
-  font: 1rem system-ui, sans-serif;
+  font: 1rem var(--pixel-font);
 }
 
 .menu {
@@ -72,83 +83,13 @@ body {
   outline: 0;
 }
 
-.menu-dialog {
-  width: min(100% - 2rem, 27rem);
-  box-sizing: border-box;
-  padding: clamp(1.1rem, 4vw, 2rem);
-  border: 2px solid var(--ui-brass);
-  border-radius: 0.15rem;
-  background: var(--ui-forest);
-  box-shadow: 4px 5px 0 #251b17, 0 12px 28px #100d0b88;
-  color: var(--ui-cream);
-  font: 550 1rem / 1.4 system-ui, sans-serif;
-  pointer-events: auto;
-}
-
-.menu-dialog::backdrop {
-  background: #150f0cc4;
-}
-
-.menu-dialog h2 {
-  margin: 0 0 0.9rem;
-  color: var(--ui-brass);
-  font: 700 clamp(1.35rem, 5vw, 1.8rem) / 1.2 "Pixelify Sans", system-ui, sans-serif;
-  text-transform: uppercase;
-}
-
-.menu-dialog__body > p {
-  margin: 0;
-}
-
-.menu-dialog__back {
-  margin-top: 1.2rem;
-  padding: 0.55rem 1rem;
-  border: 1px solid var(--ui-brass);
-  background: var(--ui-cranberry);
-  color: var(--ui-cream);
-  font: 700 1rem "Pixelify Sans", system-ui, sans-serif;
-  text-transform: uppercase;
-  cursor: pointer;
-}
-
-.menu-dialog__back:focus-visible {
-  outline: 2px solid var(--ui-cream);
-  outline-offset: 3px;
-}
-
-.menu__start {
-  min-width: 9.5rem;
-  padding: 0.75rem 1.5rem;
-  border: 1px solid var(--ui-brass);
-  border-radius: 0.2rem;
-  background: var(--ui-cranberry);
-  box-shadow: 0 3px 0 #4e2530, 0 5px 16px #2116109e;
-  color: var(--ui-cream);
-  font: 800 1.1rem / 1.2 system-ui, sans-serif;
-  cursor: pointer;
-  pointer-events: auto;
-}
-
-.menu__start:hover {
-  background: #98404d;
-}
-
-.menu__start:focus-visible {
-  outline: 2px solid var(--ui-cream);
-  outline-offset: 4px;
-}
-
-.menu__start:disabled {
-  cursor: wait;
-}
-
 .menu__message {
   position: absolute;
   inset: auto 0 0;
   margin: 0;
   color: var(--ui-cream);
   text-align: center;
-  font: 600 0.9rem system-ui, sans-serif;
+  font: 600 0.9rem var(--pixel-font);
   text-shadow: 0 1px 5px #0a111b;
 }
 
@@ -219,7 +160,7 @@ body {
   width: 100%;
   height: calc(var(--px) * 70);
   margin-block: calc(var(--px) * -35); /* la lueur ne décale pas la bannière */
-  background: radial-gradient(closest-side, #fff, var(--glow) 35%, transparent);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--glow) 65%, #fff), var(--glow) 30%, transparent);
   mix-blend-mode: screen;
   opacity: 0;
 }
@@ -420,7 +361,7 @@ body:has(.hud__stats:not([hidden])) .three-inspector .profiler-mini-panel {
   translate: -50% 0;
   opacity: 0;
   text-align: left;
-  font: 700 clamp(1.1rem, 2vw, 1.5rem) / 1.15 var(--letter-display-font);
+  font: 700 clamp(1.1rem, 2vw, 1.5rem) / 1.15 var(--pixel-font);
   text-shadow: none;
   z-index: 3;
 }
@@ -434,7 +375,7 @@ body:has(.hud__stats:not([hidden])) .three-inspector .profiler-mini-panel {
   display: block;
   margin-bottom: 0.35rem;
   color: var(--ui-pine);
-  font: 600 0.9375rem / 1.3 "Pixelify Sans", system-ui, sans-serif;
+  font: 600 0.9375rem / 1.3 var(--pixel-font);
   letter-spacing: 0.04em;
   text-transform: uppercase;
   text-shadow: none;
@@ -498,13 +439,13 @@ body:has(.hud__stats:not([hidden])) .three-inspector .profiler-mini-panel {
   background: #1d141bed;
   color: #fff3e0;
   text-align: center;
-  font: 550 1rem / 1.45 system-ui, sans-serif;
+  font: 550 1rem / 1.45 var(--pixel-font);
 }
 
 .hud__card h1 {
   margin: 0;
   color: #ffcd8b;
-  font: 850 clamp(1.35rem, 5vw, 2.2rem) / 1.1 system-ui, sans-serif;
+  font: 850 clamp(1.35rem, 5vw, 2.2rem) / 1.1 var(--pixel-font);
 }
 
 .hud__overlay:not(.hud__overlay--result) .hud__card {
@@ -512,12 +453,11 @@ body:has(.hud__stats:not([hidden])) .three-inspector .profiler-mini-panel {
   border-radius: 0;
   background: linear-gradient(125deg, #48262d, #2c201a);
   box-shadow: 4px 5px 0 #1c1310;
-  font-family: "Pixelify Sans", system-ui, sans-serif;
 }
 
 .hud__overlay:not(.hud__overlay--result) .hud__card h1 {
   color: var(--ui-cream);
-  font: 700 clamp(1.6rem, 4vw, 2.4rem) / 1.05 "Pixelify Sans", system-ui, sans-serif;
+  font: 700 clamp(1.6rem, 4vw, 2.4rem) / 1.05 var(--pixel-font);
   text-shadow: 2px 3px 0 var(--ui-cranberry);
 }
 
@@ -536,8 +476,4 @@ body:has(.hud__stats:not([hidden])) .three-inspector .profiler-mini-panel {
   justify-content: center;
   gap: 0.7rem;
   margin-top: 1.25rem;
-}
-
-.hud__actions .menu__start {
-  min-width: 7rem;
 }

@@ -2,18 +2,13 @@ import { Color, MathUtils, Object3D } from "three/webgpu";
 import { ENDING_SETTINGS } from "../Game/config.js";
 import { fade } from "../Rendering/DistanceFade.js";
 import { bendViewPosition } from "../Rendering/WorldCurve.js";
+import { powerInOut } from "../Utils/easing.js";
 
 const DARKNESS = new Color("#0a0b0d");
 const WALL_FADE_DURATION = 0.45; // les obstacles s’effacent pour laisser passer le Père Noël
 const CREEP = 0.1; // part de la vitesse que garde le décor une fois ralenti
 const LIGHT_BOOST = 2; // éclairage du Père Noël en fin de chute, pour le distinguer au loin
 const SPIN_SPEED = 1.3; // rotation lente pendant la chute, en radians par seconde
-
-/** Départ et arrivée en douceur, progression de 0 à 1. */
-function powerInOut(progress, power) {
-  const t = MathUtils.clamp(progress, 0, 1);
-  return t < 0.5 ? (2 * t) ** power / 2 : 1 - (2 - 2 * t) ** power / 2;
-}
 
 /**
  * Fin « dans la profondeur » : la caméra garde son axe, le décor ralentit et le Père Noël

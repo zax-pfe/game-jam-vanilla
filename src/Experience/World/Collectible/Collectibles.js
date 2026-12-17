@@ -1,4 +1,4 @@
-import { Vector3 } from "three/webgpu";
+import { Group, Vector3 } from "three/webgpu";
 import { OBSTACLE_SPACING } from "../../Game/config.js";
 import { outlineOf } from "./Collectible.js";
 import Cookie from "./Cookie.js";
@@ -20,7 +20,11 @@ const AHEAD = 70;
  */
 export default class Collectibles {
   constructor(parent, items, santaRoll, santa, range) {
-    this.parent = parent;
+    // Cachés pendant la chute libre : GameScene les montre une fois le premier mur apparu.
+    this.root = new Group();
+    this.root.name = "Collectibles";
+    this.root.visible = false;
+    parent.add(this.root);
     this.santaRoll = santaRoll;
     this.santa = santa;
     this.range = range;
@@ -42,7 +46,7 @@ export default class Collectibles {
         { Item, gltf: items.get(Item.model), pool: [] },
       ]),
     );
-    this.nextSegment = 0;
+    this.nextSegment = 1; // rien à ramasser avant le premier mur
     this.fill(0);
   }
 
@@ -55,14 +59,26 @@ export default class Collectibles {
     }
   }
 
+  create(kind) {
+    const item = new kind.Item(this.root, kind.gltf.scene.clone(), kind.gltf.animations);
+    this.prepare?.(item.root);
+    kind.pool.push(item);
+    return item;
+  }
+
+  /** Un exemplaire en réserve de chaque type absent, pour que les bonus rares soient aussi préchauffés. */
+  prewarm() {
+    for (const kind of this.kinds.values()) {
+      if (kind.pool.length) continue;
+      const item = this.create(kind);
+      item.active = false;
+      item.root.visible = false;
+    }
+  }
+
   spawn({ type, x, y, z }, distance) {
     const kind = this.kinds.get(type);
-    let item = kind.pool.find((candidate) => !candidate.active);
-    if (!item) {
-      item = new kind.Item(this.parent, kind.gltf.scene.clone(), kind.gltf.animations);
-      this.prepare?.(item.root);
-      kind.pool.push(item);
-    }
+    const item = kind.pool.find((candidate) => !candidate.active) ?? this.create(kind);
     item.reset();
     item.active = true;
     item.startZ = z;

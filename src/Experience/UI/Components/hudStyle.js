@@ -43,7 +43,8 @@ function getPixelSize() {
 const scratch = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
 
 /**
- * Peint un tracé sans lissage : chaque pixel est plein ou vide.
+ * Peint une forme sans lissage : chaque pixel est plein ou vide.
+ * La forme est un Path2D ou une fonction de dessin de texte.
  * `fill` : couleur, ou liste de [position, couleur] pour un dégradé vertical sur `height`.
  */
 export function paint(context, path, { scale, fill, height = 1, outline = 0, stroke = 0, offset = [0, 0], slant = 0, clip, alpha = 1 }) {
@@ -66,8 +67,12 @@ export function paint(context, path, { scale, fill, height = 1, outline = 0, str
   scratch.fillStyle = scratch.strokeStyle = color;
   scratch.lineJoin = "round";
   scratch.lineWidth = stroke || outline * 2;
-  if (!stroke) scratch.fill(path);
-  if (stroke || outline) scratch.stroke(path);
+  if (typeof path === "function") {
+    path(scratch, !stroke, Boolean(stroke || outline));
+  } else {
+    if (!stroke) scratch.fill(path);
+    if (stroke || outline) scratch.stroke(path);
+  }
   scratch.restore();
 
   const image = scratch.getImageData(0, 0, width, rows);

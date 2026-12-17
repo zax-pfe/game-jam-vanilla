@@ -1,12 +1,22 @@
-import { glyphPath, glyphWidth, glyphDescent } from "./glyphs.js";
-import { HudShape, MARGIN, SLANT } from "./hudStyle.js";
+import { pixelFont } from "../typography.js";
+import { HudShape, MARGIN } from "./hudStyle.js";
 
 const HEIGHT = 20;
-const CELL = HEIGHT / 10;
 const GAP = 2.4;
+const LEFT_INSET = 1.5;
+const RIGHT_INSET = 3;
+const FONT = pixelFont(HEIGHT / 0.7);
 
 /** Place à reprendre entre deux lettres dessinées dans des éléments séparés, en unités. */
-export const LETTER_OVERLAP = HEIGHT * SLANT + MARGIN * 2 - GAP;
+export const LETTER_OVERLAP = LEFT_INSET + RIGHT_INSET + MARGIN * 2 - GAP;
+
+function setHudFont(context) {
+  context.font = FONT;
+  context.fontKerning = "none";
+  context.textAlign = "left";
+  context.textBaseline = "alphabetic";
+  context.letterSpacing = `${GAP}px`;
+}
 
 /** Texte italique pixelisé du HUD. */
 export default class HudText extends HudShape {
@@ -31,17 +41,19 @@ export default class HudText extends HudShape {
     this.render(this.metrics);
   }
 
-  build(scale) {
-    this.height = HEIGHT + Math.max(0, ...[...this.text].map(glyphDescent)) * CELL;
-    // Chaque lettre commence sur un pixel entier : ses traits gardent la même épaisseur.
-    const snap = (value) => Math.round(value * scale) / scale;
-    let left = 0;
-    let path = "";
-    for (const character of this.text) {
-      const start = left;
-      path += glyphPath(character, (x, y) => [start + x * CELL + (HEIGHT - y * CELL) * SLANT, y * CELL]);
-      left = snap(left + glyphWidth(character) * CELL + GAP);
-    }
-    return { path: new Path2D(path), width: Math.max(0, left - GAP) + HEIGHT * SLANT };
+  build() {
+    const text = this.text;
+    setHudFont(this.context);
+    const { width, actualBoundingBoxAscent, actualBoundingBoxDescent } = this.context.measureText(text);
+    const baseline = Math.max(HEIGHT, actualBoundingBoxAscent);
+    this.height = baseline + Math.max(0, actualBoundingBoxDescent);
+    return {
+      width: Math.max(0, width - GAP) + LEFT_INSET + RIGHT_INSET,
+      path: (context, fill, stroke) => {
+        setHudFont(context);
+        if (fill) context.fillText(text, LEFT_INSET, baseline);
+        if (stroke) context.strokeText(text, LEFT_INSET, baseline);
+      },
+    };
   }
 }

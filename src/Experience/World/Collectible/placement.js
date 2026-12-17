@@ -23,15 +23,13 @@ const SPOTS = [
 
 const LINE_GAP = 1.4;
 const WALL_MARGIN = 3;
-const START_MARGIN = 6;
 
 /**
  * Tout ce qui apparaît entre le mur `index` et le suivant.
  * Renvoie [{ type, x, y, z }] ; z est la place sur le parcours (comme les murs).
  */
 export function planSegment(index, range) {
-  const start =
-    -index * OBSTACLE_SPACING - (index === 0 ? START_MARGIN : WALL_MARGIN);
+  const start = -index * OBSTACLE_SPACING - WALL_MARGIN;
   const end = -(index + 1) * OBSTACLE_SPACING + WALL_MARGIN;
   const spawns = [];
   const taken = [];

@@ -1,10 +1,13 @@
-import { CanvasTexture, LinearFilter, SRGBColorSpace, Vector2 } from "three/webgpu";
-import { If, all, float, max, mix, sin, smoothstep, step, texture, time, uniform, vec2, vec3 } from "three/tsl";
+import { CanvasTexture, LinearFilter, SRGBColorSpace, Vector2, Vector3 } from "three/webgpu";
+import { If, all, bool, float, max, mix, sin, smoothstep, step, texture, time, uniform, vec2, vec3 } from "three/tsl";
 import { UI_COLORS } from "../colors.js";
+import { drawMenuGarland } from "../Components/MenuGarland.js";
+import { pixelFont } from "../typography.js";
 
 const ATLAS_WIDTH = 1520;
 const ATLAS_HEIGHT = 1070;
 const TITLE_INSET = 144;
+const WHITE_WORD_GAP = 29;
 const HOLY_START = 0.08;
 const HOLY_LANDING = 0.265;
 const PUNCTUATION_START = 0.423;
@@ -25,11 +28,22 @@ const LETTERS = [
   { text: "I", offsetY: 3, angle: 0.025, start: 0.36, landing: 0.55, origin: [528, 365], size: [302, 460], atlas: [700, 610] },
   { text: "T", offsetY: -15, angle: -0.21, start: 0.335, landing: 0.472, origin: [650, 365], size: [411, 460], atlas: [1002, 610] },
 ];
+// Sortie, en secondes : les trois lignes partent ensemble, les lettres d'une ligne sont un peu décalées.
+const EXIT_DURATION = 0.5;
+const EXIT_DELAYS = [0.05, 0, 0.09, 0.03];
+const PUNCTUATION_EXIT_DELAY = 0.13;
+const EXIT_WINDUP = 1.2; // élan vers le bas avant de remonter (0 : aucun)
+export const TITLE_EXIT_SECONDS = EXIT_DURATION + Math.max(...EXIT_DELAYS, PUNCTUATION_EXIT_DELAY);
+// Les lettres de la police penchent : les coupes entre elles suivent cette pente, mesurée sur les glyphes.
+const CUT_SLANT = 0.18;
+const CUT_OFFSET = -4.5;
+const WHITE_LINE = { x: 84, y: 156, angle: 0.045 };
+const HOLY_LINE = { x: 88, y: 416, angle: -0.065 };
 const FIRST_LANDING = Math.min(...LETTERS.map(({ landing }) => landing));
 
 const WHITE = {
-  font: '400 93.68px "Chute de Noel Pixel", "Pixelify Sans", monospace',
-  letterSpacing: "13px",
+  font: pixelFont(93.68),
+  letterSpacing: "17px",
   fill: UI_COLORS.cream,
   shadows: [
     [0, -3.2, UI_COLORS.pine],
@@ -41,7 +55,7 @@ const WHITE = {
 };
 
 const RED = {
-  font: '400 153.65px "Chute de Noel Pixel", "Pixelify Sans", monospace',
+  font: pixelFont(153.65),
   letterSpacing: "14px",
   gradient: [[0, "#e24a3b"], [0.48, "#bd1e24"], [1, "#7d1018"]],
   shadows: [
@@ -127,42 +141,8 @@ function paintGarland(ctx) {
   const left = 12 - letter.actualBoundingBoxLeft;
   const right = letter.actualBoundingBoxRight - 12;
   const top = 6 - letter.actualBoundingBoxAscent;
-  const sag = 19;
-
-  ctx.save();
-  ctx.translate(letterX, 0);
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  ctx.moveTo(left, top);
-  ctx.quadraticCurveTo((left + right) / 2, top + sag, right, top);
-  ctx.strokeStyle = "#19151C";
-  ctx.lineWidth = 2.5;
-  ctx.stroke();
-  ctx.strokeStyle = "#654941";
-  ctx.lineWidth = 0.7;
-  ctx.stroke();
-
-  for (const [position, color, bright] of [
-    [0.2, "#FF492D", "#FFE2BE"],
-    [0.4, "#6CEF53", "#E1FFCA"],
-    [0.6, "#FFD444", "#FFF7BE"],
-    [0.8, "#63B2FF", "#E1F7FF"],
-  ]) {
-    const x = left + (right - left) * position;
-    const y = top + 2 * sag * position * (1 - position);
-    ctx.fillStyle = "#442721";
-    ctx.fillRect(x - 1.55, y, 3.1, 4.3);
-    ctx.save();
-    ctx.shadowColor = color;
-    ctx.shadowBlur = 9;
-    ctx.fillStyle = color;
-    ctx.fillRect(x - 2.9, y + 4, 5.8, 5.4);
-    ctx.fillRect(x - 1.7, y + 9.4, 3.4, 1.8);
-    ctx.restore();
-    ctx.fillStyle = bright;
-    ctx.fillRect(x - 1.55, y + 4.7, 2.5, 3.8);
-  }
-  ctx.restore();
+  drawMenuGarland(ctx, [letterX + left, top], [letterX + (left + right) / 2, top + 19],
+    [letterX + right, top], [0.2, 0.4, 0.6, 0.8]);
 }
 
 function paintCigaretteTip(ctx) {
@@ -260,6 +240,12 @@ function fall(progress, start, landing, top, impactDistance) {
     .sub(rebound.mul(impactDistance * 0.85));
 }
 
+/** Décalage vertical de sortie : une lettre prend son élan vers le bas, puis file au-dessus de l'écran. */
+function rise(exit, delay, top) {
+  const t = exit.sub(delay).div(EXIT_DURATION).clamp(0, 1);
+  return t.mul(EXIT_WINDUP + 1).sub(EXIT_WINDUP).mul(t).mul(t).mul(top);
+}
+
 export default class MenuTitle {
   constructor() {
     const canvas = document.createElement("canvas");
@@ -273,30 +259,30 @@ export default class MenuTitle {
     this.map.generateMipmaps = false;
     this.artwork = texture(this.map);
     this.ember = uniform(new Vector2());
+    // Limites entre les quatre lettres de « HO HO » et de « HOLY », le long de leur ligne de base.
+    this.whiteCuts = uniform(new Vector3());
+    this.holyCuts = uniform(new Vector3());
   }
 
-  async prepare() {
-    try {
-      await Promise.all([
-        document.fonts.load(WHITE.font, "HO HO"),
-        document.fonts.load(RED.font, "HOLY SHIT!"),
-      ]);
-    } catch (error) {
-      console.warn("Chute de Noel Pixel indisponible.", error);
-    }
-
+  prepare() {
     const ctx = this.context;
     setFont(ctx, WHITE);
-    const whiteScale = 517 / ctx.measureText("HO HO").width;
-    const angle = 0.045;
-    const spacing = ctx.measureText("HO ").width * whiteScale;
-    const firstHo = { text: "HO", x: 84, y: 156, scale: whiteScale, angle, style: WHITE };
+    const word = ctx.measureText("HO");
+    const wordWidth = word.actualBoundingBoxLeft + word.actualBoundingBoxRight;
+    const whiteScale = 517 / (2 * wordWidth + WHITE_WORD_GAP);
+    const { angle } = WHITE_LINE;
+    const spacing = (wordWidth + WHITE_WORD_GAP) * whiteScale;
+    const firstHo = { ...WHITE_LINE, text: "HO", scale: whiteScale, style: WHITE };
     const secondHo = { ...firstHo, x: firstHo.x + spacing * Math.cos(angle), y: firstHo.y + spacing * Math.sin(angle) };
     paintPart(ctx, PARTS.white, [firstHo, secondHo]);
+    const cutAfter = (text, style, scale) => (ctx.measureText(text).width - parseFloat(style.letterSpacing) / 2 + CUT_OFFSET) * scale;
+    const whiteCut = cutAfter("H", WHITE, whiteScale);
+    this.whiteCuts.value.set(whiteCut, spacing + (CUT_OFFSET - WHITE_WORD_GAP / 2) * whiteScale, spacing + whiteCut);
 
     setFont(ctx, RED);
     const holyScale = 555 / ctx.measureText("HOLY").width;
-    const holy = { text: "HOLY", x: 88, y: 416, scale: holyScale, angle: -0.065, style: RED, garland: true };
+    this.holyCuts.value.set(...["H", "HO", "HOL"].map((text) => cutAfter(text, RED, holyScale)));
+    const holy = { ...HOLY_LINE, text: "HOLY", scale: holyScale, style: RED, garland: true };
     paintPart(ctx, PARTS.holy, [holy], 34);
 
     setFont(ctx, LAST_ROW);
@@ -335,31 +321,57 @@ export default class MenuTitle {
     this.map.needsUpdate = true;
   }
 
-  drawPart(result, point, part, opacity, shift) {
+  /** Dessine une ligne lettre par lettre, pour que chacune sorte à son rythme. */
+  drawLine(result, point, part, line, cuts, opacity, shift, exit, top) {
+    const limits = [float(-10000), cuts.x, cuts.y, cuts.z, float(10000)];
+    const origin = vec2(TITLE_INSET + line.x, line.y);
+    const cos = Math.cos(line.angle);
+    const sin = Math.sin(line.angle);
+    // Position le long de la ligne de base, corrigée de la pente des lettres selon la hauteur.
+    const across = vec2(cos - CUT_SLANT * sin, sin + CUT_SLANT * cos);
+    for (const [index, delay] of EXIT_DELAYS.entries()) {
+      const offset = vec2(0, shift.add(rise(exit, delay, top))).toVar();
+      const along = point.sub(offset).sub(origin).dot(across);
+      const inside = along.greaterThanEqual(limits[index]).and(along.lessThan(limits[index + 1]));
+      this.drawPart(result, point, part, opacity, offset, inside);
+    }
+  }
+
+  drawPart(result, point, part, opacity, shift, inside = bool(true)) {
     const local = point.sub(vec2(...part.origin)).sub(shift).toVar();
     const size = vec2(...part.size);
-    If(opacity.greaterThan(0).and(all(local.greaterThanEqual(0))).and(all(local.lessThan(size))), () => {
+    If(inside.and(opacity.greaterThan(0)).and(all(local.greaterThanEqual(0))).and(all(local.lessThan(size))), () => {
       const atlasPixel = local.clamp(vec2(0.5), size.sub(0.5)).add(vec2(...part.atlas));
       const sample = this.artwork.sample(atlasPixel.div(vec2(ATLAS_WIDTH, ATLAS_HEIGHT))).level(0).toVar();
       result.rgb.assign(mix(result.rgb, sample.rgb, sample.a.mul(opacity)));
     });
   }
 
-  composite(result, titlePoint, screenTop, progress, motion) {
+  /**
+   * `returning` : 1 au retour d'un autre écran, où « HO HO » retombe aussi (à l'ouverture, il est déjà en place).
+   * `progress` : arrivée, de 0 à 1.
+   * `exit` : secondes écoulées depuis le début de la sortie.
+   */
+  composite(result, titlePoint, screenTop, progress, motion, exit, returning) {
     const drift = vec2(sin(time.mul(0.84)).mul(4), sin(time.mul(1.28)).mul(9));
     const point = titlePoint.sub(drift.mul(smoothstep(0.76, 0.9, progress)).mul(motion)).toVar();
     const lastRowPoint = point.sub(vec2(LAST_ROW_OFFSET_X, 0)).toVar();
     const holy = fall(progress, HOLY_START, HOLY_LANDING, screenTop.sub(455), 42);
-    const punctuation = fall(progress, PUNCTUATION_START, PUNCTUATION_LANDING, screenTop.sub(775), 37).toVar();
+    const punctuation = fall(progress, PUNCTUATION_START, PUNCTUATION_LANDING, screenTop.sub(775), 37)
+      .add(rise(exit, PUNCTUATION_EXIT_DELAY, screenTop.sub(775))).toVar();
 
-    this.drawPart(result, titlePoint, PARTS.white, float(1), vec2(0));
-    this.drawPart(result, point, PARTS.holy, step(HOLY_START, progress), vec2(0, holy));
-    for (const part of LETTERS) {
-      const shift = fall(progress, part.start, part.landing, screenTop.sub(755), 47);
+    const white = fall(progress, 0, HOLY_LANDING - HOLY_START, screenTop.sub(250), 42).mul(returning);
+    this.drawLine(result, titlePoint, PARTS.white, WHITE_LINE, this.whiteCuts,
+      float(1), white, exit, screenTop.sub(250));
+    this.drawLine(result, point, PARTS.holy, HOLY_LINE, this.holyCuts,
+      step(HOLY_START, progress), holy, exit, screenTop.sub(485));
+    for (const [index, part] of LETTERS.entries()) {
+      const shift = fall(progress, part.start, part.landing, screenTop.sub(755), 47)
+        .add(rise(exit, EXIT_DELAYS[index], screenTop.sub(755)));
       this.drawPart(result, lastRowPoint, part, step(part.start, progress), vec2(0, shift));
     }
     this.drawPart(result, lastRowPoint, PARTS.punctuation, step(PUNCTUATION_START, progress), vec2(0, punctuation));
-    this.drawSmoke(result, lastRowPoint, progress, motion, punctuation);
+    this.drawSmoke(result, lastRowPoint, progress, motion, punctuation, exit);
 
     If(progress.greaterThan(FIRST_LANDING).and(progress.lessThan(1)).and(point.y.greaterThan(675)).and(point.y.lessThan(817)), () => {
       const coverage = float(0).toVar();
@@ -376,7 +388,7 @@ export default class MenuTitle {
     });
   }
 
-  drawSmoke(result, point, progress, motion, verticalShift) {
+  drawSmoke(result, point, progress, motion, verticalShift, exit) {
     const smokeStart = PUNCTUATION_LANDING + 0.075;
     const fromEmber = point.sub(this.ember).sub(vec2(0, verticalShift)).toVar();
     If(progress.greaterThan(smokeStart)
@@ -391,7 +403,8 @@ export default class MenuTitle {
       const plume = smoothstep(0.07, 1, distance).oneMinus();
       const variation = sin(rise.mul(23).sub(phase.mul(1.3))).mul(0.19).add(0.81);
       const fade = smoothstep(0, 0.07, rise).mul(smoothstep(0.38, 1, rise).oneMinus());
-      const opacity = plume.mul(variation).mul(fade).mul(0.46).mul(smoothstep(smokeStart, 0.81, progress));
+      const opacity = plume.mul(variation).mul(fade).mul(0.46).mul(smoothstep(smokeStart, 0.81, progress))
+        .mul(smoothstep(0, 0.25, exit).oneMinus());
       result.rgb.assign(mix(result.rgb, vec3(0.62, 0.70, 0.77), opacity));
     });
   }
