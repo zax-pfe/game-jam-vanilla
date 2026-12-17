@@ -18,7 +18,8 @@ export default class UI {
     this.loading = document.createElement("p");
     this.loading.className = "ui__loading";
     this.loading.setAttribute("role", "status");
-    this.loading.textContent = "Chargement…";
+    this.loading.setAttribute("aria-label", "Chargement");
+    this.loading.innerHTML = '<span aria-hidden="true">Chargement<i>.</i><i>.</i><i>.</i></span>';
     root.append(this.transitionFade, this.loading);
   }
 

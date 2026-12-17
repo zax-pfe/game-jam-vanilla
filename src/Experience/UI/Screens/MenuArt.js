@@ -1,8 +1,10 @@
 import { CanvasTexture, LinearFilter, SRGBColorSpace, Vector4 } from "three/webgpu";
 import { Fn, If, all, float, floor, mix, smoothstep, step, texture, uniform, vec2 } from "three/tsl";
-import { UI_COLORS } from "../colors.js";
-import { drawCandyCane } from "../Components/MenuCandy.js";
+import { drawMenuLabel, ROW_FADE_SECONDS, ROW_EXIT_SECONDS, ROW_SLIDE } from "../Components/MenuLabel.js";
 import { pixelFont } from "../typography.js";
+import MenuBack, { BACK_IN_SECONDS } from "../Components/MenuBack.js";
+import { applyMenuVeil } from "../Components/MenuVeil.js";
+import MenuScores, { SCORES_EXIT_SECONDS } from "./MenuScores.js";
 import MenuTitle, { TITLE_EXIT_SECONDS } from "./MenuTitle.js";
 
 export const MENU_ITEMS = ["Jouer", "Classement", "Contrôles", "Quitter"];
@@ -10,11 +12,10 @@ export const MENU_ITEMS = ["Jouer", "Classement", "Contrôles", "Quitter"];
 const CONTROLS_ROWS = [
   { label: "Babytool", y: 383 },
   { label: "Axis", y: 785 },
-  { label: "Retour", y: 1092, active: true },
 ];
 const CONTROLS_X = 8;
 const CONTROLS_LIMITS = CONTROLS_ROWS.slice(1).map(({ y }, index) => (y + CONTROLS_ROWS[index].y) / 2);
-const PAGES = { menu: 0, controls: 1 };
+const PAGES = { menu: 0, controls: 1, scores: 2 };
 export const TITLE_SCALE = { min: 75, max: 112, initial: 106 };
 const WIDTH = 1240;
 const SIDE_BLEED = 144;
@@ -32,13 +33,16 @@ const TITLE_SIZE = 0.94;
 const ENTRANCE_SECONDS = 1.65;
 // Apparition des lignes de texte, en part de ENTRANCE_SECONDS.
 const ROW_FADE_START = 0.73;
-const ROW_FADE = 0.21;
+const ROW_FADE = ROW_FADE_SECONDS / ENTRANCE_SECONDS;
 const ROW_STAGGER = (1 - ROW_FADE_START - ROW_FADE) / (MENU_ITEMS.length - 1);
-const ROW_SLIDE = 22;
-const CONTROLS_IN_SECONDS = (ROW_FADE + ROW_STAGGER * (CONTROLS_ROWS.length - 1)) * ENTRANCE_SECONDS;
-const ROW_EXIT_SECONDS = 0.32;
+const CONTROLS_IN_SECONDS = Math.max((ROW_FADE + ROW_STAGGER * (CONTROLS_ROWS.length - 1)) * ENTRANCE_SECONDS, BACK_IN_SECONDS);
 const ROW_EXIT_DELAY = 0.05; // entre deux boutons, du bas vers le haut
 const CONTROLS_EXIT_SECONDS = ROW_EXIT_SECONDS + ROW_EXIT_DELAY * (CONTROLS_ROWS.length - 1);
+const EXIT_SECONDS = {
+  [PAGES.menu]: TITLE_EXIT_SECONDS,
+  [PAGES.controls]: CONTROLS_EXIT_SECONDS,
+  [PAGES.scores]: SCORES_EXIT_SECONDS,
+};
 
 // Repères sonores du titre, légèrement avant l'impact des lettres.
 const TITLE_FALL_SOUNDS = [
@@ -70,42 +74,6 @@ function rowVisibility(exit, row, count) {
   return smoothstep(0, ROW_EXIT_SECONDS, exit.sub(row.oneMinus().add(count - 2).mul(ROW_EXIT_DELAY))).oneMinus();
 }
 
-function drawMenuLabel(ctx, label, left, centerY, active) {
-  // Centré sans compter les accents, pour garder le même écart entre les lignes.
-  const base = label.normalize("NFD").replace(/\p{M}/gu, "");
-  const { width, actualBoundingBoxAscent, actualBoundingBoxDescent } = ctx.measureText(base);
-  const baseline = centerY + (actualBoundingBoxAscent - actualBoundingBoxDescent) / 2;
-  const face = ctx.createLinearGradient(0, baseline - actualBoundingBoxAscent, 0, baseline + actualBoundingBoxDescent);
-  ctx.save();
-  if (active) {
-    face.addColorStop(0, "#fff2bd");
-    face.addColorStop(0.46, "#ffdc78");
-    face.addColorStop(1, "#efa733");
-    ctx.fillStyle = face;
-    ctx.shadowColor = "#ffab35a8";
-    ctx.shadowBlur = 16;
-    ctx.fillText(label, left, baseline);
-    ctx.shadowBlur = 0;
-  } else {
-    face.addColorStop(0, UI_COLORS.cream);
-    face.addColorStop(1, UI_COLORS.paper);
-  }
-
-  ctx.fillStyle = UI_COLORS.ink;
-  ctx.fillText(label, left, baseline + 7);
-  ctx.strokeStyle = "#603c3a";
-  ctx.lineWidth = 5.5;
-  ctx.strokeText(label, left, baseline);
-  ctx.fillStyle = face;
-  ctx.fillText(label, left, baseline);
-  ctx.restore();
-
-  if (active) {
-    drawCandyCane(ctx, left - 32, centerY, 1);
-    drawCandyCane(ctx, left + width + 32, centerY, -1);
-  }
-}
-
 export default class MenuArt {
   constructor() {
     this.map = createMap(MENU_HEIGHT);
@@ -124,6 +92,8 @@ export default class MenuArt {
     this.titleScale = TITLE_SCALE.initial;
     this.titleZoom = uniform(TITLE_SCALE.initial * TITLE_SIZE / 100);
     this.title = new MenuTitle();
+    this.scores = new MenuScores();
+    this.back = new MenuBack();
     this.menuX = 78;
     this.rowGap = ROW_GAP;
     const artwork = texture(this.map);
@@ -132,7 +102,14 @@ export default class MenuArt {
     this.composite = Fn(([base, screenUv]) => {
       const { visible, bounds, motion, entrance, exit, menuRowGap, titleZoom, page, returning, controlsTime } = this;
       const result = base.toVar();
-      If(visible.greaterThan(0), () => {
+      If(visible.greaterThan(0).and(page.equal(PAGES.scores)), () => {
+        this.scores.composite(result, screenUv, exit);
+        this.back.composite(result, screenUv, this.scores.pageTime, exit);
+      }).ElseIf(visible.greaterThan(0), () => {
+        If(page.equal(PAGES.controls), () => {
+          applyMenuVeil(result, controlsTime, exit, CONTROLS_EXIT_SECONDS);
+          this.back.composite(result, screenUv, controlsTime, exit);
+        });
         const uv = screenUv.sub(bounds.xy).div(bounds.zw).toVar();
         If(uv.x.greaterThanEqual(0).and(all(uv.lessThanEqual(1))), () => {
           const progress = mix(1, entrance, motion).toVar();
@@ -140,7 +117,7 @@ export default class MenuArt {
           If(page.equal(PAGES.controls), () => {
             const row = CONTROLS_LIMITS.reduce((sum, limit) => sum.add(step(limit, y)), float(0)).toVar();
             const start = row.mul(ROW_STAGGER * ENTRANCE_SECONDS);
-            const rowIn = smoothstep(0, ROW_FADE * ENTRANCE_SECONDS, controlsTime.sub(start))
+            const rowIn = smoothstep(0, ROW_FADE_SECONDS, controlsTime.sub(start))
               .mul(rowVisibility(exit, row, CONTROLS_ROWS.length)).toVar();
             const x = uv.x.sub(rowIn.oneMinus().mul(ROW_SLIDE / ART_WIDTH));
             const art = controlsArt.sample(vec2(x, uv.y)).level(0).toVar();
@@ -166,16 +143,18 @@ export default class MenuArt {
 
   prepare() {
     this.drawControls();
+    this.back.draw();
     return this.title.prepare();
   }
 
-  /** page : "menu" ou "controls". returning : le menu revient après un autre écran. */
+  /** page : "menu", "controls" ou "scores". returning : le menu revient après un autre écran. */
   enter(page = "menu", { returning = false } = {}) {
     this.leaving = false;
     this.onLeft = null;
     this.page.value = PAGES[page];
     this.returning.value = Number(returning);
     this.controlsTime.value = this.motion.value ? 0 : CONTROLS_IN_SECONDS;
+    if (page === "scores") this.scores.enter(Boolean(this.motion.value));
     this.visible.value = 1;
     this.exit.value = 0;
     this.entrance.value = 1 - this.motion.value;
@@ -199,9 +178,10 @@ export default class MenuArt {
 
   update(delta) {
     if (!this.visible.value) return;
-    const onControls = this.page.value === PAGES.controls;
+    const page = this.page.value;
     if (!this.leaving) {
-      if (onControls) this.controlsTime.value = Math.min(CONTROLS_IN_SECONDS, this.controlsTime.value + delta);
+      if (page === PAGES.scores) this.scores.update(delta);
+      else if (page === PAGES.controls) this.controlsTime.value = Math.min(CONTROLS_IN_SECONDS, this.controlsTime.value + delta);
       else if (this.entrance.value < 1) {
         const before = this.entrance.value;
         this.entrance.value = Math.min(1, this.entrance.value + delta / ENTRANCE_SECONDS);
@@ -212,7 +192,7 @@ export default class MenuArt {
       return;
     }
     this.exit.value += delta;
-    if (this.exit.value >= (onControls ? CONTROLS_EXIT_SECONDS : TITLE_EXIT_SECONDS)) this.finishLeaving();
+    if (this.exit.value >= EXIT_SECONDS[page]) this.finishLeaving();
   }
 
   resize(viewWidth, viewHeight) {
@@ -226,10 +206,11 @@ export default class MenuArt {
     this.rowGap = compact ? Math.min((HEIGHT - FIRST_ROW) / (MENU_ITEMS.length - 0.5), Math.max(ROW_GAP, 44 / scale)) : ROW_GAP;
     this.menuRowGap.value = this.rowGap;
     this.bounds.value.set((left - SIDE_BLEED * scale) / viewWidth, top / viewHeight, ART_WIDTH * scale / viewWidth, height / viewHeight);
+    this.scores.resize(viewWidth, viewHeight);
+    this.back.resize(viewWidth, viewHeight);
     return {
       left, top, width, height,
       buttonLeft: this.menuX * scale,
-      backLeft: (CONTROLS_X - LABEL_INSET) * scale,
       buttonWidth: BUTTON_WIDTH * scale,
       buttonHeight: this.rowGap * scale,
     };
@@ -260,13 +241,9 @@ export default class MenuArt {
     ctx.translate(SIDE_BLEED, 0);
     setLabelStyle(ctx);
     ctx.font = MENU_FONT;
-    for (const { label, y, active } of CONTROLS_ROWS) drawMenuLabel(ctx, label.toUpperCase(), CONTROLS_X, y, active);
+    for (const { label, y } of CONTROLS_ROWS) drawMenuLabel(ctx, label.toUpperCase(), CONTROLS_X, y, false);
     ctx.restore();
     this.controlsMap.needsUpdate = true;
-  }
-
-  get backPosition() {
-    return CONTROLS_ROWS.at(-1).y / HEIGHT;
   }
 
   rowPosition(index) {
@@ -277,5 +254,7 @@ export default class MenuArt {
     this.map.dispose();
     this.controlsMap.dispose();
     this.title.destroy();
+    this.scores.destroy();
+    this.back.destroy();
   }
 }
