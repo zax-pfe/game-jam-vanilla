@@ -19,6 +19,7 @@ import {
   qualifyingPlace,
   SCORE_LIMIT,
 } from "../../axis/leaderboard.js";
+import { TOP_RANK_SCORE } from "../Game/ranks.js";
 import addIntroSnow from "../World/IntroSnow.js";
 import OutroLeaderboard from "../World/OutroLeaderboard.js";
 import Santa from "../World/Santa.js";
@@ -411,13 +412,13 @@ export default class OutroScene extends BaseScene {
       cheated: true,
     });
     const preview = {
-      score: 3800,
+      score: TOP_RANK_SCORE,
       place: 1,
       replay: () => this.showResult(createResult()),
       enterName: () => this.previewNameEntry(createResult(), preview.place),
     };
     const folder = this.addDebugFolder(debug, "Result preview");
-    folder.add(preview, "score", 0, 6000, 50).name("Score");
+    folder.add(preview, "score", 0, TOP_RANK_SCORE + 5_000, 50).name("Score");
     folder.add(preview, "replay").name("Replay score reveal");
     folder.add(preview, "place", 1, SCORE_LIMIT, 1).name("High score place");
     folder.add(preview, "enterName").name("Show high score name entry");

@@ -1,6 +1,7 @@
 import { MathUtils } from "three/webgpu";
 import { barre, barreState, readBarMessage } from "../../axis/axis.js";
 import { connectUSB } from "../../axis/usb.js";
+import ControllerAbuse from "./ControllerAbuse.js";
 
 /**
  * La barre de baby-foot (Axis), comme MouseController : elle donne une POSITION.
@@ -9,13 +10,14 @@ import { connectUSB } from "../../axis/usb.js";
  * - x : la barre enfoncée (0) ou tirée (xMax)   -> la taille du Père Noël
  * - r : de combien de degrés elle a tourné       -> on additionne = l'angle
  *
- * onMove(roll, size)
+ * onMove(roll, size, now, abusive)
  * - roll : angle en radians, sans limite (on peut tourner à l'infini)
  * - size : 0 = le plus grand, 1 = le plus petit (comme y de la souris)
  */
 export default class BarController {
   constructor(onMove) {
     this.onMove = onMove;
+    this.abuse = new ControllerAbuse();
     this.settings = {
       turnRatio: 1, // 1° de barre = 1° de Père Noël (négatif pour inverser)
       xMax: 200, // position de la barre tout à fait tirée
@@ -29,25 +31,30 @@ export default class BarController {
       if (!message) return;
       if (Number.isFinite(message.x)) this.x = message.x;
       if (Number.isFinite(message.r)) this.turn += message.r;
-      this.emit();
+      this.emit(performance.now());
     };
+    this.onConnect = () => this.abuse.reset();
     barre.addEventListener("message", this.onMessage);
+    barre.addEventListener("connected", this.onConnect);
 
     this.zero();
   }
 
-  emit() {
+  emit(now) {
     const { turnRatio, xMax, pushShrinks } = this.settings;
     const roll = MathUtils.degToRad(this.turn * turnRatio);
     const pulled = MathUtils.clamp(this.x / xMax, 0, 1);
-    this.onMove(roll, pushShrinks ? 1 - pulled : pulled);
+    // Un tour et une course de barre valent chacun une unité pour la détection.
+    const abusive = this.abuse.observe(this.turn / 360, pulled, now);
+    this.onMove(roll, pushShrinks ? 1 - pulled : pulled, now, abusive);
   }
 
   zero() {
-    barre.send({ action: "zero" });
     this.turn = 0;
+    this.abuse.reset();
     barreState.x = 0;
     barreState.r = 0;
+    barre.send({ action: "zero" });
   }
 
   setDebug(folder) {
@@ -71,5 +78,6 @@ export default class BarController {
 
   destroy() {
     barre.removeEventListener("message", this.onMessage);
+    barre.removeEventListener("connected", this.onConnect);
   }
 }

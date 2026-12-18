@@ -96,7 +96,7 @@ export default class HUD {
                 <div class="hud__result-line hud__result-grade">
                   <span class="hud__result-rank hud__arcade" data-result-rank role="img"></span>
                   <div class="hud__result-rating">
-                    <span class="hud__result-rating-label">Mon rating&nbsp;:</span>
+                    <span class="hud__result-rating-label">Ton rating&nbsp;:</span>
                     <span class="hud__result-title" data-result-title></span>
                   </div>
                 </div>

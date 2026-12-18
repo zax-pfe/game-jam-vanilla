@@ -9,7 +9,6 @@ import {
 } from "three/webgpu";
 import BarController from "../Input/BarController.js";
 import GameManager from "../Game/GameManager.js";
-import ControllerAbuse from "../Input/ControllerAbuse.js";
 import KeyboardInput from "../Input/KeyboardInput.js";
 import MouseController from "../Input/MouseController.js";
 import { angleToTarget } from "../Game/passage.js";
@@ -32,13 +31,13 @@ import {
   OBSTACLE_THICKNESS,
   PLAYER_MAX_SCALE,
   PLAYER_MIN_SCALE,
-  PLAYER_ROLL_LIMIT,
   REFERENCE_FALL_SPEED,
 } from "../Game/config.js";
 
 // Déplacement dans la cheminée (joystick ou flèches) : distance maximale et ressort.
 const MOVE_RANGE = { x: 2.2, y: 1.1 };
 const SPRING = { stiffness: 190, damping: 0.83 };
+const PASSAGE_CENTER_RADIUS = 0.05;
 
 /** Courbure + fondu de distance : à appeler sur tout objet ajouté à la scène. */
 function applyWorldEffects(object, vents) {
@@ -93,7 +92,6 @@ export default class GameScene extends BaseScene {
       this.camera.shake();
       leds.hit();
     });
-    this.controller = new ControllerAbuse();
     this.warningFacing = new Quaternion();
     this.worldElapsed = 0;
   }
@@ -169,13 +167,9 @@ export default class GameScene extends BaseScene {
       this.hud.connect(this.game);
       this.hud.onCountdown = this.playCountdown;
     }
-    if (this.canvas) {
-      this.mouse = new MouseController(this.canvas, (x, y, now) =>
-        this.handleInput(x, y, now),
-      );
-    }
-    // La barre de la borne (Axis) : même chose, mais l’angle n’a pas de limite.
-    this.bar = new BarController((roll, size) => this.setPlayer(roll, size));
+    const onMove = (roll, size, now, abusive) => this.handleInput(roll, size, now, abusive);
+    if (this.canvas) this.mouse = new MouseController(this.canvas, onMove);
+    this.bar = new BarController(onMove);
     this.keyboard = new KeyboardInput();
   }
 
@@ -198,9 +192,7 @@ export default class GameScene extends BaseScene {
     this.updatePassageDebug?.();
   }
 
-  handleInput(x, y, now) {
-    if (this.game.status === "finished") return;
-    const abusive = this.controller.observe(x, y, now);
+  handleInput(roll, size, now, abusive) {
     if (this.game.status !== "playing") return;
     if (abusive) {
       this.game.warn();
@@ -211,7 +203,7 @@ export default class GameScene extends BaseScene {
       return;
     }
 
-    this.setPlayer(MathUtils.lerp(PLAYER_ROLL_LIMIT, -PLAYER_ROLL_LIMIT, x), y);
+    this.setPlayer(roll, size);
   }
 
   async prepareRender(renderer) {
@@ -258,11 +250,13 @@ export default class GameScene extends BaseScene {
         delta,
       );
       const now = performance.now();
-      if (now - this.warningStarted >= 1800 && this.controller.isQuiet(now)) {
+      const mouseQuiet = this.mouse?.abuse.isQuiet(now) ?? true;
+      if (now - this.warningStarted >= 1800 && mouseQuiet && this.bar.abuse.isQuiet(now)) {
         this.santaRoll.rotation.z = this.previousRoll;
         this.obstacles.rotationTarget =
           this.obstacles.active?.rotation ?? this.obstacles.freeRotation;
-        this.controller.reset();
+        this.mouse?.abuse.reset();
+        this.bar.abuse.reset();
         this.game.resume();
       }
       return;
@@ -303,14 +297,18 @@ export default class GameScene extends BaseScene {
     this.chimney.update(delta);
     const distance = this.chimney.scroll.value;
     this.smoke.update(distance, this.worldElapsed);
-    const assistedRoll = this.obstacles.update(distance, delta, this.playerRoll);
+    const direction = this.keyboard.getDirection();
+    this.moveSanta(delta, direction);
+    const { x, y } = this.santaRoll.position;
+    // Le joystick est déjà filtré par Axis. Le ressort a aussi besoin de revenir au centre.
+    const centered = direction.x === 0 && direction.y === 0 && Math.hypot(x, y) <= PASSAGE_CENTER_RADIUS;
+    const assistedRoll = this.obstacles.update(distance, delta, this.playerRoll, centered);
     this.updatePlayerRoll(assistedRoll, delta);
     const [firstWall] = this.obstacles.walls;
     // Le premier mur est devenu opaque : il cache les objets placés derrière lui.
     if (!this.collectibles.root.visible && firstWall.mesh.visible && !firstWall.revealing) {
       this.collectibles.root.visible = true;
     }
-    this.moveSanta(delta, this.keyboard.getDirection());
     this.collectibles.update(delta, distance, this.chimney, this.camera.instance.position.z);
     this.updatePassageCamera();
     this.updateTunnelLighting();

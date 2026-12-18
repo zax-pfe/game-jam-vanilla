@@ -105,7 +105,7 @@ export default class Obstacles extends EventEmitter {
     santa.root.quaternion.copy(this.backRotation);
     this.rotationTarget = null;
     this.scroll = chimney.scroll.value;
-    this.update(this.scroll, 0, 0);
+    this.update(this.scroll, 0, 0, true);
   }
 
   /** Orientation du Père Noël quand aucun mur ne lui impose sa pose. */
@@ -194,7 +194,7 @@ export default class Obstacles extends EventEmitter {
     for (const material of this.revealMaterials.values()) material.dispose();
   }
 
-  update(scroll, delta, roll) {
+  update(scroll, delta, roll, centered) {
     const { santa, walls } = this;
     const loop = OBSTACLE_SPACING * walls.length;
     const recycleZ = this.chimney.recycleZ;
@@ -218,9 +218,11 @@ export default class Obstacles extends EventEmitter {
         wall.passage = {};
         this.decorations?.mountOnObstacle(wall, this.chimney.width, this.chimney.height, OBSTACLE_THICKNESS);
       } else {
-        const result = this.gradeCrossing(wall, wall.startZ + previousScroll, z, roll);
+        const result = this.gradeCrossing(wall, wall.startZ + previousScroll, z, roll, centered);
         if (result) this.emit("passage", result);
-        if (this.posing) assistedRoll ??= this.getPassageRoll(wall, z - playerZ, roll);
+        if (this.posing && centered && !wall.passage.offCenter) {
+          assistedRoll ??= this.getPassageRoll(wall, z - playerZ, roll);
+        }
       }
       wall.mesh.position.z = wall.startZ + scroll;
       const reveal = MathUtils.smoothstep(
@@ -277,24 +279,26 @@ export default class Obstacles extends EventEmitter {
     return MathUtils.smoothstep(distanceToCamera, Math.min(end, start - 0.01), start);
   }
 
-  gradeCrossing(wall, previousZ, z, roll) {
+  gradeCrossing(wall, previousZ, z, roll, centered) {
     const { passage, depth } = wall;
     if (passage.scored) return;
     const { z: playerZ } = this.santa.root.position;
     const scale = this.santa.root.scale.x;
-    // Un Père Noël trop petit doit traverser sans toucher le mur pour obtenir Good.
     const front = playerZ + depth.minZ * scale;
     const back = playerZ + depth.maxZ * scale;
-    if (z + HALF_THICKNESS >= front && previousZ - HALF_THICKNESS <= back && !passage.clipped) {
-      passage.clipped = !fitsOpening(roll, scale, wall);
+    if (z + HALF_THICKNESS >= front && previousZ - HALF_THICKNESS <= back) {
+      // Garder le décentrage en mémoire jusqu'à la fin du passage.
+      if (!centered) passage.offCenter = true;
+      // Un Père Noël trop petit doit passer sans toucher le mur pour obtenir Good.
+      if (!passage.clipped) passage.clipped = !fitsOpening(roll, scale, wall);
     }
     if (previousZ < playerZ && z >= playerZ) passage.result = measurePassage(roll, scale, wall);
     if (!passage.result) return;
 
-    const clippedUndersized = passage.result.requiresClearance && passage.clipped;
-    if (!clippedUndersized && passage.result.grade !== "Not passed" && z - HALF_THICKNESS <= back) return;
+    const missed = passage.offCenter || (passage.result.requiresClearance && passage.clipped);
+    if (!missed && passage.result.grade !== "Not passed" && z - HALF_THICKNESS <= back) return;
     passage.scored = true;
-    return clippedUndersized ? { ...passage.result, grade: "Not passed" } : passage.result;
+    return missed ? { ...passage.result, grade: "Not passed" } : passage.result;
   }
 }
 
