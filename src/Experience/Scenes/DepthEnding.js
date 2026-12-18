@@ -73,7 +73,7 @@ export default class DepthEnding {
       wall.mesh.visible = opacity > 0;
       obstacles.updateReveal(wall, startOpacity * opacity);
     }
-    collectibles.update(delta, chimney.scroll.value, chimney);
+    collectibles.update(delta, chimney.scroll.value, chimney, this.scene.camera.instance.position.z);
     this.scene.updateTunnelLighting();
   }
 

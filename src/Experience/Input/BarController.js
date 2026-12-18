@@ -1,5 +1,5 @@
 import { MathUtils } from "three/webgpu";
-import { barre, barreState } from "../../axis/axis.js";
+import { barre, barreState, readBarMessage } from "../../axis/axis.js";
 import { connectUSB } from "../../axis/usb.js";
 
 /**
@@ -25,9 +25,10 @@ export default class BarController {
     this.x = this.settings.xMax / 2;
 
     this.onMessage = (event) => {
-      if (event.data.key !== "barre") return;
-      this.x = parseInt(event.data.x);
-      this.turn += parseInt(event.data.r);
+      const message = readBarMessage(event.data);
+      if (!message) return;
+      if (Number.isFinite(message.x)) this.x = message.x;
+      if (Number.isFinite(message.r)) this.turn += message.r;
       this.emit();
     };
     barre.addEventListener("message", this.onMessage);

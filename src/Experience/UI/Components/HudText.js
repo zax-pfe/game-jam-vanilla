@@ -1,5 +1,5 @@
 import { pixelFont } from "../typography.js";
-import { HudShape, MARGIN } from "./hudStyle.js";
+import { HudShape, MARGIN, paint } from "./hudStyle.js";
 
 const HEIGHT = 20;
 const GAP = 2.4;
@@ -55,5 +55,15 @@ export default class HudText extends HudShape {
         if (stroke) context.strokeText(text, LEFT_INSET, baseline);
       },
     };
+  }
+
+  drawWithThinOutline({ top, bottom, outline, shadow }) {
+    const { context, path, capHeight: height, metrics: { scale } } = this;
+    const fill = [[0, top], [0.35, top], [1, bottom]];
+    context.clearRect(0, 0, context.canvas.width, context.canvas.height);
+    paint(context, path, { scale, fill: shadow, outline: 1.5, offset: [0.8, 1.8] });
+    paint(context, path, { scale, fill: shadow, outline: 2.2 });
+    paint(context, path, { scale, fill: outline, outline: 0.9 });
+    paint(context, path, { scale, height, fill });
   }
 }

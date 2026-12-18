@@ -1,29 +1,34 @@
 import HudText from "./HudText.js";
+import { PALETTES } from "./hudStyle.js";
 
-const PALETTES = { 2: "bronze", 3: "silver", 4: "brightGold" };
+const COMBO_PALETTES = { 2: "bronze", 3: "silver" };
 
-/** Combo affiché à côté de « SCORE: » : « x2 », « x3 », « x4 » puis « MAX COMBO ». */
+/** Combo affiché au-dessus du bord droit du score. */
 export default class ComboLabel extends HudText {
   constructor(className) {
     super(className, "");
   }
 
+  draw() {
+    this.drawWithThinOutline(PALETTES[this.palette]);
+  }
+
   /** Le nouveau combo s’écrase à sa place, de plus en plus fort à chaque palier. */
   show({ multiplier, max }) {
     this.stop();
-    this.set(max ? "MAX COMBO" : "x" + multiplier, max ? "brightGold" : PALETTES[multiplier] ?? "brightGold");
+    this.set(max ? "MAX COMBO" : "x" + multiplier, max ? "brightGold" : COMBO_PALETTES[multiplier] ?? "brightGold");
     const power = max ? 5 : multiplier;
-    const size = 1.6 + power * 0.5;
+    const size = 1.3 + power * 0.12;
     this.play([
-      { transform: `scale(${size}) rotate(${-power * 5}deg)`, opacity: 0, filter: "brightness(4)", easing: "cubic-bezier(0.5, 0, 0.9, 0.6)" },
-      { transform: "scale(0.8, 0.65)", opacity: 1, filter: "brightness(4)", offset: 0.4, easing: "ease-out" },
-      { transform: `scale(${1.15 + power * 0.06}) rotate(${power}deg)`, filter: "brightness(1.8)", offset: 0.62, easing: "ease-in-out" },
-      { transform: "scale(0.95) rotate(-1deg)", filter: "brightness(1.2)", offset: 0.82 },
-      { transform: "none", opacity: 1, filter: "brightness(1)" },
+      { transform: `scale(${size}) rotate(${-power * 2}deg)`, opacity: 0, easing: "cubic-bezier(0.5, 0, 0.9, 0.6)" },
+      { transform: "scale(0.93, 0.72)", opacity: 1, offset: 0.4, easing: "ease-out" },
+      { transform: `scale(${1.08 + power * 0.03}) rotate(${power * 0.6}deg)`, offset: 0.62, easing: "ease-in-out" },
+      { transform: "scale(0.98)", offset: 0.82 },
+      { transform: "none", opacity: 1 },
     ], { duration: 480 });
     if (max) {
       this.play([
-        { transform: "scale(1)", filter: "brightness(1)" }, { transform: "scale(1.06)", filter: "brightness(1.35)" },
+        { transform: "scale(1)" }, { transform: "scale(1.045)" },
       ], { duration: 320, delay: 480, iterations: Infinity, direction: "alternate", easing: "ease-in-out" });
     }
   }

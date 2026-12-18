@@ -23,7 +23,7 @@ src/
     Input/                  Contrôleur souris et raccourci de pause
     Rendering/              Caméra et moteur de rendu
     World/                  Cheminée, obstacle, éclairage et coordination de la scène
-      Character/            Père Noël et calcul de sa silhouette
+      Santa.js              Modèle et animations du Père Noël
       Decorations.js        Sections réutilisables et points d’ancrage du décor
       DecorationModels.js    Variantes importées et formes de remplacement
     UI/                     Écrans HTML du menu et du HUD
@@ -44,12 +44,14 @@ Les conventions de développement sont décrites dans [CLAUDE.md](CLAUDE.md).
 |---|---|
 | Barre physique à tourner et à pousser/tirer | Un adaptateur dans `Input/`, avec la même interface que `MouseController.js`. |
 | Partie de 60 secondes, changements de maison toutes les 15 secondes | Rythme et difficulté dans `Game/`. Géométrie, éclairage et ambiance de chaque segment dans `World/`. |
-| Poses automatiques et ouvertures | Poses et silhouettes dans `World/Character/`, ouverture dans `World/Obstacle.js`, règle de réussite dans `Game/passage.js`. |
+| Poses automatiques et ouvertures | Poses et silhouettes dans `Game/obstacle-poses.json`, ouverture dans `World/Obstacle.js`, règle de réussite dans `Game/passage.js`. |
 | Biscuits, charbon et autres objets | Apparition et représentation dans `World/`, effets sur les vies, la vitesse ou le score dans `Game/`. |
 | Combos et classement | Calcul du score dans `Game/`, affichage du classement dans `UI/Screens/`. |
 | Éléments de décor de Blender | Pack GLB dans `static/models/chimney/`, placement dans `World/Decorations.js`. |
 
 Les règles et le périmètre du jeu sont décrits dans [GAME.md](GAME.md).
+
+Le cookie utilise `cookie.glb` à proximité et `cookie-lod.glb` au loin. Pour refaire la version légère, décimer les deux maillages en conservant leurs noms, leurs transformations et leurs UV. Le jeu réutilise les matériaux de `cookie.glb`.
 
 ## Importer les décors de Blender
 

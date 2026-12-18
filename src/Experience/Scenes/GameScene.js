@@ -80,7 +80,6 @@ export default class GameScene extends BaseScene {
     this.environment = new Environment(this.instance, this.chimney);
     this.smoke = new ChimneySmoke(this.instance, this.chimney);
     this.game = new GameManager();
-    this.hud?.connect(this.game);
     this.chimney.scroll.value = getStartScroll(
       INTRO_FALL_DURATION,
       this.cameraPosition[2],
@@ -126,14 +125,6 @@ export default class GameScene extends BaseScene {
     // Item = le type d'objet ramassé. Le son part au moment où il l'attrape (onPick) ;
     // les points et la vie comptent quand il est avalé, ou quand la bouteille arrive dans la jauge (onCollect).
     this.collectibles.onPick = (Item) => this.onCollect?.(Item); // le son et l'ivresse (Experience.js)
-    // Le bip des 5 dernières secondes (HUD.updateCountdown), un par seconde :
-    // un peu plus aigu et un peu plus fort à chaque seconde (50 % du volume à 5 s, 80 % à 1 s).
-    if (this.hud) {
-      this.hud.onCountdown = (second) => {
-        const urgency = 1 - (second - 1) / 4; // 0 à 5 s → 1 à 1 s
-        this.onSound?.("uiCountdown", { rate: 1 + urgency * 0.3, volume: 0.5 + 0.3 * urgency });
-      };
-    }
     this.collectibles.onCollect = (Item) => this.game.collect(Item); // les points, la vie (GameManager.js)
     // Où est un élément du HUD, en 3D : le point à 2,2 devant la caméra qui tombe dessus à l'écran.
     // Les bonus qui volent y vont : la bouteille vers la bouteille de vie, le shot vers le chrono.
@@ -174,6 +165,10 @@ export default class GameScene extends BaseScene {
 
   /** Les contrôleurs n'écoutent qu'une fois la partie affichée, pas pendant le menu. */
   enter() {
+    if (this.hud) {
+      this.hud.connect(this.game);
+      this.hud.onCountdown = this.playCountdown;
+    }
     if (this.canvas) {
       this.mouse = new MouseController(this.canvas, (x, y, now) =>
         this.handleInput(x, y, now),
@@ -183,6 +178,12 @@ export default class GameScene extends BaseScene {
     this.bar = new BarController((roll, size) => this.setPlayer(roll, size));
     this.keyboard = new KeyboardInput();
   }
+
+  // Le bip monte en volume et en hauteur à chaque seconde, de 5 s à 1 s.
+  playCountdown = (second) => {
+    const urgency = 1 - (second - 1) / 4;
+    this.onSound?.("uiCountdown", { rate: 1 + urgency * 0.3, volume: 0.5 + 0.3 * urgency });
+  };
 
   /** roll : angle en radians. size : 0 = le plus grand, 0,5 = normal, 1 = le plus petit. */
   setPlayer(roll, size) {
@@ -310,7 +311,7 @@ export default class GameScene extends BaseScene {
       this.collectibles.root.visible = true;
     }
     this.moveSanta(delta, this.keyboard.getDirection());
-    this.collectibles.update(delta, distance, this.chimney);
+    this.collectibles.update(delta, distance, this.chimney, this.camera.instance.position.z);
     this.updatePassageCamera();
     this.updateTunnelLighting();
     this.santa.update(delta);
@@ -720,7 +721,10 @@ export default class GameScene extends BaseScene {
     this.depthEnding?.destroy();
     this.game.clearListeners();
     this.obstacles?.clearListeners();
-    this.hud?.hide();
+    if (this.hud?.onCountdown === this.playCountdown) {
+      this.hud.onCountdown = null;
+      this.hud.hide();
+    }
     this.mouse?.destroy();
     this.bar?.destroy();
     this.keyboard?.destroy();

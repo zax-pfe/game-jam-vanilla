@@ -237,19 +237,6 @@ export default {
     ],
     volume: MIX.voice,
   },
-  letterSfx: {
-    type: "sfx",
-    folder: "sounds/collectible/letter/",
-    files: ["sfx-paper"],
-    volume: MIX.sfx,
-  },
-  letter: {
-    type: "voice",
-    folder: "sounds/collectible/letter/",
-    files: ["voice-01", "voice-02"],
-    volume: MIX.voice,
-  },
-
   landing: {
     type: "sfx",
     folder: "sounds/end/win/",

@@ -1,12 +1,14 @@
 import Axis from "../../../axis/axis.js";
 import { SCORE_LIMIT } from "../../../axis/leaderboard.js";
 import { getScoreRank } from "../../Game/ranks.js";
-import { addAxisIcon } from "../Components/AxisIcon.js";
+import { CONFIRM_ICON } from "../Components/AxisIcon.js";
 import GradeBanner from "../Components/GradeBanner.js";
 import ComboLabel from "../Components/ComboLabel.js";
 import ScoreFire from "../Components/ScoreFire.js";
 import LifeBottle from "../Components/LifeBottle.js";
 import HudText from "../Components/HudText.js";
+import MenuConfirm from "../Components/MenuConfirm.js";
+import { arrowSteps, joystickSteps, moveMenuFocus } from "../Components/MenuNavigation.js";
 import ScoreSignature from "../Components/ScoreSignature.js";
 import { HUD_STYLE, PALETTES } from "../Components/hudStyle.js";
 
@@ -14,11 +16,15 @@ const LOW_TIME = 10; // secondes restantes à partir desquelles le chrono passe 
 
 const comboFormat = new Intl.NumberFormat("fr-FR");
 const formatDuration = (seconds) => Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
-const TOP_SCORE_INVITES = [
-  ["Bordel. Ça se fête.", "Les lutins te doivent une tournée. Tape ton pseudo avant qu’ils passent la note en frais de traîneau."],
-  ["Les lutins ferment leur gueule.", "Pour une fois, t’as livré autre chose qu’une haleine de whisky. Signe."],
-  ["Ton foie perd. Tu gagnes.", "Laisse ton pseudo au classement. Le whisky, lui, a déjà laissé ses initiales sur ton foie."],
-  ["Putain de miracle de Noël.", "T’as sauvé la tournée. Ta dignité, on la cherche encore dans la cheminée. Mets ton pseudo, on te rappelle."],
+const TOP_SCORE_HEADLINES = [
+  "Tu gères, mon salaud\u00a0!",
+  `Putain, t’es dans le top ${SCORE_LIMIT}\u00a0!`,
+  "Bordel, tu gères\u00a0!",
+];
+const TOP_SCORE_PROMPTS = [
+  "Signe ici.",
+  "Ton blaze, mon héros.",
+  "Ton pseudo, champion.",
 ];
 
 function pop(element, { duration, tilt, strength = 1, reducedMotion }) {
@@ -64,7 +70,10 @@ export default class HUD {
     this.root.innerHTML = `
       <div class="hud__damage" aria-hidden="true"></div>
       <div class="hud__stats">
-        <div class="hud__score"><div class="hud__score-title"></div></div>
+        <div class="hud__score">
+          <div class="hud__score-title"></div>
+          <div class="hud__score-row"></div>
+        </div>
         <div class="hud__timer"></div>
         <div class="hud__life"></div>
       </div>
@@ -86,27 +95,30 @@ export default class HUD {
                 </dl>
                 <div class="hud__result-line hud__result-grade">
                   <span class="hud__result-rank hud__arcade" data-result-rank role="img"></span>
-                  <span class="hud__result-title" data-result-title></span>
+                  <div class="hud__result-rating">
+                    <span class="hud__result-rating-label">Mon rating&nbsp;:</span>
+                    <span class="hud__result-title" data-result-title></span>
+                  </div>
                 </div>
                 <p class="hud__result-status" role="status" hidden></p>
               </div>
               <section class="hud__invite" aria-labelledby="score-invite-title" aria-describedby="score-invite-body" hidden>
-                <p class="hud__invite-top">Tu entres dans le top ${SCORE_LIMIT} !</p>
-                <div class="hud__invite-heading">
+                <p class="hud__invite-top">Top ${SCORE_LIMIT}</p>
+                <h2 class="hud__invite-heading" id="score-invite-title">
                   <span class="hud__invite-place hud__arcade" data-invite-place role="img"></span>
-                  <h2 id="score-invite-title"></h2>
-                </div>
+                  <span data-invite-headline></span>
+                </h2>
                 <p class="hud__invite-body" id="score-invite-body"></p>
+                <div class="hud__actions" data-invite-actions>
+                  <button type="button" class="hud__button" data-sign-score><span class="hud__button-label">Signer</span></button>
+                  <button type="button" class="hud__button" data-skip-score><span class="hud__button-label">Passer</span></button>
+                </div>
               </section>
             </div>
           </div>
           <div class="hud__actions" data-result-actions hidden>
-            <button type="button" class="hud__button hud__button--secondary" data-leaderboard data-axis-key="x"><span class="hud__button-label">Classement</span></button>
-            <button type="button" class="hud__button" data-replay data-axis-key="a"><span class="hud__button-label">Rejouer</span></button>
-          </div>
-          <div class="hud__actions" data-invite-actions hidden>
-            <button type="button" class="hud__button hud__button--secondary" data-skip-score data-axis-key="x"><span class="hud__button-label">Passer</span></button>
-            <button type="button" class="hud__button" data-sign-score data-axis-key="a"><span class="hud__button-label">Entrer mon pseudo</span></button>
+            <button type="button" class="hud__button" data-leaderboard><span class="hud__button-label">Classement</span></button>
+            <button type="button" class="hud__button" data-replay><span class="hud__button-label">Rejouer</span></button>
           </div>
           <section class="hud__signature" aria-label="Signer le score" tabindex="-1" hidden>
             <h2 class="hud__arcade" data-text="Ton pseudo">Ton pseudo</h2>
@@ -114,20 +126,26 @@ export default class HUD {
             <div class="hud__signature-row hud__signature-row--head" aria-hidden="true"><span>Rang</span><span>Pseudo</span><span>Score</span></div>
             <div class="hud__signature-row"><span data-signature-place></span><output></output><span data-signature-score></span></div>
             <p class="hud__signature-status" role="status"></p>
-            <div class="hud__actions">
-              <button type="button" class="hud__button hud__button--secondary"><span class="hud__axis-letter" aria-hidden="true">W</span><span class="hud__button-label">Annuler</span></button>
-            </div>
           </section>
         </section>
       </div>
       <nav class="hud__leaderboard-controls" aria-label="Classement" hidden>
-        <button type="button" class="hud__button hud__button--secondary" data-result-back data-axis-key="x"><span class="hud__button-label">Retour au score</span></button>
-        <button type="button" class="hud__button" data-leaderboard-replay data-axis-key="a"><span class="hud__button-label">Rejouer</span></button>
+        <button type="button" class="hud__button" data-result-back><span class="hud__button-label">Retour au score</span></button>
+        <button type="button" class="hud__button" data-leaderboard-replay><span class="hud__button-label">Rejouer</span></button>
       </nav>
       <p class="hud__notice" role="status"></p>
       <div class="hud__ending-fade" aria-hidden="true"></div>`;
     root.append(this.root);
-    for (const button of this.root.querySelectorAll("[data-axis-key]")) addAxisIcon(button);
+    for (const button of this.root.querySelectorAll(".hud__button")) {
+      button.insertAdjacentHTML("afterbegin", CONFIRM_ICON);
+      button.addEventListener("pointerenter", () => {
+        if (this.leaderboardControls.contains(button)) return;
+        if (this.canChoose && this.availableActions().includes(button)) this.focusAction(button);
+      });
+      button.addEventListener("focus", () => {
+        if (this.canChoose && this.availableActions().includes(button)) this.selectAction(button);
+      });
+    }
     const find = (selector) => this.root.querySelector(selector);
     this.statsBar = find(".hud__stats");
     this.score = new HudText("hud__score-value", "0", "gold");
@@ -141,22 +159,18 @@ export default class HUD {
     this.lifeLabel = new HudText("hud__label", "LIFE:", "candy");
     this.combo = new ComboLabel("hud__label hud__combo");
     this.fire = new ScoreFire(this.score);
-    find(".hud__score-title").append(
-      this.scoreLabel.element,
-      this.combo.element,
-    );
+    find(".hud__score-title").append(this.scoreLabel.element);
     const scoreValue = document.createElement("div");
     scoreValue.className = "hud__score-number";
     scoreValue.append(this.fire.element, this.score.element);
-    find(".hud__score").append(scoreValue, this.points.element);
+    find(".hud__score-row").append(scoreValue, this.combo.element);
+    find(".hud__score").append(this.points.element);
     find(".hud__timer").prepend(this.timerLabel.element, this.timer.element);
     find(".hud__timer").append(this.timeBonus.element);
     find(".hud__life").append(this.lifeLabel.element, this.bottle.element);
 
     this.banner = new GradeBanner();
     find(".hud__timer").append(this.banner.element);
-    this.root.prepend(this.banner.flash);
-    this.statsBar.append(this.banner.dim);
     this.displayedScore = 0;
     this.applySizes();
     window.addEventListener("resize", () => this.render());
@@ -174,42 +188,51 @@ export default class HUD {
     this.wallsCleared = find("[data-walls-cleared]");
     this.survivalTime = find("[data-survival-time]");
     this.details = find(".hud__details");
+    this.confirmation = new MenuConfirm();
+    const choose = (button, action) => {
+      button.onclick = async () => {
+        if (this.axisExitPending || Axis.virtualKeyboard.isOpen || !this.availableActions().includes(button)) return;
+        const label = button.querySelector(".hud__button-label");
+        if (await this.confirmation.play(label) && this.availableActions().includes(button)) action();
+      };
+    };
     this.replay = find("[data-replay]");
-    this.replay.onclick = () => this.navigate(this.onReplay);
-    find("[data-leaderboard]").onclick = () => this.navigate(this.onLeaderboard);
-    this.signHeading = find("#score-invite-title");
-    this.signPrompt = find("#score-invite-body");
+    choose(this.replay, () => this.navigate(this.onReplay));
+    choose(find("[data-leaderboard]"), () => this.navigate(this.onLeaderboard));
     this.invitePlace = find("[data-invite-place]");
+    this.inviteHeadline = find("[data-invite-headline]");
+    this.invitePrompt = find("#score-invite-body");
     this.signStatus = find(".hud__result-status");
     this.topBadge = find(".hud__result-top");
     this.signButton = find("[data-sign-score]");
     this.skipScoreButton = find("[data-skip-score]");
-    this.skipScoreButton.onclick = () => {
+    choose(this.skipScoreButton, () => {
       if (this.view === "invite") this.onSkipScore?.();
-    };
+    });
     this.signature = new ScoreSignature(find(".hud__signature"));
     this.signaturePlace = find("[data-signature-place]");
     this.signatureScore = find("[data-signature-score]");
-    this.signButton.onclick = () => {
+    choose(this.signButton, () => {
       if (this.view !== "invite" || !this.onSignScore) return;
       this.signing = true;
       this.showView("entry");
-    };
+    });
     // Étapes de l'écran de fin, une fois le score compté : éléments affichés par chacune.
     this.cardContent = find(".hud__card-content");
     this.views = {
       summary: [this.cardContent, find(".hud__result-summary"), find("[data-result-actions]")],
-      invite: [this.cardContent, find(".hud__invite"), find("[data-invite-actions]")],
+      invite: [this.cardContent, find(".hud__invite")],
       entry: [this.signature.panel],
     };
     this.view = null;
     this.leaderboardControls = find(".hud__leaderboard-controls");
     this.returnButton = find("[data-result-back]");
-    find("[data-leaderboard-replay]").onclick = () => this.navigate(this.onReplay);
-    this.returnButton.onclick = () => this.navigate(this.onReturnToResult);
+    choose(find("[data-leaderboard-replay]"), () => this.navigate(this.onReplay));
+    choose(this.returnButton, () => this.navigate(this.onReturnToResult));
     this.axisExitPending = false;
     this.onAxisExitAttempted = () => {
       this.axisExitPending = true;
+      this.confirmation.cancel();
     };
     this.onAxisExitCanceled = () => {
       queueMicrotask(() => { this.axisExitPending = false; });
@@ -217,19 +240,62 @@ export default class HUD {
     this.onAxisExitCompleted = () => {
       queueMicrotask(() => { this.axisExitPending = false; });
     };
+    this.root.addEventListener("keydown", (event) => {
+      if (!this.canChoose) return;
+      if (event.key === "Enter" && event.target instanceof HTMLButtonElement) {
+        event.preventDefault();
+        return;
+      }
+      const step = arrowSteps[event.key];
+      if (!step || !this.availableActions().length) return;
+      event.preventDefault();
+      this.moveFocus(step);
+    });
+    this.onAxisMove = ({ id, direction }) => {
+      const step = joystickSteps[direction];
+      if (id === 1 && step && this.canChoose) this.moveFocus(step);
+    };
     this.onAxisAction = ({ id, key }) => {
-      if (!Axis.ipcRenderer || id !== 1 || Axis.virtualKeyboard.isOpen || this.axisExitPending) return;
-      const button = this.availableActions().find(action => action.dataset.axisKey === key);
+      if (id !== 1 || key !== "a" || !this.canChoose) return;
+      const buttons = this.availableActions();
+      const button = buttons.includes(this.selectedAction) ? this.selectedAction : this.defaultAction(buttons);
       if (!button) return;
       // L'appui qui ouvre le clavier de signature ne doit pas valider ce clavier.
       queueMicrotask(() => {
-        if (!this.axisExitPending && this.availableActions().includes(button)) button.click();
+        if (this.canChoose && this.availableActions().includes(button)) button.click();
       });
     };
     Axis.addEventListener("exit:attempted", this.onAxisExitAttempted);
     Axis.addEventListener("exit:canceled", this.onAxisExitCanceled);
     Axis.addEventListener("exit:completed", this.onAxisExitCompleted);
     Axis.addEventListener("keydown", this.onAxisAction);
+    Axis.addEventListener("joystick:quickmove", this.onAxisMove);
+  }
+
+  get canChoose() {
+    return !this.axisExitPending && !this.confirmation.active && !Axis.virtualKeyboard.isOpen;
+  }
+
+  defaultAction(buttons) {
+    if (buttons.includes(this.returnButton)) return this.returnButton;
+    return buttons.includes(this.replay) ? this.replay : buttons[0];
+  }
+
+  selectAction(button) {
+    if (this.selectedAction === button) return;
+    this.selectedAction?.removeAttribute("data-menu-selected");
+    this.selectedAction = button;
+    button?.setAttribute("data-menu-selected", "");
+  }
+
+  focusAction(button) {
+    this.selectAction(button);
+    button?.focus({ preventScroll: true });
+  }
+
+  moveFocus(step) {
+    const buttons = this.availableActions();
+    this.selectAction(moveMenuFocus(buttons, step, this.defaultAction(buttons), this.selectedAction));
   }
 
   /** S’abonne aux événements d’une partie (voir GameManager). */
@@ -425,24 +491,18 @@ export default class HUD {
     if (points > 0) this.showPoints(points);
   }
 
-  /** Combo à côté du score, et score en feu au maximum. `multiplier` à 1 : combo perdu. */
-  showCombo({ multiplier, max, grade }) {
-    clearTimeout(this.comboTimer);
+  /** Combo au-dessus du score, et score en feu au maximum. `multiplier` à 1 : combo perdu. */
+  showCombo({ multiplier, max }) {
     if (multiplier === 1) {
       this.fire.burning = false;
       this.combo.lose();
       return;
     }
-    // « HOLY SHIT! » assombrit le score : on attend que la lumière revienne.
-    const delay = grade === "Perfect" ? HUD_STYLE.messageDuration * 800 : 0;
-    this.comboTimer = setTimeout(() => {
-      this.combo.show({ multiplier, max });
-      this.fire.burning = max;
-    }, delay);
+    this.combo.show({ multiplier, max });
+    this.fire.burning = max;
   }
 
   clearCombo() {
-    clearTimeout(this.comboTimer);
     this.combo.clear();
     this.fire.clear();
   }
@@ -531,6 +591,7 @@ export default class HUD {
     const { rank, rankTitle } = result?.rank && result?.rankTitle ? result : getScoreRank(score);
     setArcadeText(this.resultScore, "0");
     setArcadeText(this.resultRank, rank);
+    this.resultRank.dataset.rank = rank;
     this.resultRank.setAttribute("aria-label", `Note finale ${rank}`);
     this.resultTitle.textContent = result?.reason === "blacklisted" ? "Blacklisté du pôle Nord" : rankTitle;
     this.bestCombo.textContent = comboFormat.format(result?.bestCombo ?? 0) + " de suite";
@@ -582,8 +643,14 @@ export default class HUD {
     this.topBadge.textContent = place ? `Top ${SCORE_LIMIT} · n° ${place}` : "";
     this.canSign = canSign;
     if (place) {
-      setArcadeText(this.invitePlace, `N°${place}`);
+      this.inviteCopy ??= {
+        headline: TOP_SCORE_HEADLINES[Math.floor(Math.random() * TOP_SCORE_HEADLINES.length)],
+        prompt: TOP_SCORE_PROMPTS[Math.floor(Math.random() * TOP_SCORE_PROMPTS.length)],
+      };
+      setArcadeText(this.invitePlace, `#${place}`);
       this.invitePlace.setAttribute("aria-label", `Place n° ${place}`);
+      this.inviteHeadline.textContent = place <= 3 ? "Putain, le podium\u00a0!" : this.inviteCopy.headline;
+      this.invitePrompt.textContent = this.inviteCopy.prompt;
       this.signaturePlace.textContent = place;
     }
     this.updateView();
@@ -593,17 +660,13 @@ export default class HUD {
   updateView() {
     if (!this.resultScoreReady || this.signing) return;
     this.topBadge.hidden = this.canSign || !this.topBadge.textContent;
-    if (this.canSign && !this.signHeading.textContent) {
-      const [heading, prompt] = TOP_SCORE_INVITES[Math.floor(Math.random() * TOP_SCORE_INVITES.length)];
-      this.signHeading.textContent = heading;
-      this.signPrompt.textContent = prompt;
-    }
     this.showView(this.canSign ? "invite" : "summary");
   }
 
   /** L'étape actuelle sort, puis la suivante arrive. Les éléments communs aux deux restent en place. */
   showView(view) {
     if (this.view === view) return;
+    this.selectAction(null);
     const next = this.views[view];
     const leaving = (this.views[this.view] ?? []).filter((element) => !next.includes(element));
     this.view = view;
@@ -616,7 +679,7 @@ export default class HUD {
       for (const element of next) element.hidden = false;
       if (this.resultSounds) this.onResultSound?.("line");
       if (view === "entry") this.signature.open(this.onSignScore, () => this.finishSigning());
-      else (view === "invite" ? this.signButton : this.replay).focus({ preventScroll: true });
+      else this.focusAction(view === "invite" ? this.signButton : this.replay);
     };
     if (!leaving.length || this.reducedMotion.matches) {
       enter();
@@ -634,6 +697,7 @@ export default class HUD {
 
   clearView() {
     clearTimeout(this.viewTimer);
+    this.selectAction(null);
     this.view = null;
     this.signing = false;
     for (const element of Object.values(this.views).flat()) {
@@ -646,7 +710,7 @@ export default class HUD {
     this.hide();
     this.root.hidden = false;
     this.leaderboardControls.hidden = false;
-    this.returnButton.focus({ preventScroll: true });
+    this.focusAction(this.returnButton);
   }
 
   availableActions() {
@@ -657,12 +721,13 @@ export default class HUD {
   }
 
   clearResult() {
+    this.confirmation.cancel();
     this.signature.close({ force: true });
     this.resultScoreReady = false;
     this.clearView();
     this.topBadge.hidden = true;
+    this.inviteCopy = null;
     this.setSigning({ message: "", place: null, canSign: false });
-    this.signHeading.textContent = "";
     this.resultReveal = null;
     this.resultSummary.hidden = true;
     this.overlay.inert = false;
@@ -675,15 +740,21 @@ export default class HUD {
     const buttons = this.availableActions();
     for (const button of buttons) button.disabled = true;
 
+    let navigated = false;
     try {
       await action();
+      navigated = true;
     } catch (error) {
       this.details.textContent = "Impossible de charger la scène. Réessaie.";
       if (!this.leaderboardControls.hidden) this.showNotice("Impossible de charger la scène. Réessaie.", "danger");
       console.error(error);
     } finally {
       for (const button of buttons) button.disabled = false;
-
+      if (!navigated) {
+        this.overlay.inert = false;
+        this.overlay.classList.remove("hud__overlay--leaving");
+        this.focusAction(this.defaultAction(this.availableActions()));
+      }
     }
   }
 
@@ -713,5 +784,6 @@ export default class HUD {
     Axis.removeEventListener("exit:canceled", this.onAxisExitCanceled);
     Axis.removeEventListener("exit:completed", this.onAxisExitCompleted);
     Axis.removeEventListener("keydown", this.onAxisAction);
+    Axis.removeEventListener("joystick:quickmove", this.onAxisMove);
   }
 }

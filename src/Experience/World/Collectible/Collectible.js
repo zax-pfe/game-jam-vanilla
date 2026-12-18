@@ -65,8 +65,8 @@ export default class Collectible {
   /** Ce que fait l'objet quand il est avalé. Chaque objet écrit le sien. */
   onEat() {}
 
-  /** animations : celles du fichier .glb (le feu qui frémit…), jouées en boucle. */
-  constructor(parent, model, animations = []) {
+  /** Les animations du fichier .glb sont jouées en boucle. */
+  constructor(parent, model, animations, { outline }) {
     // root (position + flotte) → spin (penché + tourne) → wrapper (face caméra) → modèle
     this.root = new Group();
     this.root.name = this.constructor.type;
@@ -81,7 +81,7 @@ export default class Collectible {
     const box = new Box3().setFromObject(model);
     const fileSize = box.getSize(new Vector3());
     model.position.sub(box.getCenter(new Vector3()));
-    addOutline(model, outlineOf(this.constructor));
+    addOutline(model, outline);
 
     // Le côté le plus fin (l'épaisseur) regarde la caméra.
     if (fileSize.y < fileSize.x && fileSize.y < fileSize.z)
@@ -207,7 +207,8 @@ export default class Collectible {
  * Coque inversée : une copie du maillage, gonflée le long de ses normales,
  * dont on ne dessine que l'intérieur (BackSide). Le vrai objet la cache, sauf sur les bords.
  */
-function addOutline(model, outline) {
+export function createOutlineMaterial(Item) {
+  const outline = outlineOf(Item);
   const material = new MeshBasicNodeMaterial({ side: BackSide });
   const scale = modelWorldMatrix.element(0).xyz.length();
   material.positionNode = positionLocal.add(
@@ -219,7 +220,10 @@ function addOutline(model, outline) {
     .mul(outline.pulse)
     .oneMinus();
   material.colorNode = outline.color.mul(outline.glow).mul(pulse);
+  return material;
+}
 
+export function addOutline(model, material) {
   const meshes = [];
   model.traverse((child) => {
     if (child.isMesh) meshes.push(child);

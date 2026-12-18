@@ -37,38 +37,54 @@ export async function connectUSB() {
     return;
   }
 
-  // 1. Choisir la carte (fenetre de Chrome) et ouvrir le port
-  const port = await navigator.serial.requestPort();
-  await port.open({ baudRate: BAUD_RATE });
   connected = true;
-  console.log("[USB] port ouvert");
+  let port, reader, writer, onSend;
+  let opened = false;
+  let ownsController = false;
+  try {
+    port = await navigator.serial.requestPort();
+    await port.open({ baudRate: BAUD_RATE });
+    opened = true;
+    console.log("[USB] port ouvert");
 
-  // 2. Ecrire vers la carte
-  const writer = port.writable.getWriter();
-  const encoder = new TextEncoder();
-  const write = (line) => writer.write(encoder.encode(line + "\r\n"));
+    writer = port.writable.getWriter();
+    reader = port.readable.getReader();
+    const encoder = new TextEncoder();
+    const decoder = new TextDecoder();
+    const write = (line) => writer.write(encoder.encode(line + "\r\n"));
 
-  // Quand le jeu fait barre.send({ action: "zero" }) -> la carte recoit "type:command__action:zero"
-  barre.addEventListener("send", (e) => {
-    const fields = Object.entries(e.data)
-      .map(([key, value]) => `${key}:${value}`)
-      .join("__");
-    write(`type:command__${fields}`);
-  });
+    onSend = (event) => {
+      const fields = Object.entries(event.data)
+        .map(([key, value]) => `${key}:${value}`)
+        .join("__");
+      write(`type:command__${fields}`).catch((error) => console.warn("[USB]", error.message));
+    };
+    barre.addEventListener("send", onSend);
+    await write("\r\ntype:ping");
 
-  // 3. Demander a la carte de se presenter
-  write("\r\ntype:ping");
-
-  // 4. Lire la carte ligne par ligne
-  const reader = port.readable.pipeThrough(new TextDecoderStream()).getReader();
-  let buffer = "";
-  while (true) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buffer += value;
-    const lines = buffer.split(/\r?\n/);
-    buffer = lines.pop(); // la derniere ligne n'est peut-etre pas finie
-    for (const line of lines) handleLine(line.trim());
+    let buffer = "";
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split(/\r?\n/);
+      buffer = lines.pop();
+      for (const line of lines) {
+        const alreadyConnected = barre.isConnected;
+        handleLine(line.trim());
+        ownsController ||= !alreadyConnected && barre.isConnected;
+      }
+    }
+  } finally {
+    try {
+      if (onSend) barre.removeEventListener("send", onSend);
+      reader?.releaseLock();
+      writer?.releaseLock();
+      if (ownsController) barre.disconnectHandler();
+      if (opened) await port.close().catch((error) => console.warn("[USB]", error.message));
+    } finally {
+      connected = false;
+    }
   }
 }
 

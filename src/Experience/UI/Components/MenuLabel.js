@@ -1,25 +1,45 @@
 import { UI_COLORS } from "../colors.js";
 import { drawCandyCane } from "./MenuCandy.js";
+import { drawConfirmIcon } from "./AxisIcon.js";
+import { MENU_GOLD_STOPS, MENU_OUTLINE_WIDTH, paintMenuLayers } from "./hudStyle.js";
 
 // Arrivée et sortie d'une ligne de texte du menu, communes à tous ses écrans.
 export const ROW_FADE_SECONDS = 0.3465;
 export const ROW_EXIT_SECONDS = 0.32;
 export const ROW_SLIDE = 22; // glissement horizontal, en pixels du dessin
+const CANDY_CANE_OFFSET = 60;
 
-export function drawMenuLabel(ctx, label, left, centerY, active) {
+export function menuGoldFill(ctx, top, bottom) {
+  const fill = ctx.createLinearGradient(0, top, 0, bottom);
+  for (const [stop, color] of MENU_GOLD_STOPS) fill.addColorStop(stop, color);
+  return fill;
+}
+
+/** Ombre décalée, contour sombre, liseré et face, comme le texte du HUD. */
+export function paintMenuText(ctx, text, x, y, { face, edge, depth, width, maxWidth }) {
+  paintMenuLayers(ctx, { face, edge, depth, width },
+    (dx, dy) => ctx.strokeText(text, x + dx, y + dy, maxWidth),
+    (dx, dy) => ctx.fillText(text, x + dx, y + dy, maxWidth),
+  );
+}
+
+export function drawMenuLabel(ctx, label, x, centerY, active, align = "left") {
   // Centré sans compter les accents, pour garder le même écart entre les lignes.
   const base = label.normalize("NFD").replace(/\p{M}/gu, "");
-  const { width, actualBoundingBoxAscent, actualBoundingBoxDescent } = ctx.measureText(base);
+  const { actualBoundingBoxLeft, actualBoundingBoxRight, actualBoundingBoxAscent, actualBoundingBoxDescent } = ctx.measureText(base);
   const baseline = centerY + (actualBoundingBoxAscent - actualBoundingBoxDescent) / 2;
-  const face = ctx.createLinearGradient(0, baseline - actualBoundingBoxAscent, 0, baseline + actualBoundingBoxDescent);
+  const top = baseline - actualBoundingBoxAscent;
+  const bottom = baseline + actualBoundingBoxDescent;
+  const iconSize = bottom - top;
+  const iconGap = 11;
+  const iconWidth = active ? iconSize + iconGap : 0;
+  const left = align === "center" ? x + (actualBoundingBoxLeft + iconWidth - actualBoundingBoxRight) / 2 : x;
+  const face = active ? menuGoldFill(ctx, top, bottom) : ctx.createLinearGradient(0, top, 0, bottom);
   ctx.save();
   if (active) {
-    face.addColorStop(0, "#fff2bd");
-    face.addColorStop(0.46, "#ffdc78");
-    face.addColorStop(1, "#efa733");
     ctx.fillStyle = face;
-    ctx.shadowColor = "#ffab35a8";
-    ctx.shadowBlur = 16;
+    ctx.shadowColor = UI_COLORS["action-gold-glow"];
+    ctx.shadowBlur = 10;
     ctx.fillText(label, left, baseline);
     ctx.shadowBlur = 0;
   } else {
@@ -27,17 +47,18 @@ export function drawMenuLabel(ctx, label, left, centerY, active) {
     face.addColorStop(1, UI_COLORS.paper);
   }
 
-  ctx.fillStyle = UI_COLORS.ink;
-  ctx.fillText(label, left, baseline + 7);
-  ctx.strokeStyle = "#603c3a";
-  ctx.lineWidth = 5.5;
-  ctx.strokeText(label, left, baseline);
-  ctx.fillStyle = face;
-  ctx.fillText(label, left, baseline);
+  paintMenuText(ctx, label, left, baseline, {
+    face,
+    edge: active ? UI_COLORS["action-gold-edge"] : UI_COLORS["menu-label-edge"],
+    depth: active ? UI_COLORS["action-gold-depth"] : UI_COLORS.ink,
+    width: MENU_OUTLINE_WIDTH,
+  });
   ctx.restore();
 
   if (active) {
-    drawCandyCane(ctx, left - 32, centerY, 1);
-    drawCandyCane(ctx, left + width + 32, centerY, -1);
+    const iconRight = left - actualBoundingBoxLeft - iconGap;
+    drawCandyCane(ctx, iconRight - iconSize - CANDY_CANE_OFFSET, centerY, 1);
+    drawConfirmIcon(ctx, iconRight - iconSize / 2, centerY, iconSize, MENU_OUTLINE_WIDTH);
+    drawCandyCane(ctx, left + actualBoundingBoxRight + CANDY_CANE_OFFSET, centerY, -1);
   }
 }

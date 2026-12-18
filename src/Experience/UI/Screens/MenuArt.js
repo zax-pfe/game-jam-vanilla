@@ -1,5 +1,5 @@
-import { CanvasTexture, LinearFilter, SRGBColorSpace, Vector4 } from "three/webgpu";
-import { Fn, If, all, float, floor, mix, smoothstep, step, texture, uniform, vec2 } from "three/tsl";
+import { CanvasTexture, LinearFilter, NoToneMapping, SRGBColorSpace, Vector4 } from "three/webgpu";
+import { Fn, If, all, float, floor, mix, renderOutput, smoothstep, step, texture, uniform, vec2, vec4 } from "three/tsl";
 import { drawMenuLabel, ROW_FADE_SECONDS, ROW_EXIT_SECONDS, ROW_SLIDE } from "../Components/MenuLabel.js";
 import { pixelFont } from "../typography.js";
 import MenuDiagrams, { DIAGRAM_ASPECT } from "../Components/MenuDiagrams.js";
@@ -24,13 +24,14 @@ const SIDE_BLEED = 144;
 const ART_WIDTH = WIDTH + 2 * SIDE_BLEED;
 const HEIGHT = 1320;
 const FIRST_ROW = 920;
-const ROW_GAP = 86;
+const ROW_GAP = 80;
 const MENU_TOP = FIRST_ROW - 76;
 const MENU_HEIGHT = HEIGHT - MENU_TOP;
 const BUTTON_WIDTH = 560;
 const LABEL_INSET = 58;
-const MENU_FONT = pixelFont(66);
-const PLAY_FONT = pixelFont(72);
+const BUTTON_FONT_SIZE = 60;
+const BUTTON_FONT = pixelFont(BUTTON_FONT_SIZE);
+const CONTROLS_FONT = pixelFont(66);
 const TITLE_SIZE = 0.94;
 const ENTRANCE_SECONDS = 1.65;
 // Apparition des lignes de texte, en part de ENTRANCE_SECONDS.
@@ -45,6 +46,7 @@ const EXIT_SECONDS = {
   [PAGES.controls]: CONTROLS_EXIT_SECONDS,
   [PAGES.scores]: SCORES_EXIT_SECONDS,
 };
+
 // Whoosh quand le titre tombe : avancée de l'entrée (0 → 1) où le son part.
 // Le whoosh est le plus fort 0,17 s après son début : il part juste avant que le morceau touche le sol.
 //   HOLY touche à 0,265 (0,44 s), les lettres de SHIT entre 0,44 et 0,55, le « ! » à 0,595.
@@ -100,16 +102,17 @@ export default class MenuArt {
     this.diagramBounds = CONTROLS_ROWS.map(() => uniform(new Vector4(0, 0, 1, 1))); // une ligne chacun
     this.menuX = 78;
     this.rowGap = ROW_GAP;
+    this.buttonScale = 1;
     const artwork = texture(this.map);
     const controlsArt = texture(this.controlsMap);
 
-    this.composite = Fn(([base, screenUv]) => {
-      const { visible, bounds, motion, entrance, exit, menuRowGap, titleZoom, page, returning, controlsTime } = this;
+    this.compositeTitle = Fn(([base, screenUv]) => {
+      const { visible, bounds, motion, entrance, exit, titleZoom, page, returning, controlsTime } = this;
       const result = base.toVar();
-      If(visible.greaterThan(0).and(page.equal(PAGES.scores)), () => {
-        this.scores.composite(result, screenUv, exit);
-      }).ElseIf(visible.greaterThan(0), () => {
-        If(page.equal(PAGES.controls), () => {
+      If(visible.greaterThan(0), () => {
+        If(page.equal(PAGES.scores), () => {
+          applyMenuVeil(result, this.scores.pageTime, exit, SCORES_EXIT_SECONDS);
+        }).ElseIf(page.equal(PAGES.controls), () => {
           applyMenuVeil(result, controlsTime, exit, CONTROLS_EXIT_SECONDS);
           for (const [row, area] of this.diagramBounds.entries()) {
             const diagramUv = screenUv.sub(area.xy).div(area.zw).toVar();
@@ -118,31 +121,49 @@ export default class MenuArt {
                 .mul(rowVisibility(exit, float(row), CONTROLS_ROWS.length))
             ));
           }
-        });
-        const uv = screenUv.sub(bounds.xy).div(bounds.zw).toVar();
-        If(uv.x.greaterThanEqual(0).and(all(uv.lessThanEqual(1))), () => {
-          const progress = mix(1, entrance, motion).toVar();
-          const y = uv.y.mul(HEIGHT);
-          If(page.equal(PAGES.controls), () => {
-            const row = CONTROLS_LIMITS.reduce((sum, limit) => sum.add(step(limit, y)), float(0)).toVar();
-            const start = row.mul(ROW_STAGGER * ENTRANCE_SECONDS);
-            const rowIn = smoothstep(0, ROW_FADE_SECONDS, controlsTime.sub(start))
-              .mul(rowVisibility(exit, row, CONTROLS_ROWS.length)).toVar();
-            const x = uv.x.sub(rowIn.oneMinus().mul(ROW_SLIDE / ART_WIDTH));
-            const art = controlsArt.sample(vec2(x, uv.y)).level(0).toVar();
-            result.rgb.assign(mix(result.rgb, art.rgb, art.a.mul(rowIn)));
-          }).ElseIf(y.lessThan(MENU_TOP), () => {
+        }).Else(() => {
+          const uv = screenUv.sub(bounds.xy).div(bounds.zw).toVar();
+          If(uv.x.greaterThanEqual(0).and(uv.x.lessThanEqual(1)).and(uv.y.mul(HEIGHT).lessThan(MENU_TOP)), () => {
+            const progress = mix(1, entrance, motion);
             const pivot = vec2(ART_WIDTH / 2, 200);
             const point = uv.mul(vec2(ART_WIDTH, HEIGHT)).sub(pivot).div(titleZoom).add(pivot).toVar();
             const screenTop = pivot.y.sub(bounds.y.mul(HEIGHT).div(bounds.w).add(pivot.y).div(titleZoom));
             this.title.composite(result, point, screenTop, progress, motion, exit, returning);
-          }).Else(() => {
-            const row = floor(y.sub(FIRST_ROW).div(menuRowGap).add(0.5)).clamp(0, MENU_ITEMS.length - 1);
-            const menuIn = smoothstep(ROW_FADE_START, ROW_FADE_START + ROW_FADE, progress.sub(row.mul(ROW_STAGGER)))
-              .mul(rowVisibility(exit, row, MENU_ITEMS.length));
-            const x = uv.x.sub(menuIn.oneMinus().mul(ROW_SLIDE / ART_WIDTH));
-            const art = artwork.sample(vec2(x, y.sub(MENU_TOP).div(MENU_HEIGHT))).level(0).toVar();
-            result.rgb.assign(mix(result.rgb, art.rgb, art.a.mul(menuIn)));
+          });
+        });
+      });
+      return result;
+    });
+
+    this.compositeItems = Fn(([base, screenUv]) => {
+      const { visible, bounds, motion, entrance, exit, menuRowGap, page, controlsTime } = this;
+      const result = base.toVar();
+      If(visible.greaterThan(0), () => {
+        If(page.equal(PAGES.scores), () => {
+          this.scores.composite(result, screenUv, exit);
+        }).Else(() => {
+          const uv = screenUv.sub(bounds.xy).div(bounds.zw).toVar();
+          If(uv.x.greaterThanEqual(0).and(all(uv.lessThanEqual(1))), () => {
+            const y = uv.y.mul(HEIGHT);
+            If(page.equal(PAGES.controls), () => {
+              const row = CONTROLS_LIMITS.reduce((sum, limit) => sum.add(step(limit, y)), float(0)).toVar();
+              const start = row.mul(ROW_STAGGER * ENTRANCE_SECONDS);
+              const rowIn = smoothstep(0, ROW_FADE_SECONDS, controlsTime.sub(start))
+                .mul(rowVisibility(exit, row, CONTROLS_ROWS.length)).toVar();
+              const x = uv.x.sub(rowIn.oneMinus().mul(ROW_SLIDE / ART_WIDTH));
+              const art = controlsArt.sample(vec2(x, uv.y)).level(0).toVar();
+              const face = renderOutput(vec4(art.rgb, 1), NoToneMapping);
+              result.rgb.assign(mix(result.rgb, face.rgb, art.a.mul(rowIn)));
+            }).ElseIf(y.greaterThanEqual(MENU_TOP), () => {
+              const progress = mix(1, entrance, motion);
+              const row = floor(y.sub(FIRST_ROW).div(menuRowGap).add(0.5)).clamp(0, MENU_ITEMS.length - 1);
+              const menuIn = smoothstep(ROW_FADE_START, ROW_FADE_START + ROW_FADE, progress.sub(row.mul(ROW_STAGGER)))
+                .mul(rowVisibility(exit, row, MENU_ITEMS.length)).toVar();
+              const x = uv.x.sub(menuIn.oneMinus().mul(ROW_SLIDE / ART_WIDTH));
+              const art = artwork.sample(vec2(x, y.sub(MENU_TOP).div(MENU_HEIGHT))).level(0).toVar();
+              const face = renderOutput(vec4(art.rgb, 1), NoToneMapping);
+              result.rgb.assign(mix(result.rgb, face.rgb, art.a.mul(menuIn)));
+            });
           });
         });
       });
@@ -212,9 +233,10 @@ export default class MenuArt {
     if (this.exit.value >= EXIT_SECONDS[page]) this.finishLeaving();
   }
 
-  resize(viewWidth, viewHeight) {
+  resize(viewWidth, viewHeight, buttonFontSize) {
     const compact = viewWidth / viewHeight < 1.15;
-    const scale = Math.min(viewWidth * (compact ? 0.96 : 0.55) / WIDTH, viewHeight * 0.89 / HEIGHT, 0.68);
+    const scale = Math.min(viewWidth * (compact ? 0.96 : 0.55) / WIDTH, viewHeight * 0.89 / HEIGHT);
+    this.buttonScale = buttonFontSize / (BUTTON_FONT_SIZE * scale);
     const width = WIDTH * scale;
     const height = HEIGHT * scale;
     const left = viewWidth * (compact ? 0.5 : 0.30) - width / 2;
@@ -234,7 +256,7 @@ export default class MenuArt {
     }
     this.scores.resize(viewWidth, viewHeight);
     return {
-      left, top, width, height,
+      left, top, width, height, scale,
       buttonLeft: this.menuX * scale,
       buttonWidth: BUTTON_WIDTH * scale,
       buttonHeight: this.rowGap * scale,
@@ -247,16 +269,24 @@ export default class MenuArt {
     ctx.clearRect(0, 0, ART_WIDTH, MENU_HEIGHT);
     ctx.save();
     ctx.translate(SIDE_BLEED, -MENU_TOP);
-    setLabelStyle(ctx);
 
     const left = this.menuX + LABEL_INSET;
     for (const [index, item] of MENU_ITEMS.entries()) {
       const y = FIRST_ROW + index * this.rowGap;
-      ctx.font = index === 0 ? PLAY_FONT : MENU_FONT;
-      drawMenuLabel(ctx, item.toUpperCase(), left, y, selected === index);
+      this.drawButton(ctx, item.toUpperCase(), left, y, selected === index);
     }
     ctx.restore();
     this.map.needsUpdate = true;
+  }
+
+  drawButton(ctx, label, x, y, active, align) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(this.buttonScale, this.buttonScale);
+    setLabelStyle(ctx);
+    ctx.font = BUTTON_FONT;
+    drawMenuLabel(ctx, label, 0, 0, active, align);
+    ctx.restore();
   }
 
   drawControls() {
@@ -265,7 +295,7 @@ export default class MenuArt {
     ctx.save();
     ctx.translate(SIDE_BLEED, 0);
     setLabelStyle(ctx);
-    ctx.font = MENU_FONT;
+    ctx.font = CONTROLS_FONT;
     for (const { label, y } of CONTROLS_ROWS) drawMenuLabel(ctx, label.toUpperCase(), CONTROLS_X, y, false);
     ctx.restore();
     this.controlsMap.needsUpdate = true;
@@ -273,6 +303,18 @@ export default class MenuArt {
 
   rowPosition(index) {
     return (FIRST_ROW + index * this.rowGap) / HEIGHT;
+  }
+
+  labelBounds(index, button) {
+    const bounds = button.getBoundingClientRect();
+    const scale = bounds.width / BUTTON_WIDTH;
+    const ctx = this.context;
+    ctx.save();
+    ctx.font = BUTTON_FONT;
+    ctx.letterSpacing = "2px";
+    const { width } = ctx.measureText(MENU_ITEMS[index].toUpperCase());
+    ctx.restore();
+    return { left: bounds.left + LABEL_INSET * scale, top: bounds.top, width: width * this.buttonScale * scale, height: bounds.height };
   }
 
   destroy() {

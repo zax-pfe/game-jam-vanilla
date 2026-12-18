@@ -183,6 +183,8 @@ export default class OutroScene extends BaseScene {
       this.updateTravel(realDelta);
     } else if (this.phase === "result") {
       this.hud?.updateResult(realDelta);
+    } else if (this.phase === "leaderboard") {
+      this.leaderboard.updateReveal(realDelta);
     }
   }
 
@@ -332,6 +334,7 @@ export default class OutroScene extends BaseScene {
   showLeaderboard() {
     if (this.phase !== "result") return;
     this.resultView = this.captureView();
+    this.leaderboard.prepareReveal();
     this.refreshLeaderboard();
     this.instance.userData.sharpLeaderboard = true;
     this.hud.dismissResult();
@@ -340,6 +343,7 @@ export default class OutroScene extends BaseScene {
 
   returnToResult() {
     if (this.phase !== "leaderboard") return;
+    this.leaderboard.finishReveal();
     this.hud.hide();
     this.instance.userData.sharpLeaderboard = false;
     this.startTravel(this.resultView, "toResult");
