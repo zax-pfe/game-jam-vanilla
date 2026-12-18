@@ -31,6 +31,7 @@ export default class GameManager extends EventEmitter {
   warnings = 0;
   warningSpeed = 1;
   timeScale = 1;
+  perfectSlowTime = Infinity; // depuis le dernier « HOLY SHIT! », en secondes réelles
   status = "playing";
   cheated = false; // partie aidée par le debug : score hors classement
 
@@ -75,7 +76,7 @@ export default class GameManager extends EventEmitter {
    * Ralenti à l’approche d’un mur, d’après la distance du plus proche : il s’installe
    * et se relâche en douceur. Le chrono, lui, reste en temps réel.
    */
-  updateTimeScale(distance) {
+  updateTimeScale(distance, realDelta = 0) {
     const { enabled, factor, range, core } = GAME_SETTINGS.slowMotion;
     const start = Math.min(core, range - 0.01);
     const ratio = Math.min(
@@ -84,11 +85,23 @@ export default class GameManager extends EventEmitter {
     );
     const away = ratio * ratio * (3 - 2 * ratio);
     this.timeScale = enabled ? factor + (1 - factor) * away : 1;
+
+    // Après un « HOLY SHIT! », le temps ralentit encore plus, puis repart en douceur.
+    const perfect = GAME_SETTINGS.perfectSlowMotion;
+    this.perfectSlowTime += realDelta;
+    if (!perfect.enabled) return;
+    const { attack, hold, release } = perfect;
+    const time = this.perfectSlowTime;
+    const smooth = (value) => value * value * (3 - 2 * value);
+    const strength = time < attack ? smooth(time / attack)
+      : 1 - smooth(Math.min(1, Math.max(0, (time - attack - hold) / release)));
+    this.timeScale = Math.min(this.timeScale, 1 - (1 - perfect.factor) * strength);
   }
 
   pass({ grade }) {
     if (this.status !== "playing") return;
     this.setCombo(COMBO_GRADES.includes(grade) ? this.combo + 1 : 0, grade);
+    if (grade === "Perfect") this.perfectSlowTime = 0;
 
     const basePoints = GAME_SETTINGS.points[grade];
     const points = Math.round(basePoints * this.multiplier);
@@ -219,6 +232,12 @@ export default class GameManager extends EventEmitter {
     slow
       .add(settings.slowMotion, "core", 0, 5, 0.05)
       .name("Full effect range (m)");
+    const perfect = slow.addFolder("After HOLY SHIT!");
+    perfect.add(settings.perfectSlowMotion, "enabled").name("Enabled");
+    perfect.add(settings.perfectSlowMotion, "factor", 0.05, 1, 0.01).name("Factor");
+    perfect.add(settings.perfectSlowMotion, "attack", 0, 1, 0.01).name("Slow down (s)");
+    perfect.add(settings.perfectSlowMotion, "hold", 0, 2, 0.01).name("Hold (s)");
+    perfect.add(settings.perfectSlowMotion, "release", 0.05, 2, 0.01).name("Back to normal (s)");
 
     const points = folder.addFolder("Score").close();
     points.add(settings, "pointsPerSecond", 0, 100, 1).name("Per second");

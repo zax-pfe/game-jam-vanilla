@@ -49,6 +49,14 @@ export const GAME_SETTINGS = {
     range: 1, // distance où le ralenti commence (et se termine après)
     core: 0.4, // distance où le ralenti est au maximum
   },
+  // Ralenti plus fort juste après un « HOLY SHIT! » (secondes réelles).
+  perfectSlowMotion: {
+    enabled: true,
+    factor: 0.3, // vitesse du temps au plus fort
+    attack: 0.08, // le temps de ralentir
+    hold: 0.35, // maintenu
+    release: 0.7, // le temps de revenir à la normale
+  },
   pointsPerSecond: 10, // gagnés en continu, tant que la chute dure
   // Points gagnés au passage d’une porte, selon la précision.
   points: { Perfect: 250, Excellent: 200, Good: 150, OK: 100, "Not passed": 0 },

@@ -49,7 +49,7 @@ const TWINKLE = 420;
 const TWINKLE_COUNT = 26;
 const BAR_OVERHANG = 40; // longueur visible de chaque côté du texte
 const BAR_HEIGHT = 20;
-const LETTER_SPACING = 3.2;
+const LETTER_SPACING = 1.6;
 // Chaque point donne l’abscisse, le bord haut et le bord bas de la traînée.
 const TRAIL_PROFILE = [[4, 4, 7], [14, 4, 7], [19, 7, 10], [27, 7, 10], [34, 8.5, 11.5], [46, 7, 13], [59, 6, 14]];
 const TRAIL_STREAKS = [

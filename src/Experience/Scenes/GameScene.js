@@ -275,7 +275,7 @@ export default class GameScene extends BaseScene {
     const activeTime = this.game.advance(realDelta);
     if (this.game.elapsed >= INTRO_FALL_DURATION) this.obstacles.posing = true;
     this.chimney.fallSpeed = this.game.fallSpeed;
-    this.game.updateTimeScale(this.nearestWallDistance());
+    this.game.updateTimeScale(this.nearestWallDistance(), realDelta);
     this.advanceTunnel(
       Math.min(activeTime, MAX_PLAY_STEP) * this.game.timeScale,
     );
