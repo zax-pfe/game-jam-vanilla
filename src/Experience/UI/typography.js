@@ -1,5 +1,7 @@
 const PIXEL_FONT = '"Chute de Noel Pixel", system-ui, sans-serif';
 
+export const MENU_BUTTON_SIZE = 44;
+
 export function pixelFont(size) {
   return `400 ${size}px ${PIXEL_FONT}`;
 }

@@ -1,6 +1,6 @@
 import { Group, Vector3 } from "three/webgpu";
 import { OBSTACLE_SPACING } from "../../Game/config.js";
-import { outlineOf } from "./Collectible.js";
+import { createOutlineMaterial, outlineOf } from "./Collectible.js";
 import Cookie from "./Cookie.js";
 import Shot from "./Shot.js";
 import Bottle from "./Bottle.js";
@@ -43,7 +43,12 @@ export default class Collectibles {
     this.kinds = new Map(
       TYPES.map((Item) => [
         Item.type,
-        { Item, gltf: items.get(Item.model), pool: [] },
+        {
+          Item,
+          gltf: items.get(Item.model),
+          farModel: Item.lod ? items.get(Item.lod)?.scene : null,
+          pool: [],
+        },
       ]),
     );
     this.nextSegment = 1; // rien à ramasser avant le premier mur
@@ -60,7 +65,10 @@ export default class Collectibles {
   }
 
   create(kind) {
-    const item = new kind.Item(this.root, kind.gltf.scene.clone(), kind.gltf.animations);
+    const item = new kind.Item(this.root, kind.gltf.scene.clone(), kind.gltf.animations, {
+      outline: kind.outline ??= createOutlineMaterial(kind.Item),
+      farModel: kind.farModel?.clone(),
+    });
     this.prepare?.(item.root);
     kind.pool.push(item);
     return item;
@@ -86,7 +94,7 @@ export default class Collectibles {
   }
 
   /** distance : le défilement de la cheminée. */
-  update(delta, distance, chimney) {
+  update(delta, distance, chimney, cameraZ) {
     this.fill(distance);
     const santa = this.santaRoll.position;
     this.mouth.set(santa.x, santa.y + MOUTH.y, santa.z + MOUTH.z);
@@ -102,6 +110,7 @@ export default class Collectibles {
           item.root.visible = false;
           continue;
         }
+        item.updateDetail?.(cameraZ - item.home.z);
 
         if (item.update(delta, this.mouth, this.hudTarget)) {
           item.onEat(this.effects);

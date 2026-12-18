@@ -20,6 +20,19 @@ export default class OutroLeaderboard {
     this.texture.needsUpdate = true;
   }
 
+  prepareReveal() {
+    this.board.prepareReveal();
+    this.texture.needsUpdate = true;
+  }
+
+  updateReveal(delta) {
+    if (this.board.updateReveal(delta)) this.texture.needsUpdate = true;
+  }
+
+  finishReveal() {
+    if (this.board.finishReveal()) this.texture.needsUpdate = true;
+  }
+
   getView(aspect) {
     this.surface.updateWorldMatrix(true, false);
     const bounds = new Box3().setFromObject(this.surface);

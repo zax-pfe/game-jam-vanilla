@@ -1,6 +1,5 @@
 import EventEmitter from "../Utils/EventEmitter.js";
 import { GAME_SETTINGS } from "./config.js";
-import { readHighScores, recordScore } from "./HighScores.js";
 import { getScoreRank } from "./ranks.js";
 
 const COMBO_GRADES = ["Excellent", "Perfect"];
@@ -24,22 +23,16 @@ export default class GameManager extends EventEmitter {
   elapsed = 0;
   lives = GAME_SETTINGS.maxLives;
   score = 0;
-  baseScore = 0;
-  comboBonus = 0;
-  collectibleScore = 0;
   passages = 0;
   passed = 0;
   combo = 0;
   multiplier = 1;
   bestCombo = 0;
-  streak = 0;
-  lastLifeStreak = 0;
   warnings = 0;
   warningSpeed = 1;
   timeScale = 1;
   status = "playing";
-  cheated = false; // partie aidée par le debug : le record n’est pas enregistré
-  achievements = new Set();
+  cheated = false; // partie aidée par le debug : score hors classement
 
   bonusTime = 0; // secondes gagnées avec les shots
 
@@ -93,21 +86,16 @@ export default class GameManager extends EventEmitter {
     this.timeScale = enabled ? factor + (1 - factor) * away : 1;
   }
 
-  pass({ grade, angleError, scaleError }) {
+  pass({ grade }) {
     if (this.status !== "playing") return;
     this.setCombo(COMBO_GRADES.includes(grade) ? this.combo + 1 : 0, grade);
 
     const basePoints = GAME_SETTINGS.points[grade];
     const points = Math.round(basePoints * this.multiplier);
     this.score += points;
-    this.baseScore += basePoints;
-    this.comboBonus += points - basePoints;
     this.passages++;
     if (grade === "Not passed") this.hit();
-    else {
-      this.passed++;
-      this.rewardStreak(angleError, scaleError);
-    }
+    else this.passed++;
     this.emit("passage", {
       grade,
       points,
@@ -120,9 +108,7 @@ export default class GameManager extends EventEmitter {
   collect(Item) {
     if (this.status !== "playing") return;
     const points = GAME_SETTINGS.collectibles[Item.type] ?? 0;
-    const previousScore = this.score;
     this.score = Math.max(0, this.score + points);
-    this.collectibleScore += this.score - previousScore;
     const before = this.lives;
     if (Item.lives)
       this.lives = Math.min(this.maxLives, this.lives + Item.lives);
@@ -148,20 +134,7 @@ export default class GameManager extends EventEmitter {
 
   hit() {
     if (!GAME_SETTINGS.invincible) this.lives--;
-    this.streak = 0;
-    this.lastLifeStreak = 0;
-    if (this.lives === 0 && this.elapsed < 50)
-      this.achievements.add("Lutin stagiaire");
     this.emit("damage", { lives: this.lives });
-  }
-
-  rewardStreak(angleError, scaleError) {
-    this.streak++;
-    if (this.streak >= 10) this.achievements.add("Santa sobre");
-    if (this.lives === 1 && ++this.lastLifeStreak >= 5) this.achievements.add("Miracle de Noël");
-    if (angleError <= 1 + 1e-9) this.achievements.add("Alcoolémie artistique");
-    if (scaleError <= 0.01 + 1e-9) this.achievements.add("Santa sur mesure");
-
   }
 
   warn() {
@@ -193,17 +166,12 @@ export default class GameManager extends EventEmitter {
     this.status = "finished";
     this.score = Math.floor(this.score + CLOCK_EPSILON); // les points de survie tombent rarement juste
     const cheated = this.cheated || JSON.stringify(GAME_SETTINGS) !== DEFAULT_SETTINGS;
-    const { best, newRecord } = cheated
-      ? { best: readHighScores()[0] ?? 0, newRecord: false }
-      : recordScore(this.score);
     const { rank, rankTitle } = getScoreRank(this.score);
     this.result = {
-      reason, rank, rankTitle, newRecord, best, cheated,
-      score: this.score, elapsed: this.elapsed, baseScore: this.baseScore, comboBonus: this.comboBonus,
-      collectibleScore: this.collectibleScore,
-      survivalScore: this.score - this.baseScore - this.comboBonus - this.collectibleScore,
+      reason, rank, rankTitle, cheated,
+      score: this.score, elapsed: this.elapsed,
       passages: this.passages, passed: this.passed,
-      bestCombo: this.bestCombo, achievements: [...this.achievements],
+      bestCombo: this.bestCombo,
     };
     this.emit("finish", this.result);
   }
@@ -211,7 +179,7 @@ export default class GameManager extends EventEmitter {
   /** Joue un passage fictif, qui suit le même chemin qu’un vrai. */
   simulate(grade) {
     this.cheated = true;
-    this.pass({ grade, angleError: 5, scaleError: 0.03 }); // hors des seuils des succès de précision
+    this.pass({ grade });
   }
 
   setDebug(folder) {

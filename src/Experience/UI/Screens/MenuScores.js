@@ -1,8 +1,7 @@
-import { CanvasTexture, LinearFilter, SRGBColorSpace, Vector4 } from "three/webgpu";
-import { If, all, floor, mix, select, smoothstep, texture, uniform, vec2 } from "three/tsl";
+import { CanvasTexture, LinearFilter, NoToneMapping, SRGBColorSpace, Vector4 } from "three/webgpu";
+import { If, all, floor, mix, renderOutput, select, smoothstep, texture, uniform, vec2, vec4 } from "three/tsl";
 import { SCORE_LIMIT } from "../../../axis/leaderboard.js";
 import { ROW_FADE_SECONDS, ROW_EXIT_SECONDS, ROW_SLIDE } from "../Components/MenuLabel.js";
-import { applyMenuVeil } from "../Components/MenuVeil.js";
 import { drawScores, HEADER_TOP, ROW_HEIGHT, ROWS_TOP, SCORES_WIDTH } from "../Components/ScoresDrawing.js";
 
 // Le tableau est dessiné dans un cadre 16/9, puis ajusté à l'écran.
@@ -59,15 +58,13 @@ export default class MenuScores {
 
   draw(scores, message) {
     this.context.clearRect(0, 0, WIDTH, HEIGHT);
-    drawScores(this.context, scores, { message });
+    drawScores(this.context, scores, { message, showSubtitle: true });
     this.map.needsUpdate = true;
   }
 
   composite(result, screenUv, exit) {
     const { bounds, pageTime, rowsTime } = this;
     const artwork = texture(this.map);
-    applyMenuVeil(result, pageTime, exit, SCORES_EXIT_SECONDS);
-
     const uv = screenUv.sub(bounds.xy).div(bounds.zw).toVar();
     If(all(uv.greaterThanEqual(0)).and(all(uv.lessThanEqual(1))), () => {
       const y = uv.y.mul(HEIGHT).toVar();
@@ -80,7 +77,8 @@ export default class MenuScores {
       const opacity = smoothstep(0, ROW_FADE_SECONDS, age).mul(out.oneMinus()).toVar();
       const x = uv.x.sub(opacity.oneMinus().mul(ROW_SLIDE / WIDTH));
       const art = artwork.sample(vec2(x, uv.y)).level(0).toVar();
-      result.rgb.assign(mix(result.rgb, art.rgb, art.a.mul(opacity)));
+      const face = renderOutput(vec4(art.rgb, 1), NoToneMapping);
+      result.rgb.assign(mix(result.rgb, face.rgb, art.a.mul(opacity)));
     });
   }
 

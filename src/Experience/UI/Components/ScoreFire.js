@@ -1,10 +1,14 @@
 const STEP = 1 / 24; // secondes entre deux états du feu
-const PAD = 7; // pixels libres de chaque côté du texte
-const FLAME_ROWS = 24; // pixels libres au-dessus du texte
-const COOLING = 0.075; // perte de chaleur maximale par pixel de hauteur
+const PAD = 19; // pixels libres de chaque côté du texte
+const FLAME_ROWS = 38; // pixels libres au-dessus du texte
+const COOLING = 0.047; // perte de chaleur maximale par pixel de hauteur
 // Couleurs du feu selon la chaleur, de la pointe au cœur. Sous le premier seuil : transparent.
 const COLORS = [
-  [0.16, [112, 10, 8]], [0.3, [190, 24, 6]], [0.45, [240, 74, 8]], [0.62, [255, 138, 20]], [0.8, [255, 205, 64]],
+  [0.16, [133, 18, 46, 175]],
+  [0.3, [203, 38, 51, 228]],
+  [0.45, [249, 82, 44, 248]],
+  [0.60, [255, 157, 56, 255]],
+  [0.75, [255, 224, 122, 255]],
 ];
 
 /** Flammes en gros pixels qui montent des chiffres d’un HudText, sur la même grille que lui. */
@@ -14,6 +18,7 @@ export default class ScoreFire {
   rows = 0;
   heat = new Float32Array(0);
   time = 0;
+  phase = 0;
 
   constructor(text) {
     this.text = text;
@@ -61,27 +66,27 @@ export default class ScoreFire {
     const { element, text } = this.text;
     if (this.source !== text) {
       this.source = text;
-      this.mask.canvas.width = element.width;
+      this.mask.canvas.width = this.columns;
       this.mask.canvas.height = element.height;
-      this.mask.drawImage(element, 0, 0);
-      const { data } = this.mask.getImageData(0, 0, element.width, element.height);
+      for (const offset of [-5, 0, 5]) this.mask.drawImage(element, PAD + offset, 0);
+      const { data } = this.mask.getImageData(0, 0, this.columns, element.height);
       this.embers = [];
       for (let index = 0; index < data.length / 4; index++) {
         if (data[index * 4 + 3] < 128) continue;
-        const x = index % element.width;
-        const y = Math.floor(index / element.width);
-        this.embers.push((y + FLAME_ROWS) * this.columns + x + PAD);
+        this.embers.push(index + FLAME_ROWS * this.columns);
       }
     }
-    for (const index of this.embers) this.heat[index] = 0.6 + Math.random() * 0.4;
+    for (const index of this.embers) this.heat[index] = 0.7 + Math.random() * 0.3;
   }
 
-  /** Chaque pixel reprend la chaleur de celui du dessous, décalée et refroidie au hasard. */
+  /** Le feu remonte en ondulant, avec des variations de chaleur par pixel. */
   spread() {
     const { heat, columns, rows } = this;
+    this.phase = (this.phase + 0.21) % (2 * Math.PI);
     for (let y = 0; y < rows; y++) {
+      const drift = Math.round(Math.sin(this.phase + y * 0.15) * 1.7);
       for (let x = 0; x < columns; x++) {
-        const from = Math.min(columns - 1, Math.max(0, x + Math.floor(Math.random() * 3) - 1));
+        const from = Math.min(columns - 1, Math.max(0, x + drift + Math.floor(Math.random() * 3) - 1));
         const below = y + 1 < rows ? heat[(y + 1) * columns + from] : 0;
         heat[y * columns + x] = Math.max(0, below - Math.random() * COOLING);
       }
@@ -96,7 +101,6 @@ export default class ScoreFire {
       if (!color) continue;
       alive = true;
       image.data.set(color, index * 4);
-      image.data[index * 4 + 3] = 255;
     }
     this.context.putImageData(image, 0, 0);
     this.element.hidden = !alive && !this.burning;

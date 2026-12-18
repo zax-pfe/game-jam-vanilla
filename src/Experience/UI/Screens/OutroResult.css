@@ -4,24 +4,46 @@
   --frame-left: calc((100vw - 1920 * var(--frame-px)) / 2);
   --frame-top: calc((100dvh - 1080 * var(--frame-px)) / 2);
   --row-gold: #f2ab35;
-  --row-outline: #140d14;
   --row-ease: cubic-bezier(0.3333, 0, 0.6667, 1); /* équivaut à smoothstep */
 }
 
+.ui {
+  --menu-button-font-size: max(calc(var(--menu-button-size) * var(--frame-px)), min(26px, 3vw, 5dvh));
+}
+
+.menu__action {
+  font-size: var(--menu-button-font-size);
+}
+
 .hud__overlay--result {
+  --result-px: calc(0.85 * var(--frame-px));
+  --result-right: calc(var(--frame-left) + 120 * var(--frame-px));
+  --result-width: calc(860 * var(--result-px));
+  --result-veil-color: #090c15;
+  --result-veil-start: calc(50% - 64 * var(--frame-px));
+  --result-veil-end: calc(100% - var(--result-right) - var(--result-width));
   display: block;
   padding: 0;
   background: none;
 }
 
-/* Même voile que le classement et les contrôles du menu. */
+/* Le voile atteint sa teinte pleine au bord gauche du bilan. */
 .hud__overlay--result::before {
   position: absolute;
   inset: 0;
-  background: #04081c;
-  opacity: 0.62;
+  background: linear-gradient(
+    to right,
+    transparent var(--result-veil-start),
+    var(--result-veil-color) var(--result-veil-end)
+  );
+  opacity: 0.76;
   animation: result-veil-in 346ms var(--row-ease) backwards;
   content: "";
+}
+
+/* La saisie du pseudo occupe tout le cadre. */
+.hud__overlay--result:has(.hud__signature:not([hidden]))::before {
+  background: var(--result-veil-color);
 }
 
 .hud__overlay--leaving::before {
@@ -41,31 +63,36 @@
   text-transform: uppercase;
   letter-spacing: calc(2 * var(--frame-px));
   font: 400 calc(46 * var(--frame-px)) / 1.2 var(--pixel-font);
-  -webkit-text-stroke: calc(7 * var(--frame-px)) var(--row-outline);
+  -webkit-text-stroke: calc(5 * var(--frame-px)) var(--ui-menu-label-edge);
+  text-shadow: calc(2 * var(--frame-px)) calc(3 * var(--frame-px)) 0 var(--ui-ink);
   paint-order: stroke fill;
 }
 
 .hud__overlay--result .hud__card-content {
+  --arcade-px: var(--result-px);
   position: absolute;
-  top: calc(var(--frame-top) + 170 * var(--frame-px));
-  right: calc(var(--frame-left) + 120 * var(--frame-px));
-  width: calc(860 * var(--frame-px));
+  top: calc(var(--frame-top) + 188 * var(--frame-px));
+  right: var(--result-right);
+  width: var(--result-width);
+  font-size: calc(46 * var(--result-px));
+  letter-spacing: calc(2 * var(--result-px));
+  -webkit-text-stroke-width: calc(5 * var(--result-px));
 }
 
 /* Lignes : fondu et glissement du menu (voir MenuLabel.js), en cascade selon --row. */
 .hud__overlay--result :is(h1, .hud__result-total, .hud__result-top, .hud__result-status, .hud__result-line, .hud__button),
-.hud__invite > *,
+.hud__invite > :not(.hud__actions),
 .hud__signature > :not(.hud__actions) {
   animation: result-row-in 346ms calc(var(--row, 0) * 50ms) var(--row-ease) backwards;
 }
 
-.hud__overlay--leaving :is(h1, .hud__result-total, .hud__result-status, .hud__result-line, .hud__button, .hud__invite > *, .hud__signature > :not(.hud__actions)) {
+.hud__overlay--leaving :is(h1, .hud__result-total, .hud__result-status, .hud__result-line, .hud__button, .hud__invite > :not(.hud__actions), .hud__signature > :not(.hud__actions)) {
   animation: result-row-out 320ms calc((7 - var(--row, 0)) * 20ms) var(--row-ease) forwards;
 }
 
 /* Passage d’une étape à l’autre : tout sort ensemble. */
-.is-leaving :is(h1, .hud__result-total, .hud__result-status, .hud__result-line, .hud__button, .hud__invite > *, .hud__signature > :not(.hud__actions)),
-.hud__invite.is-leaving > *,
+.is-leaving :is(h1, .hud__result-total, .hud__result-status, .hud__result-line, .hud__button, .hud__invite > :not(.hud__actions), .hud__signature > :not(.hud__actions)),
+.hud__invite.is-leaving > :not(.hud__actions),
 .hud__signature.is-leaving > :not(.hud__actions) {
   animation: result-row-out 320ms var(--row-ease) forwards;
 }
@@ -83,6 +110,8 @@
 .hud__signature > :nth-child(4) { --row: 3; }
 .hud__overlay--result .hud__button { --row: 6; }
 .hud__overlay--result .hud__button + .hud__button { --row: 7; }
+.hud__overlay--result .hud__invite .hud__button { --row: 3; }
+.hud__overlay--result .hud__invite .hud__button + .hud__button { --row: 4; }
 
 @keyframes result-row-in {
   from { opacity: 0; transform: translateX(calc(22 * var(--frame-px))); }
@@ -105,29 +134,43 @@
 .hud__result-total {
   display: flex;
   align-items: baseline;
-  gap: calc(24 * var(--frame-px));
+  gap: calc(24 * var(--result-px));
   white-space: nowrap;
-  padding-bottom: calc(22 * var(--frame-px));
-  border-bottom: calc(5 * var(--frame-px)) solid var(--row-gold);
+  padding-bottom: calc(22 * var(--result-px));
+  border-bottom: calc(5 * var(--result-px)) solid var(--row-gold);
   font-variant-numeric: tabular-nums;
 }
 
-.hud__result-total strong { font-size: calc(160 * var(--frame-px)); }
+.hud__result-total strong { font-size: calc(160 * var(--result-px)); }
 
 .hud__result-total .hud__result-top {
   margin-inline-start: auto;
   color: var(--row-gold);
 }
 
-/* Lettrage du titre « Classement » : contour sombre, liseré crème, puis bandes dorées. */
+.hud__arcade,
+.hud__button {
+  --metal-top: var(--ui-menu-gold-highlight);
+  --metal-bottom: var(--ui-menu-gold-base);
+  --metallic-face: linear-gradient(
+    var(--metal-top),
+    var(--metal-bottom) 35% 48%,
+    var(--metal-top) 50% 64%,
+    var(--metal-bottom)
+  );
+}
+
+/* Même dégradé et mêmes ombres que le lettrage du menu. */
 .hud__arcade {
   position: relative;
-  color: var(--row-outline);
+  --arcade-depth: var(--ui-action-gold-depth);
+  --arcade-edge: var(--ui-cream);
+  color: var(--arcade-depth);
   font-weight: 400;
   line-height: 1;
-  letter-spacing: calc(6 * var(--frame-px));
-  -webkit-text-stroke-width: calc(26 * var(--frame-px));
-  text-shadow: 0 calc(9 * var(--frame-px)) 0 var(--row-outline);
+  letter-spacing: calc(6 * var(--arcade-px, var(--frame-px)));
+  -webkit-text-stroke: calc(15 * var(--arcade-px, var(--frame-px))) var(--arcade-depth);
+  text-shadow: calc(3 * var(--arcade-px, var(--frame-px))) calc(7 * var(--arcade-px, var(--frame-px))) 0 var(--ui-ink);
 }
 
 .hud__arcade::before,
@@ -139,28 +182,28 @@
 }
 
 .hud__arcade::before {
-  color: var(--ui-cream);
-  -webkit-text-stroke: calc(14 * var(--frame-px)) var(--ui-cream);
+  color: var(--arcade-edge);
+  -webkit-text-stroke: calc(8 * var(--arcade-px, var(--frame-px))) var(--arcade-edge);
 }
 
 .hud__arcade::after {
-  background: linear-gradient(#f6b03c 32%, #ffd45e 32% 44%, #fff3a6 44% 54%, #ffc13b 54% 66%, #f59a12 66%);
+  background: var(--metallic-face);
   background-clip: text;
   color: transparent;
-  -webkit-text-stroke: calc(4 * var(--frame-px)) var(--row-outline);
+  -webkit-text-stroke: 0;
 }
 
 .hud__result-stats {
   margin: 0;
-  padding-block: calc(20 * var(--frame-px));
+  padding-block: calc(20 * var(--result-px));
 }
 
 .hud__result-line {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
-  gap: calc(24 * var(--frame-px));
-  padding-block: calc(8 * var(--frame-px));
+  gap: calc(24 * var(--result-px));
+  padding-block: calc(8 * var(--result-px));
 }
 
 .hud__result-line dd {
@@ -172,21 +215,71 @@
 .hud__result-grade {
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: calc(40 * var(--frame-px));
-  padding-top: calc(30 * var(--frame-px));
-  border-top: calc(5 * var(--frame-px)) solid var(--row-gold);
+  gap: calc(40 * var(--result-px));
+  padding-top: calc(30 * var(--result-px));
+  border-top: calc(5 * var(--result-px)) solid var(--row-gold);
 }
 
-.hud__result-rank { font-size: calc(130 * var(--frame-px)); }
+.hud__result-rating {
+  display: grid;
+  gap: calc(8 * var(--result-px));
+}
+
+.hud__result-rating-label {
+  color: var(--ui-paper);
+  font-size: calc(32 * var(--result-px));
+}
+
+.hud__result-rank {
+  font-size: calc(130 * var(--result-px));
+  filter: drop-shadow(0 0 calc(12 * var(--result-px)) var(--rank-glow, transparent));
+}
+
+.hud__result-rank[data-rank="F"] {
+  --metal-top: #b74750;
+  --metal-bottom: #66212d;
+  --arcade-edge: #d18488;
+  --arcade-depth: #4b1b25;
+}
+
+.hud__result-rank[data-rank="E"] {
+  --metal-top: #e27f71;
+  --metal-bottom: #973b35;
+  --arcade-edge: #f0ad9c;
+  --arcade-depth: #642b26;
+}
+
+.hud__result-rank[data-rank="D"] {
+  --metal-top: #f4a878;
+  --metal-bottom: #bf6039;
+  --arcade-edge: #fdd2ad;
+  --arcade-depth: #783e26;
+}
+
+.hud__result-rank[data-rank="C"] {
+  --metal-top: #ffd2a0;
+  --metal-bottom: #d7863a;
+  --arcade-edge: #ffe4c1;
+}
+
+.hud__result-rank[data-rank="B"] {
+  --metal-top: #ffe4a0;
+  --metal-bottom: #db9839;
+  --rank-glow: #ffae544d;
+}
+
+.hud__result-rank[data-rank="A"] {
+  --rank-glow: #ffd074b3;
+}
 
 .hud__result-status {
-  margin: calc(14 * var(--frame-px)) 0 0;
+  margin: calc(14 * var(--result-px)) 0 0;
   color: var(--row-gold);
-  font-size: calc(36 * var(--frame-px));
+  font-size: calc(36 * var(--result-px));
 }
 
-/* Boutons en bas à droite, communs à la fin de partie, au classement et aux contrôles du menu. */
-.hud__overlay--result .hud__actions,
+/* Boutons de la fin de partie, du classement et des contrôles du menu. */
+.hud__overlay--result [data-result-actions],
 .menu__back,
 .hud__leaderboard-controls {
   position: absolute;
@@ -199,26 +292,55 @@
   pointer-events: auto;
 }
 
-/* Sous le cadre du tableau accroché au mur. */
-.hud__leaderboard-controls { bottom: calc(var(--frame-top) + 8 * var(--frame-px)); }
+/* Le cadrage du tableau place son centre à 45 % de l'écran (OutroLeaderboard.getView). */
+.hud__leaderboard-controls {
+  right: auto;
+  bottom: calc(var(--frame-top) + 18 * var(--frame-px));
+  left: 45%;
+  translate: -50% 0;
+  width: max-content;
+  font-size: var(--menu-button-font-size);
+  gap: 0.6em;
+}
+
+.hud__overlay--result [data-result-actions] {
+  right: calc(var(--frame-left) + 120 * var(--frame-px));
+  bottom: calc(var(--frame-top) + 96 * var(--frame-px));
+}
 
 .hud__overlay--result .hud__actions[hidden],
 .menu__back[hidden] { display: none; }
 
-.menu__back .hud__button { animation: result-row-in 346ms 100ms var(--row-ease) backwards; }
-.menu__back--leaving .hud__button { animation: result-row-out 320ms var(--row-ease) forwards; }
+.menu__back--scores {
+  right: auto;
+  left: 50%;
+  translate: -50% 0;
+}
 
-:is(.hud__actions, .hud__leaderboard-controls, .menu__back) .hud__button {
-  height: calc(90 * var(--frame-px));
+.hud__actions.is-leaving .hud__axis-icon { visibility: hidden; }
+
+.menu__back-button {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  animation: result-row-in 346ms 100ms var(--row-ease) backwards;
+}
+
+.menu__back-button canvas { display: block; }
+.menu__back-button:focus-visible { outline: none; }
+.menu__back--leaving .menu__back-button { animation: result-row-out 320ms var(--row-ease) forwards; }
+
+:is(.hud__actions, .hud__leaderboard-controls) .hud__button {
+  height: 1.5em;
   padding-block: 0;
-  font-size: calc(56 * var(--frame-px));
-  font-weight: 400;
-  letter-spacing: calc(2 * var(--frame-px));
+  letter-spacing: 0.045em;
   -webkit-text-stroke: 0;
 }
 
 /* Le doré et les sucres d’orge signalent déjà le bouton actif, comme dans le menu. */
-:is(.hud__actions, .hud__leaderboard-controls, .menu__back) .hud__button:focus-visible { outline: none; }
+:is(.hud__actions, .hud__leaderboard-controls) .hud__button:focus-visible { outline: none; }
 
 /* Invitation à signer : elle prend la place du bilan, sous le score. */
 .hud__invite p,
@@ -229,31 +351,49 @@
 }
 
 .hud__invite-top {
-  padding-top: calc(28 * var(--frame-px));
-  color: var(--row-gold);
+  padding-top: calc(30 * var(--result-px));
+  color: var(--ui-brass);
+  font-size: calc(28 * var(--result-px));
 }
 
 .hud__invite-heading {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: calc(40 * var(--frame-px));
-  margin-block: calc(26 * var(--frame-px)) !important;
-}
-
-.hud__invite-place { font-size: calc(130 * var(--frame-px)); }
-
-.hud__invite-heading h2 {
-  font-size: calc(54 * var(--frame-px));
+  gap: calc(24 * var(--result-px));
+  font-size: calc(54 * var(--result-px));
   font-weight: 400;
   line-height: 1.1;
-  text-wrap: balance;
+}
+
+.hud__invite .hud__invite-heading {
+  margin-block: calc(18 * var(--result-px));
+}
+
+.hud__invite-place {
+  --arcade-px: calc(0.5 * var(--result-px));
+  --metal-top: #ffd1c2;
+  --metal-bottom: #df665b;
+  --arcade-edge: #ff9988;
+  --arcade-depth: #67232a;
+  letter-spacing: inherit;
+  white-space: nowrap;
 }
 
 .hud__invite-body {
-  font-size: calc(38 * var(--frame-px));
-  line-height: 1.3;
+  color: var(--ui-paper);
+  font-size: calc(33 * var(--result-px));
+  line-height: 1.35;
+  letter-spacing: calc(var(--result-px));
+  -webkit-text-stroke-width: calc(3 * var(--result-px));
   text-wrap: pretty;
+}
+
+.hud__invite .hud__actions {
+  justify-content: flex-start;
+  gap: calc(28 * var(--result-px));
+  margin: calc(34 * var(--result-px)) 0 0;
+  pointer-events: auto;
 }
 
 /* Saisie du pseudo : la ligne du joueur au classement, au-dessus du clavier Axis. */
@@ -334,66 +474,34 @@
   font-size: calc(38 * var(--frame-px));
 }
 
-/* Sous la ligne du pseudo : le clavier Axis occupe le bas de l’écran. */
-.hud__signature .hud__actions {
-  top: calc(375 * var(--frame-px));
-  right: calc(-60 * var(--frame-px));
-  bottom: auto;
-}
-
-.hud__signature .hud__button { height: calc(76 * var(--frame-px)); }
-
-/* Touche Axis sans logo officiel, dessinée comme les autres. */
-.hud__axis-letter {
-  display: grid;
-  place-items: center;
-  width: 1.2em;
-  height: 1.2em;
-  border-radius: 50%;
-  background: var(--button-icon);
-  color: var(--row-outline);
-}
-
-.hud__button {
-  min-height: 3.5rem;
-  padding-block: 0.85rem;
-  font-size: clamp(1.125rem, 1.6vw, 1.375rem);
-}
-
-.hud__sign-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.85rem;
-}
-
 .hud__button {
   --button-face: linear-gradient(var(--ui-cream), var(--ui-paper));
-  --button-edge: var(--ui-forest);
+  --button-edge: var(--ui-menu-label-edge);
   --button-depth: var(--ui-ink);
   --button-icon: var(--ui-cream);
   --button-markers: 0;
+  --button-shadow-step: calc(1em / var(--menu-button-size));
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.35em;
   min-width: 0;
-  padding: 0.55rem 1.2em;
+  padding: 0.55rem 1.5em;
   border: 0;
   background: transparent;
   color: var(--button-icon);
-  font: 700 1.35rem / 1.15 var(--pixel-font);
+  font: 400 var(--menu-button-font-size) / 1.15 var(--pixel-font);
   cursor: pointer;
   pointer-events: auto;
 }
 
-.hud__button:is(:hover, :focus-visible),
-:is(.hud__actions, .hud__leaderboard-controls, .menu__back):not(:has(.hud__button:is(:hover, :focus-visible))) > .hud__button:not(.hud__button--secondary) {
-  --button-face: linear-gradient(#fff2bd, #ffdc78 46%, #efa733);
-  --button-edge: #855622;
-  --button-depth: #8c5a29;
-  --button-icon: #ffdc78;
-  --button-glow: #ffab3570;
+:is(.hud__button[data-menu-selected], .menu__exit .hud__button:focus):not(:disabled) {
+  --button-face: var(--metallic-face);
+  --button-edge: var(--ui-action-gold-edge);
+  --button-depth: var(--ui-action-gold-depth);
+  --button-icon: var(--ui-menu-gold-highlight);
+  --button-glow: var(--ui-action-gold-glow);
   --button-markers: 1;
 }
 
@@ -401,8 +509,9 @@
   background: var(--button-face);
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 1px 0 var(--button-edge)) drop-shadow(0 1px 0 var(--button-depth))
-    drop-shadow(0 0 4px var(--button-glow, transparent));
+  filter: drop-shadow(0 var(--button-shadow-step) 0 var(--button-edge))
+    drop-shadow(0 var(--button-shadow-step) 0 var(--button-depth))
+    drop-shadow(0 0 calc(4 * var(--button-shadow-step)) var(--button-glow, transparent));
   text-transform: uppercase;
   white-space: nowrap;
 }
@@ -411,9 +520,11 @@
 .hud__button::after {
   position: absolute;
   inset-block-start: 50%;
-  width: 0.85em;
-  height: 1.05em;
-  background: var(--menu-candy) center / contain no-repeat;
+  width: 1em;
+  height: 1.2em;
+  background-position: center;
+  background-size: contain;
+  background-repeat: no-repeat;
   image-rendering: pixelated;
   opacity: var(--button-markers);
   content: "";
@@ -421,12 +532,14 @@
 
 .hud__button::before {
   inset-inline-start: 0;
+  background-image: var(--menu-candy-left);
   transform: translateY(-50%);
 }
 
 .hud__button::after {
   inset-inline-end: 0;
-  transform: translateY(-50%) scaleX(-1);
+  background-image: var(--menu-candy-right);
+  transform: translateY(-50%);
 }
 
 .hud__button:active { transform: translateY(2px); }
@@ -438,15 +551,22 @@
 
 .hud__leaderboard-controls[hidden] { display: none; }
 
-.hud__axis-icon,
-.hud__axis-icon svg {
-  display: block;
+.hud__axis-icon {
+  flex: none;
   width: 1.2em;
   height: 1.2em;
+  visibility: hidden;
+  background: var(--menu-axis-icon) center / contain no-repeat;
+  filter: drop-shadow(0 var(--button-shadow-step) 0 var(--button-edge))
+    drop-shadow(0 var(--button-shadow-step) 0 var(--button-depth))
+    drop-shadow(0 0 calc(3 * var(--button-shadow-step)) var(--button-glow, transparent));
 }
 
-.hud__axis-icon { flex: none; }
-.hud__axis-icon path { fill: currentColor; }
+:is(.hud__invite, .hud__leaderboard-controls) .hud__button { padding-inline: 0.4em; }
+:is(.hud__invite, .hud__leaderboard-controls) .hud__button[data-menu-selected] { padding-inline: 1.25em; }
+:is(.hud__invite, .hud__leaderboard-controls) .hud__button:not([data-menu-selected]) .hud__axis-icon { display: none; }
+
+:is(.hud__button[data-menu-selected], .menu__exit .hud__button:focus):not(:disabled) .hud__axis-icon { visibility: visible; }
 
 .ui:has(.hud__leaderboard-controls:not([hidden])) { z-index: 11000; }
 
@@ -503,10 +623,10 @@ axis-exit-overlay { z-index: 11002; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .menu__back .hud__button,
+  .menu__back-button,
   .hud__overlay--result::before,
   .hud__overlay--result :is(h1, .hud__result-total, .hud__result-top, .hud__result-status, .hud__result-line, .hud__button),
-  .hud__invite > *,
+  .hud__invite > :not(.hud__actions),
   .hud__signature > :not(.hud__actions) {
     animation: none;
   }

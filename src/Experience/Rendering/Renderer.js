@@ -11,6 +11,7 @@ import {
   mix,
   mx_noise_float,
   pass,
+  renderOutput,
   rtt,
   screenSize,
   screenUV,
@@ -86,10 +87,15 @@ export default class Renderer {
     const pixelated = this.createZoomBlur(sceneColor)(cellUv);
     // Les speed lines passent par-dessus tout (bloom compris), pixelisées comme la scène.
     const addSpeedLines = this.createSpeedLines();
-    this.pipeline = new RenderPipeline(
-      this.instance,
-      addSpeedLines(menuArt.composite(pixelated, cellUv), cellUv),
-    );
+    const makePipeline = (base) => {
+      // Le titre et les textes du menu gardent la grille native de l'écran.
+      const sceneWithTitle = addSpeedLines(menuArt.compositeTitle(base, screenUV), cellUv);
+      const output = menuArt.compositeItems(renderOutput(sceneWithTitle), screenUV);
+      const pipeline = new RenderPipeline(this.instance, output);
+      pipeline.outputColorTransform = false;
+      return pipeline;
+    };
+    this.pipeline = makePipeline(pixelated);
     // Extraction et flou séparable à basse résolution, directement dans l'espace HDR.
     const highlights = Fn(() => {
       const source = sceneColor.toVar();
@@ -105,10 +111,7 @@ export default class Renderer {
       const base = pixelated.toVar();
       return vec4(base.rgb.add(this.bloomPass.rgb.mul(this.bloomStrength)), base.a);
     })();
-    this.bloomPipeline = new RenderPipeline(
-      this.instance,
-      addSpeedLines(menuArt.composite(withBloom, cellUv), cellUv),
-    );
+    this.bloomPipeline = makePipeline(withBloom);
   }
 
   /**

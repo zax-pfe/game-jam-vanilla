@@ -138,8 +138,8 @@ export default class Experience {
     window.removeEventListener("resize", this.resize);
     document.removeEventListener("visibilitychange", this.resetFrame);
     Axis.removeEventListener("exit:completed", this.onExit);
-    this.sound.stopLoop();
     this.scenes.destroy();
+    this.sound.destroy();
     this.debug.destroy();
     this.resources.destroy();
     this.camera.destroy();

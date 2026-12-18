@@ -13,6 +13,7 @@ export default [
 
   // Objets à ramasser (World/Collectible/)
   { name: "cookie", path: "models/Collectibles/cookie.glb" },
+  { name: "cookieLod", path: "models/Collectibles/cookie-lod.glb", optional: true },
   { name: "shot", path: "models/Collectibles/shot.glb" },
 
   // Textures

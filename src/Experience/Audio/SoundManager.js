@@ -31,6 +31,7 @@ export default class SoundManager {
     this.loopTimer = null;
 
     for (const name in soundLibrary) {
+      if (name === "wallStuck" && !debug.active) continue;
       const { folder, files, ...options } = soundLibrary[name];
       this.sounds[name] = files.map((file) => {
         const sound = new Howl({ ...options, src: [folder + file + ".mp3"] });
@@ -39,7 +40,12 @@ export default class SoundManager {
       });
     }
 
-    this.setMuted(localStorage.getItem("muted") === "true");
+    try {
+      this.muted = localStorage.getItem("muted") === "true";
+    } catch {
+      this.muted = false;
+    }
+    Howler.mute(this.muted);
   }
 
   /** Attend que tous les sons soient décodés. Un fichier en échec ne bloque pas le lancement. */
@@ -97,12 +103,7 @@ export default class SoundManager {
     return sound;
   }
 
-  /**
-   * Quand le Père Noël parle, la musique et le vent baissent (à 45 %) le temps de la réplique,
-   * puis remontent : sa voix ressort au lieu de se mélanger au reste.
-   */
-  // Quand le Père Noël parle (menu, intro, partie), la musique et le vent baissent,
-  // puis remontent en fondu quand il a fini.
+  /** Baisse la musique et le vent pendant les répliques, puis les rétablit en fondu. */
   duck(voice) {
     const { level, down, wait, up } = DUCK;
     const background = ["menuMusic", "gameMusic", "wind"].flatMap((name) => this.sounds[name] ?? []);
@@ -113,6 +114,7 @@ export default class SoundManager {
     clearTimeout(this.duckTimer);
     this.duckingVoices.add(voice);
     const restore = () => {
+      if (this.destroyed) return;
       clearTimeout(this.duckTimer);
       this.duckTimer = setTimeout(() => {
         if ([...this.duckingVoices].some((current) => current.playing())) return restore();
@@ -136,12 +138,6 @@ export default class SoundManager {
 
   scoreTick(step) {
     this.play("uiScore", { rate: 1 + step * 0.012 });
-  }
-
-  setWindSpeed(speed) {
-    const wind = this.sounds.wind[0];
-    wind.rate(0.8 + speed * 0.5);
-    wind.volume(0.3 + speed * 0.4);
   }
 
   fadeOut(sound, duration = 400) {
@@ -168,6 +164,7 @@ export default class SoundManager {
   }
 
   loop(name, delay = 3) {
+    if (this.destroyed) return;
     this.stopLoop();
     if (this.isTalking()) {
       this.loopTimer = setTimeout(() => this.loop(name, delay), 300);
@@ -175,7 +172,8 @@ export default class SoundManager {
     }
     this.loopSound = this.play(name);
     this.loopSound?.once("end", () => {
-      this.loopTimer = setTimeout(() => this.loop(name, delay), delay * 1000);
+      if (!this.destroyed)
+        this.loopTimer = setTimeout(() => this.loop(name, delay), delay * 1000);
     });
   }
 
@@ -242,11 +240,30 @@ export default class SoundManager {
   setMuted(muted) {
     this.muted = muted;
     Howler.mute(muted);
-    localStorage.setItem("muted", String(muted));
+    try {
+      localStorage.setItem("muted", String(muted));
+    } catch {
+      // La préférence reste appliquée pendant la session.
+    }
   }
 
   toggleMute() {
     this.setMuted(!this.muted);
+  }
+
+  destroy() {
+    this.destroyed = true;
+    clearTimeout(this.loopTimer);
+    clearTimeout(this.duckTimer);
+    clearTimeout(this.drunkTimer);
+    const sounds = Object.values(this.sounds).flat();
+    this.sounds = {};
+    for (const sound of sounds) sound.unload();
+    if (this.filter) {
+      Howler.masterGain.disconnect(this.filter);
+      this.filter.disconnect();
+      Howler.masterGain.connect(Howler.ctx.destination);
+    }
   }
 
   setDebug() {
@@ -258,7 +275,7 @@ export default class SoundManager {
     add("Mur réussi", () => this.play("wallSuccess"));
     add("Mur percuté", () => this.play("wallHit"));
     add("Coincé", () => this.play("wallStuck"));
-    for (const type of ["cookie", "shot", "lifeBottle", "letter"]) {
+    for (const type of ["cookie", "shot", "lifeBottle"]) {
       add(`Ramasser : ${type}`, () => this.collect(type, 1)); // la voix à chaque appui
     }
     add("Toucher un piège (reset)", () => this.resetSeries());

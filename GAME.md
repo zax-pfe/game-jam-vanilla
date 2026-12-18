@@ -37,7 +37,7 @@ Le personnage lit `rotation` (-1, 0 ou 1) et `consumePush()` (impulsions de la m
 - Le conduit est aligné sur **Z**. « Tomber », c'est aller vers **-Z**.
 - Le personnage reste immobile à l'origine. Les briques défilent vers +Z pour donner la sensation de chute. Le panneau Debug règle la vitesse de défilement. Les obstacles avanceront dans la même direction.
 - La caméra est derrière le personnage (+Z), légèrement au-dessus, et regarde vers le fond. On voit le dos du Père Noël et les obstacles qui arrivent derrière lui.
-- Le trou est calculé **automatiquement** à partir du modèle 3D dans sa pose (`World/Character/Silhouette.js`) : les triangles sont projetés sur le plan XY, rastérisés dans une grille, élargis d'une marge, puis le contour est extrait et simplifié. Si la pose change, le trou suit tout seul.
+- Les ouvertures sont précalculées à partir du modèle 3D posé avec `scripts/generate-obstacle-poses.js`. Le jeu lit les contours de `Game/obstacle-poses.json` et les marges de passage de `Game/pose-clearance.json`. Si une pose change, ces données doivent être régénérées.
 
 ## Progression prévue
 

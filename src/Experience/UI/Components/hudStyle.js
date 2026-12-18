@@ -1,3 +1,5 @@
+import { UI_COLORS } from "../colors.js";
+
 // Style commun au texte, à la barre des messages et à la bouteille du HUD.
 // Les formes sont des tracés vectoriels, rendus sur une grille de gros pixels aux bords francs.
 
@@ -8,7 +10,7 @@ const SHADOW_OFFSET = [1.4, 1.6];
 
 // Réglages modifiables dans le debug du jeu, dossier « Interface ».
 export const HUD_STYLE = {
-  pixelSize: 1, // taille des pixels du HUD : 0,5 plus fin, 2 très gros
+  pixelSize: 0.5, // taille des pixels du HUD : 0,5 plus fin, 2 très gros
   scoreLabelSize: 0.7, // « SCORE: » et combo
   scoreSize: 0.8, // chiffres du score et points gagnés
   timerLabelSize: 0.7, // « TIME: »
@@ -32,6 +34,34 @@ export const PALETTES = {
   silver: { top: "#ffffff", bottom: "#b4d2ec", outline: "#efffff", shadow: "#3e5e91", metallic: true },
   brightGold: { top: "#fffffb", bottom: "#ffe52a", outline: "#ffbf04", shadow: "#a14102", metallic: true },
 };
+
+export function metallicGradient({ top, bottom }) {
+  return [[0, top], [0.35, bottom], [0.48, bottom], [0.5, top], [0.64, top], [1, bottom]];
+}
+
+export const MENU_GOLD_STOPS = metallicGradient({
+  top: UI_COLORS["menu-gold-highlight"],
+  bottom: UI_COLORS["menu-gold-base"],
+});
+
+export const MENU_OUTLINE_WIDTH = 5.5;
+
+/** Ombre portée, contour et liseré des éléments du menu. */
+export function paintMenuLayers(ctx, { face, edge, depth, width }, stroke, fill) {
+  const shadowX = width * 0.62;
+  const shadowY = width * 0.72;
+  ctx.lineWidth = width * 1.5;
+  ctx.strokeStyle = ctx.fillStyle = depth;
+  stroke(shadowX, shadowY);
+  fill(shadowX, shadowY);
+  ctx.strokeStyle = UI_COLORS.ink;
+  stroke(0, 0);
+  ctx.lineWidth = width;
+  ctx.strokeStyle = edge;
+  stroke(0, 0);
+  ctx.fillStyle = face;
+  fill(0, 0);
+}
 
 /** Côté d’un pixel du HUD en pixels CSS, aligné sur les pixels de l’écran. */
 function getPixelSize() {
@@ -127,10 +157,9 @@ export class HudShape {
   draw() {
     if (!this.metrics) return;
     const { context, path, height, metrics: { scale } } = this;
-    const { top, bottom, outline, shadow, metallic } = PALETTES[this.palette];
-    const fill = metallic
-      ? [[0, top], [0.35, bottom], [0.48, bottom], [0.5, top], [0.64, top], [1, bottom]]
-      : [[0.2, top], [1, bottom]];
+    const palette = PALETTES[this.palette];
+    const { top, bottom, outline, shadow, metallic } = palette;
+    const fill = metallic ? metallicGradient(palette) : [[0.2, top], [1, bottom]];
     context.clearRect(0, 0, this.element.width, this.element.height);
     paint(context, path, { scale, fill: shadow, outline: OUTLINE_WIDTH, offset: SHADOW_OFFSET });
     paint(context, path, { scale, fill: "#160d1e", outline: OUTLINE_WIDTH + 0.35 });
